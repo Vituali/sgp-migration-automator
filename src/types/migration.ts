@@ -17,7 +17,6 @@ export interface MigrationData {
   ident: string;
   onuLogin: string;
   onuPassword: string;
-  vlan: string;
   
   // Wi-Fi
   wifiSsid: string;
@@ -31,6 +30,10 @@ export interface MigrationData {
   status: MigrationStatus;
   completedSteps: StepId[];
   timestamp: number;
+  servicoIdDestino: string;    // ID numérico do serviço no .53
+  contratoIdOrigem?: string;
+  contratoIdDestino?: string;
+  nomeCliente?: string;
 }
 
 export type MigrationStatus = 
@@ -53,6 +56,7 @@ export type StepId =
   | 'change_login'
   | 'edit_onu'
   | 'deauth_onu'
+  | 'find_client_destino'
   | 'activate_client'
   | 'auth_onu'
   | 'tl1';

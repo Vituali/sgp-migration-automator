@@ -275,3 +275,90 @@
   border: 1px solid var(--sgp-accent);
   background: rgba(137, 180, 250, 0.03);
 }
+
+/* Counter Styling */
+.sgp-counter-card {
+  background: linear-gradient(135deg, rgba(137, 180, 250, 0.1), rgba(166, 227, 161, 0.1));
+  border: 1px solid var(--sgp-border);
+  padding: 16px;
+  border-radius: var(--sgp-radius-md);
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.sgp-counter-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--sgp-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.sgp-counter-main {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.sgp-counter-value {
+  font-size: 2.5rem;
+  font-weight: 800;
+  color: var(--sgp-text-bold);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 20px rgba(137, 180, 250, 0.3);
+}
+
+.sgp-counter-controls {
+  display: flex;
+  gap: 10px;
+}
+
+.sgp-counter-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--sgp-border);
+  background: var(--sgp-surface);
+  color: var(--sgp-text);
+  font-size: 1.25rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.sgp-counter-btn:hover {
+  background: var(--sgp-border);
+  color: var(--sgp-text-bold);
+  transform: scale(1.1);
+}
+
+.sgp-counter-btn:active {
+  transform: scale(0.95);
+}
+
+.sgp-counter-btn-plus {
+  border-color: var(--sgp-success);
+  color: var(--sgp-success);
+}
+
+.sgp-counter-btn-plus:hover {
+  background: var(--sgp-success);
+  color: #11111b;
+}
+
+.sgp-counter-btn-minus {
+  border-color: var(--sgp-error);
+  color: var(--sgp-error);
+}
+
+.sgp-counter-btn-minus:hover {
+  background: var(--sgp-error);
+  color: #11111b;
+}
+

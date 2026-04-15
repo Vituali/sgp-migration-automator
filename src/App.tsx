@@ -1,120 +1,72 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
+import { useState, useEffect } from 'react'
 import './App.css'
+import { storage } from './lib/storage'
+import type { UiSettings } from './lib/storage'
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [settings, setSettings] = useState<UiSettings>({ isStepsVisible: true, opacity: 0.95 })
+
+  useEffect(() => {
+    async function loadSettings() {
+      const saved = await storage.getUiSettings()
+      setSettings(saved)
+    }
+    loadSettings()
+  }, [])
+
+  const updateOpacity = (val: number) => {
+    setSettings(prev => ({ ...prev, opacity: val }))
+    storage.setUiSettings({ opacity: val })
+  }
+
+  const toggleSteps = () => {
+    const next = !settings.isStepsVisible
+    setSettings(prev => ({ ...prev, isStepsVisible: next }))
+    storage.setUiSettings({ isStepsVisible: next })
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="popup-container">
+      <div className="popup-header">
+        <h1>Configurações Migração</h1>
+      </div>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      <div className="setting-group">
+        <span className="setting-label">Interface</span>
+        <div className="setting-control" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.9rem' }}>Mostrar Etapas</span>
+          <input 
+            type="checkbox" 
+            checked={settings.isStepsVisible} 
+            onChange={toggleSteps} 
+            style={{ width: 20, height: 20, cursor: 'pointer' }}
+          />
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      </div>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <div className="setting-group">
+        <span className="setting-label">Opacidade da Sidebar</span>
+        <div className="setting-control">
+          <input 
+            type="range" 
+            min="0.3" 
+            max="1" 
+            step="0.05" 
+            value={settings.opacity} 
+            onChange={(e) => updateOpacity(parseFloat(e.target.value))} 
+          />
+          <div className="setting-info">
+            <span>Transparente</span>
+            <span>{Math.round(settings.opacity * 100)}%</span>
+            <span>Sólido</span>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ fontSize: '0.7rem', textAlign: 'center', color: 'var(--sgp-text-muted)', marginTop: 24 }}>
+        SGP Migration Automator v1.0.0
+      </div>
+    </div>
   )
 }
 

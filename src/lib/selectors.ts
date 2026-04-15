@@ -11,6 +11,7 @@ export const SELECTORS = {
     btnAlterLogin: 'a[href*="/login/change/"].button.rosy',
     btnEditOnu: '#detalhes a[href*="/admin/network/onu/"][href*="/edit/"].button.rosy, a[href*="/admin/network/onu/"][href*="/edit/"].button.rosy',
     contractLink: 'table.contrato a[href*="/admin/servicos/internet/"]', 
+    serviceStatus: '.ss_bold2, .status_servico, #id_status_servico',
   },
 
   // SGP ORIGEM (.35) — Tela: /admin/network/onu/<ID>/edit/
@@ -21,11 +22,10 @@ export const SELECTORS = {
     onuPassword: '#id_onu_password',
     wifiSsid: '#id_onu_wifi_ssid, #id_wifi_ssid, #id_wifi_ssid_24',
     wifiPassword: '#id_onu_wifi_password, #id_wifi_password, #id_wifi_password_24',
-    wifiSsid5: '#id_onu_wifi_ssid5, #id_wifi_ssid_5, #id_wifi_ssid_5g',
-    wifiPassword5: '#id_onu_wifi_password5, #id_wifi_password_5, #id_wifi_password_5g',
-    wifiChannel: '#id_onu_wifi_channel, #id_wifi_channel, #id_wifi_channel_24',
-    wifiChannel5: '#id_onu_wifi_channel5, #id_wifi_channel5, #id_wifi_channel_5',
-    vlan: '#id_vlan',
+    wifiSsid5: '#id_onu_wifi_ssid5, #id_onu_wifi_ssid_5, #id_wifi_ssid_5, #id_wifi_ssid_5g',
+    wifiPassword5: '#id_onu_wifi_password5, #id_onu_wifi_password_5, #id_wifi_password_5, #id_wifi_password_5g',
+    wifiChannel: '#id_onu_wifi_channel, #id_wifi_channel, #id_wifi_channel_24, #id_servicoi-wifi_channel',
+    wifiChannel5: '#id_onu_wifi_channel5, #id_onu_wifi_channel_5, #id_wifi_channel5, #id_wifi_channel_5, #id_wifi_channel_5g, #id_servicoi-wifi_channel_5',
     btnDeauth: '#detalhes a[href*="/deauth/"].button.yellow, a[href*="/deauth/"].button.yellow',
   },
 
@@ -46,9 +46,9 @@ export const SELECTORS = {
   // SGP DESTINO (.53) — Tela: /admin/servicos/internet/<ID>/ ou /admin/network/onu/<ID>/detail/
   destino: {
     btnFttxDetail: 'a[href*="/admin/network/onu/"][href*="/detail/"]',
-    oltSelect: '#olt-id',
-    unauthTable: 'table.tablelistunauth',
-    unauthLinks: 'table.tablelistunauth a[href*="/auth/onu/"]',
+    oltSelect: '#olt-id, #id_olt, #id_filter_olt, select[name="olt"], select[name="filter_olt"]',
+    unauthTable: 'table.tablelistunauth, table.tablelist, .table-unauth, #table-unauth',
+    unauthLinks: 'a[href*="/auth/onu/"]',
   },
 
   // SGP DESTINO (.53) — Tela: /admin/network/olt/<ID>/auth/onu/
@@ -60,16 +60,15 @@ export const SELECTORS = {
     serviceHidden: '#id_service',
     wifiSsid: '#id_onu_wifi_ssid, #id_wifi_ssid, #id_wifi_ssid_24',
     wifiPassword: '#id_onu_wifi_password, #id_wifi_password, #id_wifi_password_24',
-    wifiSsid5: '#id_onu_wifi_ssid5, #id_wifi_ssid_5, #id_wifi_ssid_5g',
-    wifiPassword5: '#id_onu_wifi_password5, #id_wifi_password_5, #id_wifi_password_5g',
-    wifiChannel: '#id_onu_wifi_channel, #id_wifi_channel, #id_wifi_channel_24',
-    wifiChannel5: '#id_onu_wifi_channel5, #id_wifi_channel5, #id_wifi_channel_5',
+    wifiSsid5: '#id_onu_wifi_ssid5, #id_onu_wifi_ssid_5, #id_wifi_ssid_5, #id_wifi_ssid_5g',
+    wifiPassword5: '#id_onu_wifi_password5, #id_onu_wifi_password_5, #id_wifi_password_5, #id_wifi_password_5g',
+    wifiChannel: '#id_onu_wifi_channel, #id_wifi_channel, #id_wifi_channel_24, select[name="wifi_channel"]',
+    wifiChannel5: '#id_onu_wifi_channel5, #id_onu_wifi_channel_5, #id_wifi_channel5, #id_wifi_channel_5, #id_wifi_channel_5g, #id_onu_wifi_channel_5, select[name="wifi_channel_5"]',
     onuLogin: '#id_onu_login',
     onuPassword: '#id_onu_password',
     mode: '#id_mode, #id_onu_mode',
-    vlan: '#id_vlan',
     description: '#id_description',
-    btnCadastrar: 'input[type="submit"][value="Cadastrar"]',
+    btnCadastrar: 'input[type="submit"][value*="Cadastrar"], input[type="submit"][value*="Salvar"], input[type="submit"][value*="Autorizar"], button[type="submit"].btn-primary',
   },
 
   // TL1

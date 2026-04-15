@@ -18,7 +18,7 @@ const StepList: React.FC<StepListProps> = ({ steps, completedSteps, currentStepI
   return (
     <ul className="sgp-step-list">
       {steps.map((step) => {
-        const isDone = completedSteps.includes(step.id);
+        const isDone = (completedSteps || []).includes(step.id);
         const isRunning = currentStepId === step.id;
         const status = isDone ? 'done' : isRunning ? 'running' : 'pending';
 

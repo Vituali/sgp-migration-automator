@@ -18,22 +18,20 @@ export function detectScreen(): SGPScreen {
   const host = window.location.host;
   const path = window.location.pathname;
 
-  console.log("[SGP Detect] Host:", host, "Path:", path);
-
   const isOrigem = host.includes("35");
   const isDestino = host.includes("53");
 
   if (isOrigem) {
     if (path.includes("/login/change/")) return "origem_login_change";
     if (path.includes("/status/add/")) return "origem_contrato_cancel";
-    if (path.match(/\/admin\/network\/onu\/\d+\/edit\//)) return "origem_onu_edit";
-    if (path.match(/\/admin\/servicos\/internet\/\d+\/$/) || path.match(/\/admin\/servicos\/internet\/\d+$/)) return "origem_servico";
-    if (path.match(/\/admin\/cadastro\/cliente\/\d+\//) || path.match(/\/admin\/cliente\/\d+\/contratos\//)) return "origem_cliente";
+    if (path.match(/\/admin\/network\/onu\/\d+\/edit\/?$/)) return "origem_onu_edit";
+    if (path.match(/\/admin\/servicos\/internet\/\d+\/?$/)) return "origem_servico";
+    if (path.match(/\/admin\/cadastro\/cliente\/\d+\/?$/) || path.match(/\/admin\/cliente\/\d+\/contratos\/?$/)) return "origem_cliente";
   }
 
   if (isDestino) {
-    if (path.includes("/status/add/")) return "destino_status_add";
-    if (path.match(/\/admin\/network\/onu\/\d+\/tl1\/cmd\//)) return "destino_onu_tl1";
+    if (path.includes("/status/add/") || path.match(/\/admin\/contrato\/\d+\/status\/add\//)) return "destino_status_add";
+    if (path.match(/\/admin\/network\/onu\/\d+\/tl1\/cmd\/?$/)) return "destino_onu_tl1";
     if (path.match(/\/admin\/network\/olt\/\d+\/auth\/onu\//)) return "destino_auth_onu";
     if (path.match(/\/admin\/network\/onu\/\d+\/detail\//)) return "destino_fttx";
     if (path.match(/\/admin\/servicos\/internet\/\d+\/$/) || path.match(/\/admin\/servicos\/internet\/\d+$/)) return "destino_servico";
