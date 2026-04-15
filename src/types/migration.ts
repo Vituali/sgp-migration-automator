@@ -1,0 +1,58 @@
+export interface MigrationData {
+  // Identidade
+  loginOriginal: string;       // ex: "vhdeoliveira"
+  loginAlterado: string;       // ex: "vhdeoliveira1"
+  servicoIdOrigem: string;     // ID numérico do serviço no .35
+  onuIdOrigem: string;         // ID da ONU no .35 (da URL /onu/<ID>/edit/)
+  
+  // OLT
+  oltId: string;               // ID da OLT (da URL /olt/<ID>/auth/onu/)
+  oltNome: string;             // Nome da OLT
+  ponId: string;               // ID do PON (value do select #id_pon)
+  ponLabel: string;            // Label do PON (Slot X - PON Y)
+  
+  // ONU
+  serial: string;              // phy_addr / serial da ONU (ex: "ALCLFC527CDC")
+  templateNome: string;        // nome do template
+  ident: string;
+  onuLogin: string;
+  onuPassword: string;
+  vlan: string;
+  
+  // Wi-Fi
+  wifiSsid: string;
+  wifiPassword: string;
+  wifiChannel: string;
+  wifiSsid5: string;
+  wifiPassword5: string;
+  wifiChannel5: string;
+  
+  // Controle
+  status: MigrationStatus;
+  completedSteps: StepId[];
+  timestamp: number;
+}
+
+export type MigrationStatus = 
+  | 'idle' 
+  | 'collecting'
+  | 'confirming'
+  | 'origem_cancelando'
+  | 'origem_login'
+  | 'origem_editando_onu'
+  | 'origem_descadastrando'
+  | 'destino_ready'
+  | 'destino_ativando'
+  | 'destino_provisionando'
+  | 'done'
+  | 'error';
+
+export type StepId = 
+  | 'collect'
+  | 'cancel_contract'
+  | 'change_login'
+  | 'edit_onu'
+  | 'deauth_onu'
+  | 'activate_client'
+  | 'auth_onu'
+  | 'tl1';

@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "SGP Migration Automator",
+  "version": "1.0.0",
+  "description": "Automates migration between SGP systems",
+  "permissions": ["storage", "activeTab"],
+  "action": {
+    "default_title": "SGP Migration"
+  },
+  "background": {
+    "service_worker": "src/background/index.ts",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://201.158.20.35:8000/*",
+        "http://201.158.20.53:8000/*"
+      ],
+      "js": ["src/content/index.tsx"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["src/content/sidebar.css", "inject.js"],
+      "matches": ["*://*/*"]
+    }
+  ]
+}

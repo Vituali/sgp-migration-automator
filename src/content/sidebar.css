@@ -1,0 +1,277 @@
+/* 
+  SGP Migration Tool - Premium UI
+  Design Rules: Glassmorphism, Modern Typography, Vibrant Accents
+*/
+
+:root {
+  /* Catppuccin Mocha Palette - Premium Dark */
+  --sgp-bg: rgba(17, 17, 27, 0.95);
+  --sgp-surface: rgba(30, 30, 46, 0.6);
+  --sgp-surface-solid: #1e1e2e;
+  --sgp-accent: #89b4fa;
+  --sgp-accent-soft: rgba(137, 180, 250, 0.15);
+  --sgp-text: #cdd6f4;
+  --sgp-text-bold: #ffffff;
+  --sgp-text-muted: #a6adc8;
+  
+  --sgp-success: #a6e3a1;
+  --sgp-success-bg: rgba(166, 227, 161, 0.2);
+  --sgp-error: #f38ba8;
+  --sgp-error-bg: rgba(243, 139, 168, 0.2);
+  --sgp-warning: #f9e2af;
+  --sgp-warning-bg: rgba(249, 226, 175, 0.15);
+  
+  --sgp-border: rgba(49, 50, 68, 0.8);
+  --sgp-radius-lg: 16px;
+  --sgp-radius-md: 12px;
+  --sgp-sidebar-width: 350px;
+  
+  --sgp-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+/* Layout Core */
+#sgp-migration-root {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: var(--sgp-sidebar-width);
+  height: 100vh;
+  background-color: var(--sgp-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--sgp-text);
+  z-index: 9999999;
+  border-left: 1px solid var(--sgp-border);
+  font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
+  font-size: 15px;
+  box-shadow: var(--sgp-shadow);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+/* Header Section */
+.sgp-sidebar-header {
+  padding: 24px 20px;
+  background: linear-gradient(135deg, rgba(137, 180, 250, 0.1), rgba(180, 190, 254, 0.1));
+  border-bottom: 1px solid var(--sgp-border);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sgp-sidebar-header h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  background: linear-gradient(to right, #89b4fa, #b4befe);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.02em;
+}
+
+/* Content Area */
+.sgp-sidebar-content {
+  padding: 20px;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sgp-border) transparent;
+}
+
+.sgp-sidebar-content::-webkit-scrollbar {
+  width: 6px;
+}
+.sgp-sidebar-content::-webkit-scrollbar-thumb {
+  background: var(--sgp-border);
+  border-radius: 10px;
+}
+
+/* Card Styling */
+.sgp-card {
+  background: var(--sgp-surface);
+  border-radius: var(--sgp-radius-md);
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--sgp-border);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s ease;
+}
+
+.sgp-card:hover {
+  border-color: rgba(137, 180, 250, 0.4);
+}
+
+.sgp-card-title {
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: var(--sgp-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Data Preview Styling */
+.sgp-data-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(49, 50, 68, 0.4);
+  font-size: 1rem;
+}
+
+.sgp-data-row:last-child {
+  border-bottom: none;
+}
+
+.sgp-data-label {
+  color: var(--sgp-text-muted);
+}
+
+.sgp-data-value {
+  color: var(--sgp-text-bold);
+  font-weight: 600;
+  max-width: 60%;
+  text-align: right;
+  word-break: break-all;
+}
+
+/* Button System */
+.sgp-btn {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--sgp-radius-md);
+  border: none;
+  font-weight: 700;
+  font-size: 1.05rem;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.sgp-btn-primary {
+  background: linear-gradient(135deg, #89b4fa, #74c7ec);
+  color: #11111b;
+  box-shadow: 0 4px 15px rgba(137, 180, 250, 0.2);
+}
+
+.sgp-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(137, 180, 250, 0.3);
+  filter: brightness(1.05);
+}
+
+.sgp-btn-secondary {
+  background: var(--sgp-surface);
+  color: var(--sgp-text);
+  border: 1px solid var(--sgp-border);
+}
+
+.sgp-btn-secondary:hover {
+  background: var(--sgp-border);
+  color: var(--sgp-text-bold);
+}
+
+.sgp-btn-danger {
+  background: var(--sgp-error-bg);
+  color: var(--sgp-error);
+  border: 1px solid rgba(243, 139, 168, 0.3);
+}
+
+.sgp-btn-danger:hover {
+  background: var(--sgp-error);
+  color: #11111b;
+}
+
+.sgp-btn-success {
+  background: var(--sgp-success);
+  color: #11111b;
+  box-shadow: 0 4px 15px rgba(166, 227, 161, 0.2);
+}
+
+.sgp-btn-success:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(166, 227, 161, 0.3);
+}
+
+/* Step List Styling */
+.sgp-step-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sgp-step-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(49, 50, 68, 0.3);
+  transition: all 0.3s ease;
+}
+
+.sgp-step-item:last-child {
+  border-bottom: none;
+}
+
+.sgp-step-label {
+  flex: 1;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--sgp-text-muted);
+}
+
+.sgp-step-item.active .sgp-step-label {
+  color: var(--sgp-text-bold);
+  font-weight: 600;
+}
+
+.sgp-step-item.completed .sgp-step-label {
+  color: var(--sgp-success);
+  opacity: 0.8;
+  text-decoration: line-through;
+}
+
+/* Badge System */
+.sgp-badge {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.sgp-badge-success { background-color: var(--sgp-success-bg); color: var(--sgp-success); }
+.sgp-badge-error { background-color: var(--sgp-error-bg); color: var(--sgp-error); }
+.sgp-badge-warning { background-color: var(--sgp-warning-bg); color: var(--sgp-warning); }
+
+/* Animation Utils */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade {
+  animation: fadeIn 0.4s ease forwards;
+}
+
+/* Specific Action Cards */
+.sgp-action-card-origem {
+  border: 1px solid var(--sgp-warning);
+  background: rgba(249, 226, 175, 0.03);
+}
+
+.sgp-action-card-destino {
+  border: 1px solid var(--sgp-accent);
+  background: rgba(137, 180, 250, 0.03);
+}
