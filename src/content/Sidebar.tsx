@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import "./sidebar.css";
 import { detectScreen } from "../lib/detect";
-import { storage, type UiSettings } from "../lib/storage";
+import { storage, type UiSettings, type MigrationStats, type MigrationHistoryItem } from "../lib/storage";
 import { sgp } from "../lib/sgp";
 import { toast } from "../lib/toast";
 import { SELECTORS } from "../lib/selectors";
@@ -40,12 +40,12 @@ const INITIAL_DATA: MigrationData = {
 
 const findContractLink = (links: HTMLElement[], data: MigrationData): HTMLElement | undefined => {
   if (links.length === 0) return undefined;
-  
+
   const searchOrig = (data.loginOriginal || "").trim().toLowerCase();
   const searchAlt = (data.loginAlterado || "").trim().toLowerCase();
-  
+
   if (!searchOrig) return links[0];
-  
+
   const isMatch = (text: string) => {
     if (!text) return false;
     const t = text.trim().toLowerCase();
@@ -67,7 +67,7 @@ const findContractLink = (links: HTMLElement[], data: MigrationData): HTMLElemen
 
   // 1. Matching exato no texto do link (Prioridade máxima)
   let target = links.find(link => isMatch(link.textContent || ""));
-  
+
   // 2. Matching por ID do serviço no destino se já coletamos
   if (!target && data.servicoIdDestino && window.location.host.includes("53")) {
     target = links.find(link => link.getAttribute("href")?.includes(`/${data.servicoIdDestino}/`));
@@ -83,24 +83,24 @@ const findContractLink = (links: HTMLElement[], data: MigrationData): HTMLElemen
     target = links.find(link => {
       const tr = link.closest("tr") || link.closest(".item-contrato") || link.closest(".box") || link.parentElement?.closest("div");
       if (!tr) return false;
-      
+
       // Busca em qualquer elemento descendente do container (não apenas TD)
       const content = tr.textContent?.toLowerCase() || "";
       if (isMatch(content) || isPartialMatch(content)) return true;
       return false;
     });
   }
-  
+
   // 5. Fallback: Matching por partes no texto do próprio link
   if (!target && searchOrig.length > 5) {
-     target = links.find(link => isPartialMatch(link.textContent || ""));
+    target = links.find(link => isPartialMatch(link.textContent || ""));
   }
-  
+
   // 6. Se houver apenas um link de contrato na página, e o login está em QUALQUER lugar da página
   if (!target && links.length === 1) {
     if (document.body.innerText.toLowerCase().includes(searchOrig)) {
-       console.log("[SGP] Apenas um link e login encontrado na página. Assumindo que é este.");
-       return links[0];
+      console.log("[SGP] Apenas um link e login encontrado na página. Assumindo que é este.");
+      return links[0];
     }
   }
 
@@ -119,41 +119,41 @@ const isCorrectTab = (data: MigrationData): boolean => {
   const isMatch = (text: string) => {
     if (!text) return false;
     const t = text.trim().toLowerCase();
-    
+
     // 1. Match de Login
     if (searchOrig && (t === searchOrig || t.includes(`login: ${searchOrig}`) || t.includes(`login:  ${searchOrig}`))) return true;
     if (searchAlt && (t === searchAlt || t.includes(`login: ${searchAlt}`) || t.includes(`login:  ${searchAlt}`))) return true;
-    
+
     // 2. Match de Nome (mais flexível)
     if (searchName && searchName.length > 5) {
-       if (t === searchName || t.includes(searchName)) return true;
-       // Tenta match parcial se o texto for grande (ex: "Cliente: FULANO DE TAL")
-       if (searchName.length > 10 && t.length > 10 && (t.includes(searchName) || searchName.includes(t))) return true;
+      if (t === searchName || t.includes(searchName)) return true;
+      // Tenta match parcial se o texto for grande (ex: "Cliente: FULANO DE TAL")
+      if (searchName.length > 10 && t.length > 10 && (t.includes(searchName) || searchName.includes(t))) return true;
     }
-    
+
     return false;
   };
 
   // 1. Verificar IDs na URL (Método mais seguro)
-  const idInUrl = path.match(/\/(?:internet|contrato|servicos|onu|cliente)\/(\d+)\//)?.[1] || 
-                  path.match(/\/cliente\/(\d+)/)?.[1] ||
-                  path.match(/\/contrato\/(\d+)/)?.[1];
-  
+  const idInUrl = path.match(/\/(?:internet|contrato|servicos|onu|cliente)\/(\d+)\//)?.[1] ||
+    path.match(/\/cliente\/(\d+)/)?.[1] ||
+    path.match(/\/contrato\/(\d+)/)?.[1];
+
   if (idInUrl) {
-    if (data.servicoIdOrigem === idInUrl || 
-        data.servicoIdDestino === idInUrl || 
-        data.contratoIdOrigem === idInUrl || 
-        data.contratoIdDestino === idInUrl || 
-        (data as any).onuIdOrigem === idInUrl) {
+    if (data.servicoIdOrigem === idInUrl ||
+      data.servicoIdDestino === idInUrl ||
+      data.contratoIdOrigem === idInUrl ||
+      data.contratoIdDestino === idInUrl ||
+      (data as any).onuIdOrigem === idInUrl) {
       return true;
     }
     // Se temos um ID de destino gravado e a URL tem um ID diferente, bloqueia IMEDIATAMENTE (Segurança de múltiplas abas)
     // Mas apenas se estivermos em abas de serviço/contrato (no cliente pode ter vários IDs de contrato listados)
-    if (window.location.host.includes("53") && data.servicoIdDestino && idInUrl && 
-        path.match(/\/(internet|contrato|servicos)\//) &&
-        data.servicoIdDestino !== idInUrl) {
-        console.warn(`[SGP Safety] Aba bloqueada: ID ${idInUrl} não coincide com o destino esperado ${data.servicoIdDestino}`);
-        return false;
+    if (window.location.host.includes("53") && data.servicoIdDestino && idInUrl &&
+      path.match(/\/(internet|contrato|servicos)\//) &&
+      data.servicoIdDestino !== idInUrl) {
+      console.warn(`[SGP Safety] Aba bloqueada: ID ${idInUrl} não coincide com o destino esperado ${data.servicoIdDestino}`);
+      return false;
     }
   }
 
@@ -168,7 +168,7 @@ const isCorrectTab = (data: MigrationData): boolean => {
   // 3. Procura o Login/Nome na página (Elementos de identificação)
   const loginElements = document.querySelectorAll('span.blue_bold, .ss_bold2, #id_cliente_descr, .nome_cliente, .breadcrumb, .box-title, strong, b, .ss_bold, td.bold, .page-header h1, .profile-username');
   let foundIdentification = false;
-  
+
   for (const el of Array.from(loginElements)) {
     const text = el.textContent?.trim().toLowerCase() || "";
     if (text === "" || text.length < 3) continue;
@@ -195,18 +195,26 @@ const isCorrectTab = (data: MigrationData): boolean => {
     return false;
   }
 
-  return true; 
+  return true;
 };
 
 const Sidebar: React.FC = () => {
   const [data, setData] = useState<MigrationData>(INITIAL_DATA);
   const [count, setCount] = useState(0);
+  const [stats, setStats] = useState({ totalSeconds: 0, count: 0 });
+  const [history, setHistory] = useState<MigrationHistoryItem[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [isStepsVisible, setIsStepsVisible] = useState(true);
+  const [isStatusVisible, setIsStatusVisible] = useState(true);
   const [opacity, setOpacity] = useState(0.95);
+  const [isEnabled, setIsEnabled] = useState(true);
+  const [isMasterEnabled, setIsMasterEnabled] = useState(true);
+  const [isFullyAutomatic, setIsFullyAutomatic] = useState(false);
+  const [isSimulationMode, setIsSimulationMode] = useState(false);
   const isProcessing = React.useRef(false);
   const lastHref = React.useRef(window.location.href);
-  
+
   const screen = detectScreen();
 
   useEffect(() => {
@@ -215,13 +223,22 @@ const Sidebar: React.FC = () => {
     async function init() {
       const saved = await storage.getMigrationData();
       const savedCount = await storage.getMigrationCount();
+      const savedStats = await storage.getMigrationStats();
+      const savedHistory = await storage.getMigrationHistory();
       const uiSettings = await storage.getUiSettings();
-      
+
       if (!isMounted) return;
 
       setCount(savedCount);
+      setStats(savedStats);
+      setHistory(savedHistory);
       setIsStepsVisible(uiSettings.isStepsVisible);
+      setIsStatusVisible(uiSettings.isStatusVisible !== false);
       setOpacity(uiSettings.opacity || 0.95);
+      setIsEnabled(uiSettings.isEnabled !== false);
+      setIsMasterEnabled(uiSettings.isMasterEnabled !== false);
+      setIsFullyAutomatic(!!uiSettings.isFullyAutomatic);
+      setIsSimulationMode(!!uiSettings.isSimulationMode);
 
       if (saved) {
         if (Date.now() - saved.timestamp > 2 * 60 * 60 * 1000) {
@@ -234,12 +251,12 @@ const Sidebar: React.FC = () => {
           if (screen?.startsWith("destino_")) {
             const idMatch = path.match(/\/(?:internet|contrato|servicos|onu)\/(\d+)\//);
             if (idMatch && idMatch[1]) {
-               const id = idMatch[1];
-               if (path.includes("/contrato/") && saved?.contratoIdDestino !== id) {
-                  await storage.setMigrationData({ ...saved!, contratoIdDestino: id });
-               } else if (path.includes("/internet/") && saved?.servicoIdDestino !== id) {
-                  await storage.setMigrationData({ ...saved!, servicoIdDestino: id });
-               }
+              const id = idMatch[1];
+              if (path.includes("/contrato/") && saved?.contratoIdDestino !== id) {
+                await storage.setMigrationData({ ...saved!, contratoIdDestino: id });
+              } else if (path.includes("/internet/") && saved?.servicoIdDestino !== id) {
+                await storage.setMigrationData({ ...saved!, servicoIdDestino: id });
+              }
             }
           }
         }
@@ -267,8 +284,30 @@ const Sidebar: React.FC = () => {
         const nextUi = changes['sgp_ui_settings'].newValue as UiSettings;
         if (nextUi) {
           setIsStepsVisible(nextUi.isStepsVisible);
+          setIsStatusVisible(nextUi.isStatusVisible !== false);
           setOpacity(nextUi.opacity || 0.95);
+          setIsEnabled(nextUi.isEnabled !== false);
+          setIsMasterEnabled(nextUi.isMasterEnabled !== false);
+          setIsFullyAutomatic(!!nextUi.isFullyAutomatic);
+          setIsSimulationMode(!!nextUi.isSimulationMode);
         }
+      }
+
+      // Sincronização do Contador
+      if (changes['sgp_migration_count']) {
+        setCount((changes['sgp_migration_count'].newValue as number) || 0);
+      }
+
+      // Sincronização de Estatísticas
+      if (changes['sgp_migration_stats']) {
+        const nextStats = changes['sgp_migration_stats'].newValue as MigrationStats;
+        setStats(nextStats || { totalSeconds: 0, count: 0 });
+      }
+
+      // Sincronização de Histórico
+      if (changes['sgp_migration_history']) {
+        const nextHistory = (changes['sgp_migration_history'].newValue as MigrationHistoryItem[]) || [];
+        setHistory(nextHistory);
       }
 
       // 2. Sincronização de Dados da Aba (Contexto da Migração)
@@ -310,6 +349,14 @@ const Sidebar: React.FC = () => {
     [data],
   );
 
+  const toggleSimulation = async () => {
+    const next = !isSimulationMode;
+    setIsSimulationMode(next);
+    await storage.setUiSettings({ isSimulationMode: next });
+    if (next) toast.warning("Modo Simulação Ativado: botões de envio foram bloqueados.");
+    else toast.success("Modo Simulação Desativado.");
+  };
+
   // Monitor especial de OLT
   useEffect(() => {
     if (data.oltNome === "OLT NOKIA ALTO - 192.168.140.10") {
@@ -322,7 +369,7 @@ const Sidebar: React.FC = () => {
     if (!(data.completedSteps || []).includes("edit_onu")) {
       console.log("[Sidebar] Iniciando coleta automática de dados da ONU...");
       const collected = await sgp.collectOnuData();
-      
+
       console.log("[Sidebar] Salvando dados coletados...");
       await updateData({
         ...collected,
@@ -420,6 +467,8 @@ const Sidebar: React.FC = () => {
     // Usamos um intervalo pois o SGP carrega muitas tabelas via AJAX/DataTables
     // sem recarregar a página ou mudar a URL imediatamente.
     const interval = setInterval(() => {
+      if (!isEnabled) return;
+
       const activeScreen = detectScreen();
 
       // Resetar trava se a URL mudou (navegação concluída)
@@ -430,20 +479,27 @@ const Sidebar: React.FC = () => {
           isProcessing.current = false;
         }
       }
-      
+
       // Bloqueio de Segurança: Não rodar automação se a aba não pertencer ao cliente atual
       if (data.status !== "idle" && data.status !== "collecting" && !isCorrectTab(data)) {
         return;
       }
 
+      // NOVO: Automação Total - Iniciar migração automaticamente na tela de serviço
+      if (isFullyAutomatic && activeScreen === "origem_servico" && data.status === "idle" && !isProcessing.current) {
+        console.log("[Sidebar] Automação TOTAL: Iniciando migração...");
+        handleStartMigration();
+      }
+
+
       // Auto-avançar da confirmação para o cancelamento (.35)
       if (activeScreen === "origem_servico" && data.status === "confirming" && !(data.completedSteps || []).includes("cancel_contract")) {
-         if (!isProcessing.current) {
-            console.log("[Sidebar] Automação: Indo para a tela de cancelamento...");
-            isProcessing.current = true;
-            handleGoToCancel();
-            setTimeout(() => { isProcessing.current = false; }, 3000);
-         }
+        if (!isProcessing.current) {
+          console.log("[Sidebar] Automação: Indo para a tela de cancelamento...");
+          isProcessing.current = true;
+          handleGoToCancel();
+          setTimeout(() => { isProcessing.current = false; }, 3000);
+        }
       }
 
       // Capturar ID do serviço no destino para travar as abas corretamente
@@ -457,36 +513,59 @@ const Sidebar: React.FC = () => {
       }
 
       if (activeScreen === "origem_servico" && data.status === "collecting") {
-        if (!data.oltNome || !data.serial) {
-          console.log("[Sidebar] Faltam dados (OLT ou Serial). Abrindo aba FTTx Detalhes...");
-          const tab = Array.from(document.querySelectorAll("a.ui-tabs-anchor")).find((el) => el.textContent?.includes("FTTx Detalhes")) as HTMLElement;
+        if (!data.oltNome || !data.serial || !data.ponLabel) {
+          const tab = (Array.from(document.querySelectorAll("a.ui-tabs-anchor")) as HTMLElement[]).find((el) =>
+            el.textContent?.includes("FTTx Detalhes") ||
+            el.innerText.includes("FTTx Detalhes") ||
+            el.innerHTML.includes("FTTx Detalhes")
+          );
+
           if (tab) {
-             tab.click();
-             const extraData = sgp.parseFttxDetails();
-             if (extraData.oltNome || extraData.serial) {
-                console.log("[Sidebar] Dados extras coletados com sucesso!");
+            const li = tab.closest("li");
+            const isActive = li && (
+              li.classList.contains("ui-tabs-active") ||
+              li.classList.contains("ui-state-active") ||
+              tab.getAttribute("aria-selected") === "true" ||
+              li.getAttribute("aria-selected") === "true"
+            );
+
+            if (!isActive) {
+              console.log("[Sidebar] Faltam dados. Clicando na aba FTTx Detalhes...");
+              tab.click();
+            } else {
+              // Aba já está aberta, tenta coletar
+              console.log("[Sidebar] Aba FTTx aberta. Coletando dados...");
+              const extraData = sgp.parseFttxDetails();
+              if (extraData.oltNome || extraData.serial) {
                 updateData(extraData);
-             }
+              }
+            }
+          } else {
+            // Se não achou a aba, talvez já esteja na tela de edição ou algo assim
+            const extraData = sgp.parseFttxDetails();
+            if (extraData.oltNome || extraData.serial) {
+              updateData(extraData);
+            }
           }
         }
       }
 
       if (activeScreen === "origem_onu_edit" && !(data.completedSteps || []).includes("edit_onu")) {
-         console.log("[Sidebar] Tela de Edição detectada. Iniciando coleta...");
-         handleCollectOnu();
-         clearInterval(interval);
+        console.log("[Sidebar] Tela de Edição detectada. Iniciando coleta...");
+        handleCollectOnu();
+        clearInterval(interval);
       }
-      
+
       if (activeScreen === "origem_contrato_cancel" && data.status === "confirming") {
-         console.log("[Sidebar] Tela de cancelamento detectada. Disparando handleCancel...");
-         handleCancel();
-         clearInterval(interval);
+        console.log("[Sidebar] Tela de cancelamento detectada. Disparando handleCancel...");
+        handleCancel();
+        clearInterval(interval);
       }
-      
+
       if (activeScreen === "origem_login_change" && data.status === "confirming") {
-         console.log("[Sidebar] Tela de alteração de login detectada. Disparando handleChangeLogin...");
-         handleChangeLogin();
-         clearInterval(interval);
+        console.log("[Sidebar] Tela de alteração de login detectada. Disparando handleChangeLogin...");
+        handleChangeLogin();
+        clearInterval(interval);
       }
 
       // Auto-abrir aba FTTx Detalhes e prosseguir com as ações da ONU (Editar / Descadastrar)
@@ -502,21 +581,21 @@ const Sidebar: React.FC = () => {
           } else {
             // A aba está ativa. Verificar se carregou os botões.
             const isFttxLoaded = document.querySelector(SELECTORS.origem.btnEditOnu) || document.querySelector(SELECTORS.origemOnu.btnDeauth);
-            
+
             if (isFttxLoaded && !isProcessing.current) {
-            const needsEditOnu = !(data.serial && ((data.serial || "").trim().toUpperCase().startsWith("FHTT") || (data.serial || "").trim().toUpperCase().startsWith("NBEL")));
-              
+              const needsEditOnu = !(data.serial && ((data.serial || "").trim().toUpperCase().startsWith("FHTT") || (data.serial || "").trim().toUpperCase().startsWith("NBEL")));
+
               if (!(data.completedSteps || []).includes("edit_onu") && needsEditOnu) {
-                if (data.status !== "origem_editando_onu") {
-                  console.log("[Sidebar] Automação: Iniciando coleta (Editar ONU)...");
+                if (data.status !== "origem_editando_onu" && isFullyAutomatic) {
+                  console.log("[Sidebar] Automação (Full): Iniciando coleta (Editar ONU)...");
                   isProcessing.current = true;
                   updateData({ status: "origem_editando_onu" }).then(() => {
                     sgp.goToEditOnu();
                   });
                 }
               } else if (!(data.completedSteps || []).includes("deauth_onu")) {
-                if (data.status !== "origem_descadastrando") {
-                  console.log("[Sidebar] Automação: Iniciando descadastro (Deauth ONU)...");
+                if (data.status !== "origem_descadastrando" && isFullyAutomatic) {
+                  console.log("[Sidebar] Automação (Full): Iniciando descadastro (Deauth ONU)...");
                   isProcessing.current = true;
                   handleDeauth();
                 }
@@ -527,20 +606,16 @@ const Sidebar: React.FC = () => {
       }
 
       // Auto-abrir destino .53 após descadastro completo
-      if ((activeScreen === "origem_servico" || activeScreen === "origem_cliente") && 
-          (data.completedSteps || []).includes("deauth_onu") && 
-          data.status === "origem_descadastrando") {
-        if (!isProcessing.current) {
+      if ((activeScreen === "origem_servico" || activeScreen === "origem_cliente") &&
+        (data.completedSteps || []).includes("deauth_onu") &&
+        data.status === "origem_descadastrando") {
+        if (!isProcessing.current && isFullyAutomatic) {
           console.log("[Sidebar] Automação: Abrindo busca no .53 e encerrando fluxo na origem.");
-          
+
           isProcessing.current = true;
           // Atualiza status ANTES de abrir a aba para o background clonar o estado correto
           updateData({ status: "destino_ready" }).then(() => {
-            const search = data.loginOriginal || data.loginAlterado;
-            if (search) {
-              const url = `http://201.158.20.53:8000/admin/cliente/list/?login=${search}&botao_consulta=Consultar`;
-              chrome.runtime.sendMessage({ type: "OPEN_TAB", url });
-            }
+            handleOpenDestinoSearch();
           });
         }
       }
@@ -554,20 +629,20 @@ const Sidebar: React.FC = () => {
       // Auto-deteção de "Encontrar Cliente" no destino
       // Só marcamos se o status já estiver indicando que estamos na fase de destino
       // EXCLUSIVIDADE: Apenas quando chegar na tela de SERVIÇO (Internet)
-      if (data.status?.startsWith("destino_") && 
-          activeScreen === "destino_servico" && 
-          !(data.completedSteps || []).includes("find_client_destino")) {
-         console.log("[Sidebar] Identificado serviço de internet no destino. Marcando cliente como encontrado.");
-         updateData({ completedSteps: Array.from(new Set([...(data.completedSteps || []), "find_client_destino"])) as StepId[] });
+      if (data.status?.startsWith("destino_") &&
+        activeScreen === "destino_servico" &&
+        !(data.completedSteps || []).includes("find_client_destino")) {
+        console.log("[Sidebar] Identificado serviço de internet no destino. Marcando cliente como encontrado.");
+        updateData({ completedSteps: Array.from(new Set([...(data.completedSteps || []), "find_client_destino"])) as StepId[] });
       }
 
       // Exclusividade: Apenas na tela de serviço (Internet), após validação de login e após encontrar o cliente
       // Garantia: Ativação exclusiva na tela de Serviço de Internet (destino_servico)
-      if (data.status?.startsWith("destino_") && 
-          activeScreen === "destino_servico" && 
-          (data.completedSteps || []).includes("find_client_destino") &&
-          !(data.completedSteps || []).includes("activate_client")) {
-        
+      if (data.status?.startsWith("destino_") &&
+        activeScreen === "destino_servico" &&
+        (data.completedSteps || []).includes("find_client_destino") &&
+        !(data.completedSteps || []).includes("activate_client")) {
+
         // Verificação final: se já estiver ativo na tela, não clica
         const statusEl = document.querySelector(SELECTORS.origem.serviceStatus);
         const statusText = statusEl?.textContent?.trim().toLowerCase();
@@ -576,11 +651,11 @@ const Sidebar: React.FC = () => {
           return;
         }
 
-        const btn = document.querySelector('a[href*="/status/add/"]') || 
-                    Array.from(document.querySelectorAll('a.button.green, a.button')).find(el => el.textContent?.includes("Status"));
-                    
-        if (btn && !isProcessing.current) {
-          console.log("[Sidebar] Automação: Tela de serviço detectada. Iniciando ativação...");
+        const btn = document.querySelector('a[href*="/status/add/"]') ||
+          Array.from(document.querySelectorAll('a.button.green, a.button')).find(el => el.textContent?.includes("Status"));
+
+        if (btn && !isProcessing.current && isFullyAutomatic) {
+          console.log("[Sidebar] Automação (Full): Tela de serviço detectada. Iniciando ativação...");
           isProcessing.current = true;
           updateData({ status: "destino_ativando" }).then(() => {
             (btn as HTMLElement).click();
@@ -590,32 +665,32 @@ const Sidebar: React.FC = () => {
 
       // Auto-retornar ao contrato na origem (.35) logo após cancelar se cairmos na página do cliente
       if (activeScreen === "origem_cliente" && (data.completedSteps || []).includes("cancel_contract") && !(data.completedSteps || []).includes("change_login") && data.loginOriginal) {
-         const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
-         const targetLink = findContractLink(links, data);
-         
-         if (targetLink) {
-           const href = targetLink.getAttribute("href");
-           if (href) {
-             console.log("[SGP] Redirecionando automaticamente para alterar login...");
-             window.location.href = href + (href.endsWith("/") ? "login/change/" : "/login/change/");
-             clearInterval(interval);
-           }
-         }
+        const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
+        const targetLink = findContractLink(links, data);
+
+        if (targetLink) {
+          const href = targetLink.getAttribute("href");
+          if (href) {
+            console.log("[SGP] Redirecionando automaticamente para alterar login...");
+            window.location.href = href + (href.endsWith("/") ? "login/change/" : "/login/change/");
+            clearInterval(interval);
+          }
+        }
       }
 
       // Auto-retornar ao contrato se cairmos na página do cliente mas já alteramos login (!deauth)
       if (activeScreen === "origem_cliente" && (data.completedSteps || []).includes("change_login") && !(data.completedSteps || []).includes("deauth_onu") && data.loginOriginal) {
-         const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
-         const targetLink = findContractLink(links, data);
-         
-         if (targetLink) {
-           const href = targetLink.getAttribute("href");
-           if (href) {
-             console.log("[SGP] Voltando para o contrato automaticamente...");
-             window.location.href = href;
-             clearInterval(interval);
-           }
-         }
+        const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
+        const targetLink = findContractLink(links, data);
+
+        if (targetLink) {
+          const href = targetLink.getAttribute("href");
+          if (href) {
+            console.log("[SGP] Voltando para o contrato automaticamente...");
+            window.location.href = href;
+            clearInterval(interval);
+          }
+        }
       }
 
       if (activeScreen === "destino_status_add" && data.status === "destino_ativando") {
@@ -624,21 +699,27 @@ const Sidebar: React.FC = () => {
       }
 
       // Auto-deteção de conclusão na volta para a tela de serviço
-      if (data.status?.startsWith("destino_") && 
-          activeScreen === "destino_servico" && 
-          !(data.completedSteps || []).includes("activate_client")) {
+      if (data.status?.startsWith("destino_") &&
+        activeScreen === "destino_servico" &&
+        !(data.completedSteps || []).includes("activate_client")) {
         const statusEl = document.querySelector(SELECTORS.origem.serviceStatus);
         const statusText = statusEl?.textContent?.trim().toLowerCase();
-        
+
         if (statusText === "ativo") {
-          console.log("[SGP] Serviço detectado como ATIVO no destino. Finalizando...");
-          handleIncrement();
-          
+          console.log("[SGP] Serviço detectado como ATIVO no destino. Preparando conclusão...");
+
           const newSteps = Array.from(new Set([...data.completedSteps, "find_client_destino", "activate_client"])) as StepId[];
           updateData({
             status: "destino_ready",
             completedSteps: newSteps,
           });
+
+          if (isFullyAutomatic) {
+            toast.success("Tudo automático! Limpando dados em 5 segundos...", 5000);
+            setTimeout(() => {
+              handleFinishAndReset();
+            }, 5000);
+          }
         }
       }
 
@@ -655,7 +736,7 @@ const Sidebar: React.FC = () => {
             'a[href*="/admin/cliente/"]',
             'a[href*="/admin/cadastro/cliente/"]'
           ];
-          
+
           let allLinks: HTMLElement[] = [];
           for (const selector of linkSelectors) {
             const found = Array.from(document.querySelectorAll(selector)) as HTMLElement[];
@@ -672,14 +753,14 @@ const Sidebar: React.FC = () => {
             seenHrefs.add(href);
             return true;
           });
-          
+
           console.log(`[Sidebar] Encontrados ${links.length} links potenciais.`);
           const targetLink = findContractLink(links, data);
-          
+
           if (targetLink) {
             console.log("[SGP] Alvo encontrado para redirecionamento automático!");
             isProcessing.current = true;
-            
+
             const href = targetLink.getAttribute("href");
             if (href) {
               console.log("[SGP] Redirecionando automaticamente para:", href);
@@ -699,9 +780,9 @@ const Sidebar: React.FC = () => {
 
       // Automatizar provisionamento no destino (Seleção de OLT -> Busca de ONU)
       // Soft Lock: Só provisiona se já tiver ativado o cliente
-      if (activeScreen === "destino_servico" && 
-          (data.completedSteps || []).includes("activate_client") && 
-          !(data.completedSteps || []).includes("auth_onu")) {
+      if (activeScreen === "destino_servico" &&
+        (data.completedSteps || []).includes("activate_client") &&
+        !(data.completedSteps || []).includes("auth_onu")) {
         const select = document.querySelector(SELECTORS.destino.oltSelect) as HTMLSelectElement;
         const ajaxIndicator = document.querySelector("#ajax-indicator");
         const isAjaxLoading = ajaxIndicator && (ajaxIndicator as HTMLElement).style.display !== "none";
@@ -711,11 +792,8 @@ const Sidebar: React.FC = () => {
             console.log("[Sidebar] Automação: Selecionando OLT...");
             isProcessing.current = true;
             sgp.autoSelectUnauthOnu(data);
-            // O disparar do change vai fazer o ajax-indicator aparecer.
-            // O próximo ciclo do interval (1s) vai detectar o loading ou a conclusão.
             setTimeout(() => { isProcessing.current = false; }, 2000);
           } else {
-            // OLT já selecionada e não está carregando. Buscar na tabela.
             const table = document.querySelector(SELECTORS.destino.unauthTable);
             if (table) {
               console.log("[Sidebar] Automação: Buscando ONU na tabela...");
@@ -727,21 +805,21 @@ const Sidebar: React.FC = () => {
       }
 
       // Preenchimento automático no provisionamento (.53)
-      if (activeScreen === "destino_auth_onu" && 
-          (data.completedSteps || []).includes("activate_client") && 
-          (data.completedSteps || []).includes("find_client_destino") &&
-          !(data.completedSteps || []).includes("auth_onu")) {
+      if (activeScreen === "destino_auth_onu" &&
+        (data.completedSteps || []).includes("activate_client") &&
+        (data.completedSteps || []).includes("find_client_destino") &&
+        !(data.completedSteps || []).includes("auth_onu")) {
         if (!isProcessing.current) {
           console.log("[Sidebar] Automação: Preenchendo formulário de provisionamento...");
           isProcessing.current = true;
-          
+
           sgp.fillAuthOnu(data)
             .then(async () => {
               console.log("[Sidebar] Preenchimento concluído. Atualizando progresso...");
               const newSteps = Array.from(new Set([...(data.completedSteps || []), "auth_onu"])) as StepId[];
-              await updateData({ 
-                status: "destino_provisionando", 
-                completedSteps: newSteps 
+              await updateData({
+                status: "destino_provisionando",
+                completedSteps: newSteps
               });
               // Mantemos isProcessing = true para evitar que o interval tente preencher de novo
             })
@@ -764,34 +842,59 @@ const Sidebar: React.FC = () => {
       if (activeScreen === "origem_servico" && (data.completedSteps || []).includes("change_login") && !(data.completedSteps || []).includes("deauth_onu")) {
         const statusEl = document.querySelector(SELECTORS.origem.serviceStatus);
         const statusText = statusEl?.textContent?.trim().toLowerCase();
-        
+
         if (statusText === "pendente") {
-           console.log("[Sidebar] Status detectado como PENDENTE. Aguardando atualização do SGP...");
-           // Se estiver pendente por mais de 5 segundos nesta tela, dá um refresh para forçar atualização
-           if (!window.hasOwnProperty('_pending_refresh_set')) {
-             (window as any)._pending_refresh_set = true;
-             toast.info("Serviço está PENDENTE. Atualizando página em 4s para sincronizar...", 4000);
-             setTimeout(() => {
-               window.location.reload();
-             }, 4000);
-           }
+          console.log("[Sidebar] Status detectado como PENDENTE. Aguardando atualização do SGP...");
+          // Se estiver pendente por mais de 5 segundos nesta tela, dá um refresh para forçar atualização
+          if (!window.hasOwnProperty('_pending_refresh_set')) {
+            (window as any)._pending_refresh_set = true;
+            toast.info("Serviço está PENDENTE. Atualizando página em 4s para sincronizar...", 4000);
+            setTimeout(() => {
+              window.location.reload();
+            }, 4000);
+          }
         }
       }
     }, 500);
 
     return () => clearInterval(interval);
-  }, [screen, data.status, data.loginOriginal, data.completedSteps, handleCollectOnu, handleCancel, handleChangeLogin, handleActivate, updateData]);
+  }, [isEnabled, screen, data.status, data.loginOriginal, data.completedSteps, handleCollectOnu, handleCancel, handleChangeLogin, handleActivate, updateData]);
 
   // Handlers Manuais
   const handleStartMigration = async () => {
     console.log("[Sidebar] Iniciando fluxo de migração...");
     const baseData = await sgp.collectServiceData();
-    await updateData({
+    // Forçamos o uso de INITIAL_DATA para limpar qualquer resquício de migrações anteriores
+    const newData = {
+      ...INITIAL_DATA,
       ...baseData,
-      status: "collecting",
-      completedSteps: [],
-    });
+      status: "collecting" as const,
+      completedSteps: [] as StepId[],
+      timestamp: Date.now()
+    };
+    setData(newData);
+    await storage.setMigrationData(newData);
   };
+
+  const handleOpenDestinoSearch = useCallback(async () => {
+    const search = data.loginOriginal || data.loginAlterado;
+    if (!search) return;
+
+    const baseUrl = "http://201.158.20.53:8000";
+    
+    // Tenta busca rápida via autocomplete endpoint sugerido pelo usuário
+    const clientId = await sgp.findClientViaAutocomplete(search, baseUrl);
+
+    if (clientId) {
+      console.log(`[Sidebar] Redirecionando diretamente para o cliente ${clientId}`);
+      const url = `${baseUrl}/admin/cliente/${clientId}/`;
+      chrome.runtime.sendMessage({ type: "OPEN_TAB", url });
+    } else {
+      console.log("[Sidebar] Autocomplete não encontrou ou falhou. Usando busca padrão de página.");
+      const url = `${baseUrl}/admin/cliente/list/?login=${search}&botao_consulta=Consultar`;
+      chrome.runtime.sendMessage({ type: "OPEN_TAB", url });
+    }
+  }, [data.loginOriginal, data.loginAlterado]);
 
   const handleConfirmGathered = async () => {
     await updateData({
@@ -813,7 +916,7 @@ const Sidebar: React.FC = () => {
 
     // O descadastro geralmente causa recarregamento da página
     await sgp.deauthOnu();
-    
+
     // Se a página não recarregou imediatamente, libera a trava para que o listener subsequente consiga abrir e mudar o status
     isProcessing.current = false;
   };
@@ -852,16 +955,47 @@ const Sidebar: React.FC = () => {
     }
   };
 
-  const handleIncrement = async () => {
+  const handleIncrement = async (_manual = false) => {
     const newCount = count + 1;
     setCount(newCount);
     await storage.setMigrationCount(newCount);
   };
 
   const handleFinishAndReset = async () => {
-    // Incrementa o contador
+    // Calcular tempo decorrido
+    const durationMs = Date.now() - data.timestamp;
+    const durationSec = Math.floor(durationMs / 1000);
+
+    // Lógica de Segurança para Estatísticas:
+    // 1. Deve durar mais de 10 segundos (evita resets acidentais)
+    // 2. Deve durar menos de 10 minutos (evita contar tempos de pausa/almoço/inatividade)
+    if (durationSec > 10 && durationSec < 600) {
+      const newStats = {
+        totalSeconds: stats.totalSeconds + durationSec,
+        count: stats.count + 1
+      };
+      setStats(newStats);
+      await storage.setMigrationStats(newStats);
+      console.log(`[Stats] Tempo de ${durationSec}s adicionado à média.`);
+    } else if (durationSec >= 600) {
+      console.warn(`[Stats] Tempo de ${durationSec}s ignorado por exceder o limite de 10min (inatividade detectada).`);
+    }
+
+    // Adicionar ao Histórico (Apenas se não for repetido no topo recente)
+    const currentLogin = data.loginOriginal || data.loginAlterado || "N/A";
+    if (history.length === 0 || history[0].login !== currentLogin) {
+      const newItem = {
+        login: currentLogin,
+        nome: data.nomeCliente || "Cliente s/ nome",
+        timestamp: Date.now()
+      };
+      await storage.addMigrationHistoryItem(newItem);
+      setHistory(prev => [newItem, ...prev].slice(0, 10));
+    }
+
+    // Incrementa o contador principal sempre (+1)
     await handleIncrement();
-    toast.success("Migração finalizada! Contador +1.", 3000);
+    toast.success("🚀 Mão na massa! Migração concluída com sucesso. Contador atualizado!", 5000);
 
     // Limpa os dados para o próximo (sem confirmação pois o botão já é a intenção)
     await storage.clearMigrationData();
@@ -877,13 +1011,22 @@ const Sidebar: React.FC = () => {
     }
   };
 
+  const handleResetCount = async () => {
+    if (confirm("Deseja realmente zerar o contador de migrações?")) {
+      setCount(0);
+      setStats({ totalSeconds: 0, count: 0 });
+      await storage.resetMigrationCount();
+      toast.info("Contador resetado.");
+    }
+  };
+
   const steps: { id: StepId; label: string }[] = [
     { id: "collect" as StepId, label: "Coleta de dados" },
     { id: "cancel_contract" as StepId, label: "Cancelar contrato no .35" },
     { id: "change_login" as StepId, label: "Alterar login no .35" },
-    ...(((data.serial || "").toUpperCase().startsWith("FHTT") || (data.serial || "").toUpperCase().startsWith("NBEL")) 
-        ? [] 
-        : [{ id: "edit_onu" as StepId, label: "Editar ONU no .35" }]),
+    ...(((data.serial || "").toUpperCase().startsWith("FHTT") || (data.serial || "").toUpperCase().startsWith("NBEL"))
+      ? []
+      : [{ id: "edit_onu" as StepId, label: "Editar ONU no .35" }]),
     { id: "deauth_onu" as StepId, label: "Descadastrar ONU no .35" },
     { id: "find_client_destino" as StepId, label: "Encontrar cliente no .53" },
     { id: "activate_client" as StepId, label: "Ativar o cliente no .53" },
@@ -896,280 +1039,416 @@ const Sidebar: React.FC = () => {
 
   const currentStep = steps.find((s) => !(data.completedSteps || []).includes(s.id))?.id;
 
+  if (!isMasterEnabled) return null;
+
   return (
-    <div 
-      id="sgp-migration-root" 
-      style={{ 
-        transform: isMinimized ? "translateX(calc(100% - 40px))" : "none",
-        opacity: isMinimized ? 0.3 : opacity 
-      }}
-    >
-      <div className="sgp-sidebar-header">
-        <h1>Migração SGP</h1>
-        <button onClick={() => setIsMinimized(!isMinimized)} className="sgp-minimize-btn" style={{ position: "absolute", left: 0, background: "none", border: "none", color: "var(--sgp-accent)", cursor: "pointer", padding: 10 }}>
-          {isMinimized ? "◀" : "▶"}
-        </button>
-      </div>
+    <>
 
-      <div className="sgp-sidebar-content">
-        <div className="sgp-counter-card animate-fade">
-          <div className="sgp-counter-title">Migrações Concluídas</div>
-          <div className="sgp-counter-main">
-            <div className="sgp-counter-value">{count}</div>
-          </div>
-          <div className="sgp-counter-controls">
-            <button title="Reduzir" className="sgp-counter-btn sgp-counter-btn-minus" onClick={handleDecrement}>−</button>
-            <button title="Adicionar" className="sgp-counter-btn sgp-counter-btn-plus" onClick={handleIncrement}>+</button>
-          </div>
+      {/* Botão de Minimizar (Sempre fora para ser clicável) */}
+      <button
+        onClick={() => setIsMinimized(!isMinimized)}
+        className="sgp-minimize-handle"
+        style={{
+          position: "fixed",
+          right: isMinimized ? 0 : 350,
+          top: "50%",
+          transform: "translateY(-50%)",
+          background: "var(--sgp-bg)",
+          border: "1px solid var(--sgp-border)",
+          borderRight: "none",
+          color: "var(--sgp-accent)",
+          cursor: "pointer",
+          padding: "20px 8px",
+          borderRadius: "12px 0 0 12px",
+          boxShadow: "-4px 0 10px rgba(0,0,0,0.3)",
+          zIndex: 10000000,
+          transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)"
+        }}
+        title={isMinimized ? "Expandir" : "Recolher"}
+      >
+        {isMinimized ? "◀" : "▶"}
+      </button>
+
+      <div
+        id="sgp-migration-root"
+        style={{
+          transform: isMinimized ? "translateX(100%)" : "none",
+          opacity: isMinimized ? 0 : opacity
+        }}
+      >
+        <div className="sgp-sidebar-header">
+
+          <button
+            onClick={() => {
+              const next = !isEnabled;
+              setIsEnabled(next);
+              storage.setUiSettings({ isEnabled: next });
+              if (!next) toast.error("AUTOMAÇÃO INTERROMPIDA!", 5000);
+              else toast.success("Automação reativada.");
+            }}
+            className="sgp-emergency-btn"
+            title={isEnabled ? "PARAR TUDO (EMERGÊNCIA)" : "ATIVAR AUTOMAÇÃO"}
+            style={{
+              position: "absolute",
+              left: 10,
+              background: isEnabled ? "var(--sgp-error)" : "var(--sgp-success)",
+              border: "none",
+              color: "#11111b",
+              cursor: "pointer",
+              padding: "4px 10px",
+              borderRadius: "4px",
+              fontWeight: "bold",
+              fontSize: "0.7rem",
+              boxShadow: "0 2px 5px rgba(0,0,0,0.2)"
+            }}
+          >
+            {isEnabled ? "STOP" : "RUN"}
+          </button>
+
+          <button
+            onClick={toggleSimulation}
+            title={isSimulationMode ? "Modo Simulação ATIVO (Safe)" : "Modo Real"}
+            style={{
+              position: "absolute",
+              right: 10,
+              background: isSimulationMode ? "#fab387" : "transparent",
+              color: isSimulationMode ? "#11111b" : "var(--sgp-text-muted)",
+              border: `1px solid ${isSimulationMode ? "#fab387" : "var(--sgp-border)"}`,
+              padding: "4px 6px",
+              borderRadius: "4px",
+              fontWeight: "bold",
+              fontSize: "0.6rem",
+              cursor: "pointer"
+            }}
+          >
+            🛡️ {isSimulationMode ? "SAFE ON" : "SAFE OFF"}
+          </button>
+
+          <h1
+            className={`sgp-sidebar-title ${isFullyAutomatic ? 'sgp-sidebar-title-auto' : ''}`}
+            style={{ opacity: isEnabled ? 1 : 0.5 }}
+          >
+            Migração SGP {isFullyAutomatic && "🚀"}
+          </h1>
         </div>
 
-        <div className="sgp-card animate-fade">
-          <div className="sgp-card-title">Status: {(data.status || 'idle').toUpperCase()}</div>
-          <div style={{ fontSize: "0.75rem", color: "var(--sgp-text-muted)" }}>
-            Tela detectada: <span style={{ color: "var(--sgp-accent)" }}>{detectScreen()}</span>
+        {isSimulationMode && (
+          <div style={{
+            background: "#fab387",
+            color: "#11111b",
+            fontSize: "0.65rem",
+            fontWeight: "bold",
+            textAlign: "center",
+            padding: "4px 8px",
+            letterSpacing: "0.5px"
+          }}>
+            ⚠️ MODO SIMULAÇÃO: ENVIO BLOQUEADO
           </div>
-        </div>
-        
-        <div 
-          className="sgp-sidebar-section-header" 
-          onClick={() => {
-            const next = !isStepsVisible;
-            setIsStepsVisible(next);
-            storage.setUiSettings({ isStepsVisible: next });
-          }}
-          style={{ 
-            display: 'flex', 
-            justifyContent: 'space-between', 
-            alignItems: 'center', 
-            padding: '8px 12px',
-            backgroundColor: 'rgba(255,255,255,0.05)',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            marginBottom: '10px',
-            transition: 'background 0.2s',
-            fontSize: '0.75rem',
-            fontWeight: 'bold',
-            color: 'var(--sgp-text-muted)'
-          }}
-        >
-          <span>ETAPAS DA MIGRAÇÃO</span>
-          <span>{isStepsVisible ? '▼' : '▲'}</span>
-        </div>
-
-        {isStepsVisible && (
-          <StepList steps={steps} completedSteps={data.completedSteps} currentStepId={currentStep} onToggleStep={handleToggleStep} />
         )}
 
-        <div style={{ marginTop: 24 }} className="animate-fade">
-          {screen === "origem_cliente" && (
-            <button
-              className="sgp-btn sgp-btn-primary"
-              onClick={() => {
-                const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
-                const targetLink = findContractLink(links, data);
-                if (targetLink) targetLink.click();
-                else alert("Nenhum contrato de internet encontrado.");
-              }}
-            >
-              Entrar no Contrato (Internet)
-            </button>
+        <div className="sgp-sidebar-content">
+          <div className="sgp-counter-card animate-fade">
+            <div className="sgp-counter-title">Migrações Concluídas</div>
+            <div className="sgp-counter-main">
+              <div className="sgp-counter-value">{count}</div>
+
+              {stats.count > 0 && (
+                <div className="sgp-stats-mini">
+                  <div className="sgp-stats-label">Tempo Médio</div>
+                  <div className="sgp-stats-value">
+                    {Math.floor((stats.totalSeconds / stats.count) / 60)}m {Math.floor((stats.totalSeconds / stats.count) % 60)}s
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="sgp-counter-controls">
+              <button title="Reduzir" className="sgp-counter-btn sgp-counter-btn-minus" onClick={handleDecrement}>−</button>
+              <button title="Aumentar" className="sgp-counter-btn sgp-counter-btn-plus" onClick={() => handleIncrement(true)}>+</button>
+              <button title="Lista de Clientes" className={`sgp-counter-btn ${showHistory ? 'active' : ''}`} onClick={() => setShowHistory(!showHistory)}>📜</button>
+              <button title="Zerar Tudo" className="sgp-counter-btn sgp-counter-btn-reset" onClick={handleResetCount}>↺</button>
+            </div>
+
+            {showHistory && (
+              <div className="sgp-history-container animate-fade">
+                <div className="sgp-history-header">
+                  <span>Últimas 10 Migrações</span>
+                  <button onClick={() => storage.clearMigrationHistory()}>Limpar</button>
+                </div>
+                {history.length === 0 ? (
+                  <div className="sgp-history-empty">Nenhum registro ainda.</div>
+                ) : (
+                  <div className="sgp-history-list">
+                    {history.map((item, id) => (
+                      <div key={id} className="sgp-history-item">
+                        <div className="sgp-history-item-main">
+                          <span className="sgp-history-item-login">{item.login}</span>
+                          <span className="sgp-history-item-time">{new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                        <div className="sgp-history-item-name">{item.nome}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {isStatusVisible && (
+            <div className="sgp-card animate-fade">
+              <div className="sgp-card-title">Status: {(data.status || 'idle').toUpperCase()}</div>
+              <div style={{ fontSize: "0.75rem", color: "var(--sgp-text-muted)" }}>
+                Tela detectada: <span style={{ color: "var(--sgp-accent)" }}>{detectScreen()}</span>
+              </div>
+            </div>
           )}
 
-          {(screen === "destino_cliente_list" || screen === "destino_cliente") && (
-            <button
-              className="sgp-btn sgp-btn-success"
-              style={{ marginBottom: "12px" }}
-              onClick={() => {
-                const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
-                const targetLink = findContractLink(links, data);
-                if (targetLink) targetLink.click();
-                else alert("Nenhum contrato de internet encontrado.");
-              }}
-            >
-              🚀 Entrar no Contrato de Destino
-            </button>
+          <div
+            className="sgp-sidebar-section-header"
+            onClick={() => {
+              const next = !isStepsVisible;
+              setIsStepsVisible(next);
+              storage.setUiSettings({ isStepsVisible: next });
+            }}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '8px 12px',
+              backgroundColor: 'rgba(255,255,255,0.05)',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              marginBottom: '10px',
+              transition: 'background 0.2s',
+              fontSize: '0.75rem',
+              fontWeight: 'bold',
+              color: 'var(--sgp-text-muted)'
+            }}
+          >
+            <span>ETAPAS DA MIGRAÇÃO</span>
+            <span>{isStepsVisible ? '▼' : '▲'}</span>
+          </div>
+
+          {isStepsVisible && (
+            <StepList steps={steps} completedSteps={data.completedSteps} currentStepId={currentStep} onToggleStep={handleToggleStep} />
           )}
 
-          {screen === "origem_servico" && data.status === "idle" && (
-            <button className="sgp-btn sgp-btn-primary" onClick={handleStartMigration}>
-              Iniciar Migração
-            </button>
-          )}
-
-          {screen === "origem_servico" && data.status === "collecting" && (
-            <>
-              <DataPreview data={data} />
-              <button className="sgp-btn sgp-btn-primary" onClick={handleConfirmGathered}>
-                Confirmar Dados Coletados
+          <div style={{ marginTop: 24 }} className="animate-fade">
+            {screen === "origem_cliente" && data.status !== "idle" && (
+              <button
+                className="sgp-btn sgp-btn-primary"
+                onClick={() => {
+                  const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
+                  const targetLink = findContractLink(links, data);
+                  if (targetLink) targetLink.click();
+                  else alert("Nenhum contrato de internet encontrado.");
+                }}
+              >
+                Entrar no Contrato (Internet)
               </button>
-            </>
-          )}
+            )}
 
-          {(data.status === "confirming" || data.status === "origem_editando_onu" || data.status === "origem_descadastrando" || data.status === "destino_ready") && !(screen || "").startsWith("destino_") && (
-            <div className="sgp-card sgp-action-card-origem">
-              <div className="sgp-card-title">AÇÕES NO .35</div>
+            {(screen === "destino_cliente_list" || screen === "destino_cliente") && (
+              <button
+                className="sgp-btn sgp-btn-success"
+                style={{ marginBottom: "12px" }}
+                onClick={() => {
+                  const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
+                  const targetLink = findContractLink(links, data);
+                  if (targetLink) targetLink.click();
+                  else alert("Nenhum contrato de internet encontrado.");
+                }}
+              >
+                🚀 Entrar no Contrato de Destino
+              </button>
+            )}
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {!(data.completedSteps || []).includes("cancel_contract") && (
-                  <button className="sgp-btn sgp-btn-secondary" onClick={handleGoToCancel}>
-                    1. Ir para Cancelar Contrato
-                  </button>
-                )}
+            {screen === "origem_servico" && data.status === "idle" && (
+              <button className="sgp-btn sgp-btn-primary" onClick={handleStartMigration}>
+                Iniciar Migração
+              </button>
+            )}
 
-                {(data.completedSteps || []).includes("cancel_contract") && !(data.completedSteps || []).includes("change_login") && (
-                  <button className="sgp-btn sgp-btn-secondary" onClick={handleGoToChangeLogin}>
-                    2. Ir para Alterar Login
-                  </button>
-                )}
+            {screen === "origem_servico" && data.status === "collecting" && (
+              <>
+                <DataPreview data={data} />
+                <button className="sgp-btn sgp-btn-primary" onClick={handleConfirmGathered}>
+                  Confirmar Dados Coletados
+                </button>
+                <button
+                  className="sgp-btn sgp-btn-secondary"
+                  style={{ marginTop: 8, opacity: 0.8 }}
+                  onClick={handleReset}
+                >
+                  Recusar / Tentar Novamente
+                </button>
+              </>
+            )}
 
-                {(data.completedSteps || []).includes("change_login") && !(data.completedSteps || []).includes("edit_onu") && !(data.serial && ((data.serial || "").trim().toUpperCase().startsWith("FHTT") || (data.serial || "").trim().toUpperCase().startsWith("NBEL"))) && (
-                  <button onClick={() => sgp.goToEditOnu()} className="sgp-btn sgp-btn-secondary">
-                    3. Ir para Editar ONU (Coletar)
-                  </button>
-                )}
+            {(data.status === "confirming" || data.status === "origem_editando_onu" || data.status === "origem_descadastrando" || data.status === "destino_ready") && !(screen || "").startsWith("destino_") && (
+              <div className="sgp-card sgp-action-card-origem">
+                <div className="sgp-card-title">AÇÕES NO .35</div>
 
-                {(data.completedSteps || []).includes("change_login") && !(data.completedSteps || []).includes("deauth_onu") && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {!(data.completedSteps || []).includes("cancel_contract") && (
+                    <button className="sgp-btn sgp-btn-secondary" onClick={handleGoToCancel}>
+                      1. Ir para Cancelar Contrato
+                    </button>
+                  )}
+
+                  {(data.completedSteps || []).includes("cancel_contract") && !(data.completedSteps || []).includes("change_login") && (
+                    <button className="sgp-btn sgp-btn-secondary" onClick={handleGoToChangeLogin}>
+                      2. Ir para Alterar Login
+                    </button>
+                  )}
+
+                  {(data.completedSteps || []).includes("change_login") && !(data.completedSteps || []).includes("edit_onu") && !(data.serial && ((data.serial || "").trim().toUpperCase().startsWith("FHTT") || (data.serial || "").trim().toUpperCase().startsWith("NBEL"))) && (
+                    <button onClick={() => sgp.goToEditOnu()} className="sgp-btn sgp-btn-secondary">
+                      3. Ir para Editar ONU (Coletar)
+                    </button>
+                  )}
+
+                  {(data.completedSteps || []).includes("change_login") && !(data.completedSteps || []).includes("deauth_onu") && (
+                    <button className="sgp-btn sgp-btn-danger" onClick={handleDeauth}>
+                      💀 Descadastrar ONU
+                    </button>
+                  )}
+
+                  {(data.completedSteps || []).includes("deauth_onu") && (
+                    <button
+                      className="sgp-btn sgp-btn-success"
+                      onClick={handleOpenDestinoSearch}
+                    >
+                      🚀 Abrir Busca no .53
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+
+
+            {screen === "origem_contrato_cancel" && (
+              <button className="sgp-btn sgp-btn-primary" onClick={handleCancel}>
+                Executar Cancelamento
+              </button>
+            )}
+
+            {screen === "origem_onu_edit" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <button
+                  className="sgp-btn sgp-btn-secondary"
+                  onClick={() => {
+                    const link = document.querySelector('a[href*="/admin/servicos/internet/"]') as HTMLAnchorElement;
+                    if (link) link.click();
+                    else window.history.back();
+                  }}
+                >
+                  ⬅ Voltar para o Serviço
+                </button>
+
+                {!(data.completedSteps || []).includes("deauth_onu") && (
                   <button className="sgp-btn sgp-btn-danger" onClick={handleDeauth}>
                     💀 Descadastrar ONU
                   </button>
                 )}
+              </div>
+            )}
 
-                {(data.completedSteps || []).includes("deauth_onu") && (
-                  <button
+            {screen === "origem_login_change" && (
+              <button className="sgp-btn sgp-btn-primary" onClick={handleChangeLogin}>
+                Executar Alteração de Login
+              </button>
+            )}
+
+            {screen === "destino_servico" && (data.status === "destino_ready" || data.status === "origem_descadastrando" || data.status === "destino_ativando") && (
+              <div className="sgp-card sgp-action-card-destino">
+                <div className="sgp-card-title">AÇÕES NO .53</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {!(data.completedSteps || []).includes("activate_client") && (
+                    <button
+                      className="sgp-btn sgp-btn-primary"
+                      onClick={() => {
+                        updateData({ status: "destino_ativando" });
+                        const btn = document.querySelector('a[href*="/status/add/"]');
+                        if (btn) (btn as HTMLElement).click();
+                      }}
+                    >
+                      1. Ir para Ativar Cliente
+                    </button>
+                  )}
+
+                  {(data.completedSteps || []).includes("activate_client") && !(data.completedSteps || []).includes("auth_onu") && (
+                    <>
+                      <button className="sgp-btn sgp-btn-secondary" onClick={() => {
+                        console.log("[Sidebar] Click: Selecionar OLT. Data:", data);
+                        sgp.autoSelectUnauthOnu(data);
+                      }}>
+                        2. Selecionar OLT Automat.
+                      </button>
+                      <button className="sgp-btn sgp-btn-secondary" onClick={() => {
+                        console.log("[Sidebar] Click: Buscar ONU. Serial:", data.serial);
+                        sgp.searchAndClickOnu(data.serial);
+                      }}>
+                        3. Buscar ONU na Tabela
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {screen === "destino_auth_onu" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <button className="sgp-btn sgp-btn-primary" onClick={handleProvision}>
+                  Auto-Preencher Formulário
+                </button>
+                {data.completedSteps.includes("auth_onu") && (
+                  <input
+                    type="submit"
+                    value="Cadastrar"
+                    style={{ cursor: "pointer" }}
                     className="sgp-btn sgp-btn-success"
                     onClick={() => {
-                      const search = data.loginOriginal || data.loginAlterado;
-                      const url = `http://201.158.20.53:8000/admin/cliente/list/?login=${search}&botao_consulta=Consultar`;
-                      chrome.runtime.sendMessage({ type: "OPEN_TAB", url });
+                      const btn = document.querySelector(SELECTORS.destinoAuth.btnCadastrar) as HTMLElement;
+                      if (btn) btn.click();
+                      else toast.error("Botão Cadastrar não encontrado na página.");
                     }}
-                  >
-                    🚀 Abrir Busca no .53
-                  </button>
+                  />
                 )}
               </div>
-            </div>
-          )}
+            )}
 
+            {(screen === "destino_onu_tl1" || screen === "destino_fttx" || screen === "destino_servico") && data.serial?.startsWith("ALCL") && data.completedSteps.includes("auth_onu") && (
+              <button className="sgp-btn sgp-btn-primary" onClick={handleTL1} style={{ marginTop: 12 }}>
+                {screen === "destino_onu_tl1" ? "Enviar Comando TL1" : "Ir para Enviar TL1"}
+              </button>
+            )}
 
+            {screen === "destino_status_add" && (
+              <button className="sgp-btn sgp-btn-primary" onClick={handleActivate}>
+                Executar Ativação no Destino
+              </button>
+            )}
 
-          {screen === "origem_contrato_cancel" && (
-            <button className="sgp-btn sgp-btn-primary" onClick={handleCancel}>
-              Executar Cancelamento
-            </button>
-          )}
-
-          {screen === "origem_onu_edit" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ marginTop: 32, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <button
-                className="sgp-btn sgp-btn-secondary"
-                onClick={() => {
-                  const link = document.querySelector('a[href*="/admin/servicos/internet/"]') as HTMLAnchorElement;
-                  if (link) link.click();
-                  else window.history.back();
-                }}
+                className={`sgp-btn sgp-btn-success ${((data.completedSteps || []).includes("auth_onu") && (data.completedSteps || []).includes("activate_client")) ? 'sgp-btn-finish-pulse' : ''}`}
+                onClick={handleFinishAndReset}
+                style={{ padding: '16px', fontSize: '1.1rem' }}
               >
-                ⬅ Voltar para o Serviço
+                {((data.completedSteps || []).includes("auth_onu") && (data.completedSteps || []).includes("activate_client"))
+                  ? '✨ Finalizar Migração (+1) ✨'
+                  : '🏁 Marcar como Finalizado (+1)'
+                }
               </button>
-
-              {!(data.completedSteps || []).includes("deauth_onu") && (
-                <button className="sgp-btn sgp-btn-danger" onClick={handleDeauth}>
-                  💀 Descadastrar ONU
-                </button>
-              )}
-            </div>
-          )}
-
-          {screen === "origem_login_change" && (
-            <button className="sgp-btn sgp-btn-primary" onClick={handleChangeLogin}>
-              Executar Alteração de Login
-            </button>
-          )}
-
-          {screen === "destino_servico" && (data.status === "destino_ready" || data.status === "origem_descadastrando" || data.status === "destino_ativando") && (
-            <div className="sgp-card sgp-action-card-destino">
-              <div className="sgp-card-title">AÇÕES NO .53</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {!(data.completedSteps || []).includes("activate_client") && (
-                  <button
-                    className="sgp-btn sgp-btn-primary"
-                    onClick={() => {
-                      updateData({ status: "destino_ativando" });
-                      const btn = document.querySelector('a[href*="/status/add/"]');
-                      if (btn) (btn as HTMLElement).click();
-                    }}
-                  >
-                    1. Ir para Ativar Cliente
-                  </button>
-                )}
-
-                {(data.completedSteps || []).includes("activate_client") && !(data.completedSteps || []).includes("auth_onu") && (
-                  <>
-                    <button className="sgp-btn sgp-btn-secondary" onClick={() => {
-                      console.log("[Sidebar] Click: Selecionar OLT. Data:", data);
-                      sgp.autoSelectUnauthOnu(data);
-                    }}>
-                      2. Selecionar OLT Automat.
-                    </button>
-                    <button className="sgp-btn sgp-btn-secondary" onClick={() => {
-                      console.log("[Sidebar] Click: Buscar ONU. Serial:", data.serial);
-                      sgp.searchAndClickOnu(data.serial);
-                    }}>
-                      3. Buscar ONU na Tabela
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-
-          {screen === "destino_auth_onu" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <button className="sgp-btn sgp-btn-primary" onClick={handleProvision}>
-                Auto-Preencher Formulário
+              <button className="sgp-btn sgp-btn-secondary" style={{ opacity: 0.7, padding: '12px', fontSize: '0.9rem' }} onClick={handleReset}>
+                Reiniciar Fluxo (Limpar Dados)
               </button>
-              {data.completedSteps.includes("auth_onu") && (
-                <input
-                  type="submit"
-                  value="Cadastrar"
-                  style={{ cursor: "pointer" }}
-                  className="sgp-btn sgp-btn-success"
-                  onClick={() => {
-                    const btn = document.querySelector(SELECTORS.destinoAuth.btnCadastrar) as HTMLElement;
-                    if (btn) btn.click();
-                    else toast.error("Botão Cadastrar não encontrado na página.");
-                  }}
-                />
-              )}
             </div>
-          )}
-
-          {(screen === "destino_onu_tl1" || screen === "destino_fttx" || screen === "destino_servico") && data.serial?.startsWith("ALCL") && data.completedSteps.includes("auth_onu") && (
-            <button className="sgp-btn sgp-btn-primary" onClick={handleTL1} style={{ marginTop: 12 }}>
-              {screen === "destino_onu_tl1" ? "Enviar Comando TL1" : "Ir para Enviar TL1"}
-            </button>
-          )}
-
-          {screen === "destino_status_add" && (
-            <button className="sgp-btn sgp-btn-primary" onClick={handleActivate}>
-              Executar Ativação no Destino
-            </button>
-          )}
-
-          <div style={{ marginTop: 32, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button 
-              className="sgp-btn sgp-btn-success" 
-              onClick={handleFinishAndReset}
-              style={{ padding: '12px' }}
-            >
-              🏁 Marcar como Finalizado (+1)
-            </button>
-            <button className="sgp-btn sgp-btn-secondary" style={{ opacity: 0.7 }} onClick={handleReset}>
-              Reiniciar Fluxo (Limpar Dados)
-            </button>
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 };
 

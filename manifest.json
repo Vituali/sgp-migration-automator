@@ -4,6 +4,10 @@
   "version": "1.0.0",
   "description": "Automates migration between SGP systems",
   "permissions": ["storage", "activeTab", "tabs"],
+  "host_permissions": [
+    "http://201.158.20.35:8000/*",
+    "http://201.158.20.53:8000/*"
+  ],
   "action": {
     "default_popup": "index.html",
     "default_title": "SGP Migration"

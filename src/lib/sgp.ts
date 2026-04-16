@@ -3,6 +3,8 @@ import { SELECTORS } from "./selectors";
 import { toast } from "./toast";
 
 import { select2SetValue, select2SetByText } from "./select2";
+import { storage } from "./storage";
+
 
 /**
  * Aguarda um elemento aparecer no DOM (simples polling)
@@ -29,6 +31,39 @@ export async function waitForText(selector: string, text: string, timeout = 5000
   return null;
 }
 
+/**
+ * Clica em um elemento ou simula o clique se o modo simulação estiver ativo
+ */
+async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null, actionName: string) {
+  if (!el) return;
+  const settings = await storage.getUiSettings();
+  if (settings.isSimulationMode) {
+    console.log(`[SIMULAÇÃO] Clique bloqueado: ${actionName}`);
+    toast.info(`[MODO SIMULAÇÃO] Clique evitado: ${actionName}`, 4000);
+    // Destaque visual
+    const htmlEl = el as HTMLElement;
+    htmlEl.style.outline = "4px solid #f38ba8";
+    htmlEl.style.boxShadow = "0 0 20px #f38ba8, inset 0 0 10px #f38ba8";
+    htmlEl.style.transition = "all 0.3s ease";
+    return;
+  }
+  el.click();
+}
+
+
+const cleanName = (raw: string): string => {
+  if (!raw) return "";
+  let name = raw;
+  // Remove "Cliente ID: 12345 :" ou "Cliente ID 12345 :" ou "ID: 12345 :"
+  name = name.replace(/Cliente\s*(ID)?[:]?\s*\d+\s*[:]?\s*/i, "");
+  // Captura apenas o que vem antes de CPF/CNPJ, Contratos, etc
+  name = name.split(/CPF\/CNPJ|Contratos|Endereço|Contatos|Ativos:/i)[0];
+  // Remove prefixos e colons soltos
+  name = name.replace(/Nome\/Razão\s*Social/i, "");
+  name = name.replace(/^[\s:]+/, "");
+  return name.trim();
+};
+
 export const sgp = {
   // --- COLETA (ORIGEM .35) ---
 
@@ -45,10 +80,12 @@ export const sgp = {
     const nameLabel = allLabels.find(el => el.textContent?.includes("Nome/Razão Social"));
     if (nameLabel) {
        const parent = nameLabel.closest('tr') || nameLabel.parentElement;
-       data.nomeCliente = parent?.querySelector('td:last-child, span, b')?.textContent?.replace("Nome/Razão Social", "")?.replace(":", "")?.trim() || "";
+       const raw = parent?.querySelector('td:last-child, span, b')?.textContent || "";
+       data.nomeCliente = cleanName(raw);
     }
     if (!data.nomeCliente) {
-       data.nomeCliente = (document.querySelector('.nome_cliente, .box-title, h1, h2, #id_cliente_descr') as HTMLElement)?.innerText.split(':').pop()?.trim() || "";
+       const raw = (document.querySelector('.nome_cliente, .box-title, h1, h2, #id_cliente_descr') as HTMLElement)?.innerText || "";
+       data.nomeCliente = cleanName(raw);
     }
 
     // Tentar pegar o Serial (Addr) na página principal se estiver visível
@@ -104,22 +141,22 @@ export const sgp = {
       } else if (ponMatch) {
         data.ponLabel = ponMatch[1].trim();
       }
-
-      if (data.serial) return data; // Se achou o serial, provavelmente o resto está certo
     }
 
-    // 2. Fallback para formato de tabela clássico
-    const table = document.querySelector("table.tablelist");
-    if (table) {
-      const rows = Array.from(table.querySelectorAll("tr"));
-      rows.forEach(row => {
-        const label = (row.cells[0]?.innerText || "").toUpperCase();
-        const value = (row.cells[1]?.innerText || "").trim();
+    // 2. Fallback para formato de tabela clássico (sempre tenta se faltar algo)
+    if (!data.oltNome || !data.serial) {
+      const table = document.querySelector("table.tablelist");
+      if (table) {
+        const rows = Array.from(table.querySelectorAll("tr"));
+        rows.forEach(row => {
+          const label = (row.cells[0]?.innerText || "").toUpperCase();
+          const value = (row.cells[1]?.innerText || "").trim();
 
-        if (label.includes("OLT:")) data.oltNome = value;
-        if (label.includes("PON:")) data.ponLabel = value;
-        if (label.includes("ADDR:")) data.serial = value;
-      });
+          if (label.includes("OLT:")) data.oltNome = value;
+          if (label.includes("PON:")) data.ponLabel = value;
+          if (label.includes("ADDR:")) data.serial = value;
+        });
+      }
     }
 
     return data;
@@ -148,7 +185,9 @@ export const sgp = {
 
     if (!btn) {
       // Tenta abrir a aba FTTx Detalhes primeiro
-      const tab = Array.from(document.querySelectorAll("a.ui-tabs-anchor")).find((el) => el.textContent?.includes("FTTx Detalhes")) as HTMLElement;
+      const tab = (Array.from(document.querySelectorAll("a.ui-tabs-anchor")) as HTMLElement[]).find((el) => 
+        el.textContent?.includes("FTTx Detalhes") || el.innerText.includes("FTTx Detalhes")
+      );
       if (tab) {
         tab.click();
         // Espera botão aparecer
@@ -158,7 +197,7 @@ export const sgp = {
 
     if (btn) {
       btn.target = "_self";
-      btn.click();
+      await clickOrSimulate(btn, "Ir para Edição de ONU");
     } else {
       console.warn("Botão de Editar ONU não encontrado!");
     }
@@ -189,8 +228,9 @@ export const sgp = {
       (btn as HTMLAnchorElement).target = "_self";
       // Pequeno delay para garantir que event listeners estejam prontos
       await new Promise((r) => setTimeout(r, 800));
-      btn.click();
+      await clickOrSimulate(btn as HTMLElement, "Descadastrar ONU");
     } else {
+
       console.error("Botão de Descadastrar não encontrado!");
     }
   },
@@ -220,8 +260,9 @@ export const sgp = {
                  
     if (btn) {
       console.log("[SGP] Clicando no botão de salvar cancelamento...");
-      btn.click();
+      await clickOrSimulate(btn, "Salvar Cancelamento");
     } else {
+
       console.error("[SGP] Botão de salvar não encontrado no cancelamento.");
     }
   },
@@ -238,9 +279,14 @@ export const sgp = {
       await new Promise((r) => setTimeout(r, 300));
       const btn = document.querySelector(SELECTORS.origemLogin.btnSave) as HTMLElement;
       if (btn) {
-        btn.click();
-        setTimeout(() => window.history.back(), 500);
+        await clickOrSimulate(btn, "Salvar Novo Login");
+        // Não volta se for simulação para o usuário ver o resultado do preenchimento
+        const settings = await storage.getUiSettings();
+        if (!settings.isSimulationMode) {
+          setTimeout(() => window.history.back(), 500);
+        }
       }
+
     }
   },
 
@@ -276,6 +322,14 @@ export const sgp = {
       return false;
     }
 
+    // Aguarda opções carregarem caso o select esteja vazio ou apenas com placeholder
+    for (let i = 0; i < 15; i++) {
+        const currentOptions = Array.from(select.options);
+        if (currentOptions.length > 1) break;
+        console.log("[SGP] Aguardando opções da OLT carregarem...");
+        await new Promise(r => setTimeout(r, 500));
+    }
+
     const options = Array.from(select.options);
     const option = options.find((opt) => (opt.text || "").toUpperCase().includes(normalizedOlt));
 
@@ -284,6 +338,9 @@ export const sgp = {
       if (select.value !== option.value) {
         select.value = option.value;
         select.dispatchEvent(new Event("change", { bubbles: true }));
+        // Após trocar a OLT, o SGP costuma levar um tempo para carregar a tabela via AJAX
+        await sgp.waitAjax(8000);
+        await new Promise(r => setTimeout(r, 1000));
       }
       return true;
     } else {
@@ -299,24 +356,50 @@ export const sgp = {
       console.error("[SGP] Serial vazio para busca.");
       return false;
     }
-    const table = document.querySelector(SELECTORS.destino.unauthTable);
-    if (!table) {
-      console.error("[SGP] Tabela de ONUs não encontrada pelo seletor:", SELECTORS.destino.unauthTable);
-      toast.error("Tabela de ONUs não autorizadas não encontrada.");
-      return false;
+
+    const findOnu = () => {
+        const table = document.querySelector(SELECTORS.destino.unauthTable);
+        if (!table) return null;
+        const links = Array.from(table.querySelectorAll('a[href*="/auth/onu/"]')) as HTMLAnchorElement[];
+        return links.find(a => (a.innerText || "").toUpperCase().includes((serial || "").toUpperCase()) ||
+          (a.closest('tr')?.innerText || "").toUpperCase().includes((serial || "").toUpperCase()));
+    };
+
+    // Tenta encontrar a ONU inicial
+    let target = findOnu();
+
+    // Se não encontrar, tenta clicar no botão Atualizar e esperar
+    if (!target) {
+        console.log("[SGP] ONU não encontrada de imediato. Tentando atualizar a lista...");
+        const refreshBtn = document.querySelector(SELECTORS.destino.btnRefreshUnauth) as HTMLElement;
+        if (refreshBtn) {
+            console.log("[SGP] Botão Atualizar encontrado. Clicando...");
+            refreshBtn.click();
+            await sgp.waitAjax(5000);
+            await new Promise(r => setTimeout(r, 1500));
+            target = findOnu();
+        }
     }
 
-    const links = Array.from(table.querySelectorAll('a[href*="/auth/onu/"]')) as HTMLAnchorElement[];
-    console.log(`[SGP] Buscando serial ${serial} entre ${links.length} links da tabela...`);
+    // Se ainda não encontrou, faz um pequeno loop de tentativas (retry)
+    if (!target) {
+        console.log("[SGP] Fazendo mais algumas tentativas de busca...");
+        for (let i = 0; i < 5; i++) {
+            await new Promise(r => setTimeout(r, 1500));
+            target = findOnu();
+            if (target) break;
 
-    const target = links.find(a => (a.innerText || "").toUpperCase().includes((serial || "").toUpperCase()) ||
-      (a.closest('tr')?.innerText || "").toUpperCase().includes((serial || "").toUpperCase()));
+            const refreshBtn = document.querySelector(SELECTORS.destino.btnRefreshUnauth) as HTMLElement;
+            if (refreshBtn) refreshBtn.click();
+        }
+    }
 
     if (target) {
       console.log("[SGP] ONU encontrada! Clicando...");
-      target.click();
+      await clickOrSimulate(target, "Selecionar ONU na Tabela");
       return true;
     }
+
     console.warn(`[SGP] ONU com serial ${serial} não encontrada na tabela.`);
     toast.error(`ONU com serial ${serial} não encontrada.`);
     return false;
@@ -479,13 +562,15 @@ export const sgp = {
     const btn = document.querySelector(SELECTORS.destinoActivate.btnSave) as HTMLInputElement;
     if (btn) {
       console.log("[SGP] Salvando ativação...");
-      btn.click();
+      await clickOrSimulate(btn, "Salvar Ativação");
     }
   },
 
   sendTl1: async () => {
     const btn = document.querySelector(SELECTORS.tl1.btnAdd) as HTMLElement;
-    if (btn) btn.click();
+    if (btn) {
+      await clickOrSimulate(btn, "Executar TL1");
+    }
   },
 
   autoSearchLogin: (login: string) => {
@@ -498,5 +583,28 @@ export const sgp = {
       const btn = input.parentElement?.querySelector("a, button") as HTMLElement;
       if (btn) btn.click();
     }
+  },
+
+  /**
+   * Busca o ID do cliente via endpoint de autocomplete (mais rápido que carregar a página de busca)
+   */
+  findClientViaAutocomplete: async (term: string, baseUrl: string): Promise<string | null> => {
+    try {
+      console.log(`[SGP] Buscando "${term}" via autocomplete em ${baseUrl}...`);
+      const resp = await fetch(`${baseUrl}/public/autocomplete/ClienteAutocomplete?term=${encodeURIComponent(term)}`);
+      if (!resp.ok) {
+        console.warn(`[SGP] Erro na resposta do autocomplete: ${resp.status}`);
+        return null;
+      }
+      const data = await resp.json();
+      if (Array.isArray(data) && data.length > 0) {
+        console.log(`[SGP] Cliente encontrado via autocomplete! ID: ${data[0].id}`);
+        return String(data[0].id);
+      }
+      console.log(`[SGP] Nenhum resultado para "${term}" no autocomplete.`);
+    } catch (err) {
+      console.error("[SGP] Falha ao consultar endpoint de autocomplete:", err);
+    }
+    return null;
   },
 };

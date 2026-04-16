@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import Sidebar from "./Sidebar";
 import styles from "./sidebar.css?inline";
+import type { UiSettings } from "../lib/storage";
 
 const ROOT_ID = "sgp-migration-ext-root";
 
@@ -12,9 +13,15 @@ function injectMainScript() {
   (document.head || document.documentElement).appendChild(script);
 }
 
-function init() {
+async function init() {
   if (document.getElementById(ROOT_ID)) return;
-  injectMainScript();
+
+  const result = await chrome.storage.local.get('sgp_ui_settings') as { sgp_ui_settings?: UiSettings };
+  const isEnabled = result.sgp_ui_settings?.isMasterEnabled !== false;
+
+  if (isEnabled) {
+    injectMainScript();
+  }
 
   const root = document.createElement("div");
   root.id = ROOT_ID;

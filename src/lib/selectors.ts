@@ -49,6 +49,7 @@ export const SELECTORS = {
     oltSelect: '#olt-id, #id_olt, #id_filter_olt, select[name="olt"], select[name="filter_olt"]',
     unauthTable: 'table.tablelistunauth, table.tablelist, .table-unauth, #table-unauth',
     unauthLinks: 'a[href*="/auth/onu/"]',
+    btnRefreshUnauth: 'a.button.white[onclick*="unauth_olt"]',
   },
 
   // SGP DESTINO (.53) — Tela: /admin/network/olt/<ID>/auth/onu/
