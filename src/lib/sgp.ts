@@ -19,12 +19,18 @@ export async function waitForElement(selector: string, timeout = 5000): Promise<
   return null;
 }
 
-export async function waitForText(selector: string, text: string, timeout = 5000): Promise<HTMLElement | null> {
+export async function waitForText(selector: string, text: string, timeout = 5000, strict = false): Promise<HTMLElement | null> {
   const start = Date.now();
   const checkText = text.toLowerCase();
+  const escapedText = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`\\b${escapedText}\\b`, 'i');
+
   while (Date.now() - start < timeout) {
     const elements = document.querySelectorAll(selector);
-    const target = Array.from(elements).find((el) => el.textContent?.toLowerCase().includes(checkText));
+    const target = Array.from(elements).find((el) => {
+      const t = el.textContent?.toLowerCase() || "";
+      return strict ? regex.test(t) : t.includes(checkText);
+    });
     if (target) return target as HTMLElement;
     await new Promise((r) => setTimeout(r, 200));
   }
@@ -34,7 +40,7 @@ export async function waitForText(selector: string, text: string, timeout = 5000
 /**
  * Clica em um elemento ou simula o clique se o modo simulação estiver ativo
  */
-async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null, actionName: string) {
+async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null, actionName: string, selector?: string) {
   if (!el) return;
   const settings = await storage.getUiSettings();
   if (settings.isSimulationMode) {
@@ -47,17 +53,29 @@ async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null, action
     htmlEl.style.transition = "all 0.3s ease";
     return;
   }
-  el.click();
+
+  const href = (el as any).href || "";
+  const hasOnclick = el.hasAttribute('onclick');
+
+  // Se for um link javascript ou tiver onclick, usamos a ponte do Main World para evitar erro de CSP
+  if (selector && (href.startsWith("javascript:") || hasOnclick)) {
+    console.log(`[SGP] Ignorando CSP: Clicando via Main World em: ${actionName}`);
+    window.dispatchEvent(new CustomEvent('SGP_CLICK_ELEMENT', { detail: { selector } }));
+  } else {
+    el.click();
+  }
 }
 
 
 const cleanName = (raw: string): string => {
   if (!raw) return "";
   let name = raw;
-  // Remove "Cliente ID: 12345 :" ou "Cliente ID 12345 :" ou "ID: 12345 :"
+  // Remove "Cliente ID: 12345 :" e variações
   name = name.replace(/Cliente\s*(ID)?[:]?\s*\d+\s*[:]?\s*/i, "");
+  // Remove quebras de linha e excesso de espaços
+  name = name.replace(/\r?\n|\r/g, " ").replace(/\s+/g, " ");
   // Captura apenas o que vem antes de CPF/CNPJ, Contratos, etc
-  name = name.split(/CPF\/CNPJ|Contratos|Endereço|Contatos|Ativos:/i)[0];
+  name = name.split(/CPF\/CNPJ|Documento:|Contratos|Endereço|Contatos|Ativos:/i)[0];
   // Remove prefixos e colons soltos
   name = name.replace(/Nome\/Razão\s*Social/i, "");
   name = name.replace(/^[\s:]+/, "");
@@ -65,6 +83,11 @@ const cleanName = (raw: string): string => {
 };
 
 export const sgp = {
+  clickInMainWorld: async (el: HTMLElement | null, selector?: string) => {
+    if (!el) return;
+    return clickOrSimulate(el as any, "Clique Manual/Automático", selector);
+  },
+
   // --- COLETA (ORIGEM .35) ---
 
   collectServiceData: async (): Promise<Partial<MigrationData>> => {
@@ -86,6 +109,22 @@ export const sgp = {
     if (!data.nomeCliente) {
        const raw = (document.querySelector('.nome_cliente, .box-title, h1, h2, #id_cliente_descr') as HTMLElement)?.innerText || "";
        data.nomeCliente = cleanName(raw);
+    }
+
+    // Tentar capturar o CPF/CNPJ de forma limpa
+    const documentoLabel = allLabels.find(el => el.textContent?.includes("CPF/CNPJ") || el.textContent?.includes("Documento:"));
+    if (documentoLabel) {
+      const parent = documentoLabel.closest('tr') || documentoLabel.parentElement;
+      const rawDoc = parent?.textContent || "";
+      // Regex para encontrar CPF (XXX.XXX.XXX-XX) ou CNPJ (XX.XXX.XXX/XXXX-XX)
+      const docMatch = rawDoc.match(/(\d{2,3}[.\-/\s]?\d{3}[.\-/\s]?\d{3}[.\-/\s]?\d{1,4}[.\-/\s]?\d{2})/);
+      if (docMatch) {
+         data.documentoCliente = docMatch[1].trim();
+      } else {
+         // Fallback se o regex falhar mas houver texto após o label
+         const val = parent?.querySelector('td:last-child, span, b')?.textContent?.trim() || "";
+         if (val && val.length > 5) data.documentoCliente = val.split('|')[0].trim();
+      }
     }
 
     // Tentar pegar o Serial (Addr) na página principal se estiver visível
@@ -112,8 +151,27 @@ export const sgp = {
 
     for (const [key, selector] of Object.entries(fields)) {
       const el = document.querySelector(selector) as HTMLInputElement;
-      if (el?.value) (data as any)[key] = el.value;
+      if (el?.value) {
+        const val = el.value.trim().toLowerCase();
+        if (val !== "" && val !== "auto") {
+          (data as any)[key] = el.value;
+        }
+      }
     }
+
+    // Coleta o IP se disponível
+    let ipInput = document.querySelector('#id_servicoi-ip') as HTMLInputElement;
+    if (!ipInput || !ipInput.value) {
+      // Tenta clicar na aba "Dados do Serviço" se não encontrar o IP de cara
+      const serviceTab = Array.from(document.querySelectorAll('a.ui-tabs-anchor')).find(el => el.textContent?.includes("Dados do Serviço")) as HTMLElement;
+      if (serviceTab) {
+        serviceTab.click();
+        // Pequena espera para o conteúdo da aba aparecer se for carregamento dinâmico
+        await new Promise(r => setTimeout(r, 300));
+        ipInput = document.querySelector('#id_servicoi-ip') as HTMLInputElement;
+      }
+    }
+    if (ipInput?.value) data.ip = ipInput.value;
 
     return data;
   },
@@ -132,7 +190,10 @@ export const sgp = {
       const templateMatch = text.match(/ONU Template:\s*(.*)/i);
 
       if (oltMatch) data.oltNome = oltMatch[1].trim();
-      if (addrMatch) data.serial = addrMatch[1].trim();
+      if (addrMatch) {
+        const val = addrMatch[1].trim();
+        if (val && val.length > 5 && val !== "---------") data.serial = val;
+      }
       if (templateMatch) data.templateNome = templateMatch[1].trim();
 
       // Constrói um ponLabel amigável: "Slot X - PON Y"
@@ -163,19 +224,26 @@ export const sgp = {
   },
 
   collectOnuData: async (): Promise<Partial<MigrationData>> => {
-    return {
+    const ident = (document.querySelector(SELECTORS.origemOnu.ident) as HTMLInputElement)?.value || "";
+    const res: Partial<MigrationData> = {
       onuIdOrigem: window.location.pathname.match(/\/onu\/(\d+)\/edit/)?.[1] || "",
       templateNome: (document.querySelector(SELECTORS.origemOnu.template) as HTMLSelectElement)?.selectedOptions[0]?.text || "",
-      ident: (document.querySelector(SELECTORS.origemOnu.ident) as HTMLInputElement)?.value || "",
+      ident: ident,
       onuLogin: (document.querySelector(SELECTORS.origemOnu.onuLogin) as HTMLInputElement)?.value || "",
       onuPassword: (document.querySelector(SELECTORS.origemOnu.onuPassword) as HTMLInputElement)?.value || "",
       wifiSsid: (document.querySelector(SELECTORS.origemOnu.wifiSsid) as HTMLInputElement)?.value || "",
       wifiPassword: (document.querySelector(SELECTORS.origemOnu.wifiPassword) as HTMLInputElement)?.value || "",
       wifiSsid5: (document.querySelector(SELECTORS.origemOnu.wifiSsid5) as HTMLInputElement)?.value || "",
       wifiPassword5: (document.querySelector(SELECTORS.origemOnu.wifiPassword5) as HTMLInputElement)?.value || "",
-      wifiChannel: (document.querySelector(SELECTORS.origemOnu.wifiChannel) as HTMLInputElement)?.value || "",
-      wifiChannel5: (document.querySelector(SELECTORS.origemOnu.wifiChannel5) as HTMLInputElement)?.value || "",
+      wifiChannel: ((document.querySelector(SELECTORS.origemOnu.wifiChannel) as HTMLInputElement)?.value || "").toLowerCase() === "auto" ? "" : (document.querySelector(SELECTORS.origemOnu.wifiChannel) as HTMLInputElement)?.value || "",
+      wifiChannel5: ((document.querySelector(SELECTORS.origemOnu.wifiChannel5) as HTMLInputElement)?.value || "").toLowerCase() === "auto" ? "" : (document.querySelector(SELECTORS.origemOnu.wifiChannel5) as HTMLInputElement)?.value || "",
     };
+
+    if (ident && ident.length > 5 && ident !== "---------") {
+      res.serial = ident;
+    }
+
+    return res;
   },
 
   // --- AÇÕES (ORIGEM .35) ---
@@ -197,15 +265,14 @@ export const sgp = {
 
     if (btn) {
       btn.target = "_self";
-      await clickOrSimulate(btn, "Ir para Edição de ONU");
+      await clickOrSimulate(btn, "Ir para Edição de ONU", SELECTORS.origem.btnEditOnu);
     } else {
       console.warn("Botão de Editar ONU não encontrado!");
     }
   },
 
   deauthOnu: async () => {
-    console.log("[SGP] Aguardando 1 segundo para evitar erro de requisição muito rápida no SGP...");
-    await new Promise((r) => setTimeout(r, 1000));
+    console.log("[SGP] Iniciando busca pelo botão de descadastro...");
 
     let btn = document.querySelector(SELECTORS.origemOnu.btnDeauth) as HTMLElement;
 
@@ -225,10 +292,11 @@ export const sgp = {
 
     if (btn) {
       console.log("[SGP] Clicando em Descadastrar ONU...");
-      (btn as HTMLAnchorElement).target = "_self";
-      // Pequeno delay para garantir que event listeners estejam prontos
-      await new Promise((r) => setTimeout(r, 800));
-      await clickOrSimulate(btn as HTMLElement, "Descadastrar ONU");
+      // Força o target para _self para evitar popups/abas novas que o SGP tenta abrir
+      if (btn.tagName === 'A') (btn as HTMLAnchorElement).target = "_self";
+      
+      // Enviamos o seletor exato para a ponte do Main World processar
+      return clickOrSimulate(btn, "Descadastrar ONU", SELECTORS.origemOnu.btnDeauth);
     } else {
 
       console.error("Botão de Descadastrar não encontrado!");
@@ -260,7 +328,7 @@ export const sgp = {
                  
     if (btn) {
       console.log("[SGP] Clicando no botão de salvar cancelamento...");
-      await clickOrSimulate(btn, "Salvar Cancelamento");
+      await clickOrSimulate(btn, "Salvar Cancelamento", SELECTORS.origemCancel.btnSave);
     } else {
 
       console.error("[SGP] Botão de salvar não encontrado no cancelamento.");
@@ -279,11 +347,17 @@ export const sgp = {
       await new Promise((r) => setTimeout(r, 300));
       const btn = document.querySelector(SELECTORS.origemLogin.btnSave) as HTMLElement;
       if (btn) {
-        await clickOrSimulate(btn, "Salvar Novo Login");
+        await clickOrSimulate(btn, "Salvar Novo Login", SELECTORS.origemLogin.btnSave);
         // Não volta se for simulação para o usuário ver o resultado do preenchimento
         const settings = await storage.getUiSettings();
         if (!settings.isSimulationMode) {
-          setTimeout(() => window.history.back(), 500);
+          setTimeout(() => {
+            if (document.referrer) {
+              window.location.href = document.referrer;
+            } else {
+              window.history.back();
+            }
+          }, 500);
         }
       }
 
@@ -374,7 +448,7 @@ export const sgp = {
         const refreshBtn = document.querySelector(SELECTORS.destino.btnRefreshUnauth) as HTMLElement;
         if (refreshBtn) {
             console.log("[SGP] Botão Atualizar encontrado. Clicando...");
-            refreshBtn.click();
+            await clickOrSimulate(refreshBtn, "Atualizar Lista ONU", SELECTORS.destino.btnRefreshUnauth);
             await sgp.waitAjax(5000);
             await new Promise(r => setTimeout(r, 1500));
             target = findOnu();
@@ -406,140 +480,103 @@ export const sgp = {
   },
 
   fillAuthOnu: async (data: MigrationData) => {
+    if ((window as any)._sgp_auth_filling) return;
+    (window as any)._sgp_auth_filling = true;
+
     console.log("[SGP] Iniciando preenchimento do formulário de provisionamento...");
 
-    // 1. Selecionar PON por texto (ex: "Slot 1 - PON 6")
-    if (data.ponLabel) {
-      console.log("[SGP] Selecionando PON:", data.ponLabel);
-      select2SetByText(SELECTORS.destinoAuth.pon, data.ponLabel);
-    }
+    return new Promise<void>(async (resolve) => {
+      // 1. Selecionar PON por texto (ex: "Slot 1 - PON 6")
+      if (data.ponLabel) {
+        console.log("[SGP] Selecionando PON:", data.ponLabel);
+        select2SetByText(SELECTORS.destinoAuth.pon, data.ponLabel);
+      }
 
-    const serial = (data.serial || "").toUpperCase();
+      const serial = (data.serial || "").toUpperCase();
 
-    // 2. Mapeamento de Template baseado no Serial
-    let templateId = "";
-    if (serial.startsWith("ALCL")) templateId = "1";
-    else if (serial.startsWith("NBEL")) templateId = "100014";
-    else if (serial.startsWith("FHTT")) templateId = "3";
+      // 2. Seleção de Template
+      let templateId = "";
+      if (serial.startsWith("ALCL")) templateId = "1";
+      else if (serial.startsWith("NBEL")) templateId = "100014";
+      else if (serial.startsWith("FHTT")) templateId = "3";
 
-    if (templateId) {
-      console.log("[SGP] Selecionando Template ID:", templateId);
-      select2SetValue(SELECTORS.destinoAuth.template, templateId);
-    }
+      if (templateId) {
+        select2SetValue(SELECTORS.destinoAuth.template, templateId);
+      } else if (data.templateNome) {
+        select2SetByText(SELECTORS.destinoAuth.template, data.templateNome);
+      }
 
-    // 3. Modo de Acesso (Bridge para FH, PPPoE para Nokia/Ncore)
-    let accessMode = (serial.startsWith("FHTT") || serial.startsWith("NBEL")) ? "1" : "2";
-    select2SetValue(SELECTORS.destinoAuth.mode, accessMode);
+      // 3. Modo de Acesso
+      let accessMode = (serial.startsWith("FHTT") || serial.startsWith("NBEL")) ? "1" : "2";
+      select2SetValue(SELECTORS.destinoAuth.mode, accessMode);
 
-    // 4. Autocomplete do Serviço (Login)
-    const autocomplete = document.querySelector(SELECTORS.destinoAuth.serviceAutocomplete) as HTMLInputElement;
-    const hidden = document.querySelector(SELECTORS.destinoAuth.serviceHidden) as HTMLInputElement;
+      // 4. Autocomplete do Serviço (Login)
+      const autocomplete = document.querySelector(SELECTORS.destinoAuth.serviceAutocomplete) as HTMLInputElement;
+      const hidden = document.querySelector(SELECTORS.destinoAuth.serviceHidden) as HTMLInputElement;
 
-    if (autocomplete && data.loginOriginal) {
-      if (hidden && hidden.value && hidden.value !== "0" && hidden.value !== "") {
-        console.log("[SGP] Serviço já selecionado (ID:", hidden.value, "). Pulando busca por autocomplete.");
-      } else {
-        console.log("[SGP] Preenchendo autocomplete do serviço:", data.loginOriginal);
-        autocomplete.focus();
-        autocomplete.value = data.loginOriginal;
-        
-        // Disparar sequência de eventos para engañar o jQuery UI
-        const events = ["focus", "input", "keydown", "keypress", "keyup"];
-        for (const name of events) {
-          autocomplete.dispatchEvent(new Event(name, { bubbles: true }));
-          await new Promise(r => setTimeout(r, 50));
-        }
-
-        // Aguarda o resultado do autocomplete aparecer e clica nele de forma robusta
-        console.log("[SGP] Buscando item no menu de autocomplete...");
-        // Tenta encontrar o item que contém o login de forma mais flexível
-        const item = await waitForText(".ui-menu-item, .ui-autocomplete .ui-menu-item", data.loginOriginal || "", 6000);
-        
-        if (item) {
-          console.log("[SGP] Item do autocomplete encontrado. Simulando seleção...");
-          // Clica no link ou no div dentro do item
-          const clickTarget = item.querySelector("a, div") || item;
-          
-          clickTarget.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-          clickTarget.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-          (clickTarget as HTMLElement).click();
-          
-          // Alguns SGPs precisam de um delay antes do change
-          await new Promise(r => setTimeout(r, 800));
-          
-          // Trigger change no hidden field se existir
-          if (hidden) {
-            console.log("[SGP] Forçando evento change no campo oculto do serviço.");
-            hidden.dispatchEvent(new Event("change", { bubbles: true }));
+      if (autocomplete && data.loginOriginal) {
+        if (!hidden || !hidden.value || hidden.value === "0") {
+          autocomplete.focus();
+          autocomplete.value = data.loginOriginal;
+          const events = ["focus", "input", "keydown", "keypress", "keyup"];
+          for (const name of events) {
+            autocomplete.dispatchEvent(new Event(name, { bubbles: true }));
           }
-        } else {
-          console.warn("[SGP] Item do autocomplete não encontrado para o login:", data.loginOriginal);
-          toast.warning(`Não encontrei "${data.loginOriginal}" na busca. Por favor, selecione manualmente.`);
+          const item = await waitForText(".ui-menu-item", data.loginOriginal || "", 4000, true);
+          if (item) {
+            const clickTarget = item.querySelector("a, div") || item;
+            (clickTarget as HTMLElement).click();
+            await new Promise(r => setTimeout(r, 500));
+          }
         }
       }
-    }
 
-    // 5. Preenchimento de Campos Técnicos
-    const fieldsMap: Record<string, string | undefined> = {
-      [SELECTORS.destinoAuth.description]: data.loginOriginal,
-      [SELECTORS.destinoAuth.onuLogin]: data.onuLogin,
-      [SELECTORS.destinoAuth.onuPassword]: data.onuPassword,
-      [SELECTORS.destinoAuth.wifiSsid]: data.wifiSsid,
-      [SELECTORS.destinoAuth.wifiPassword]: data.wifiPassword,
-      [SELECTORS.destinoAuth.wifiSsid5]: data.wifiSsid5,
-      [SELECTORS.destinoAuth.wifiPassword5]: data.wifiPassword5,
-      [SELECTORS.destinoAuth.wifiChannel]: data.wifiChannel,
-      [SELECTORS.destinoAuth.wifiChannel5]: data.wifiChannel5,
-    };
+      // 5. Preenchimento de Campos Técnicos
+      const fieldsMap: Record<string, string | undefined> = {
+        [SELECTORS.destinoAuth.description]: data.loginOriginal,
+        [SELECTORS.destinoAuth.onuLogin]: data.onuLogin,
+        [SELECTORS.destinoAuth.onuPassword]: data.onuPassword,
+        [SELECTORS.destinoAuth.wifiSsid]: data.wifiSsid,
+        [SELECTORS.destinoAuth.wifiPassword]: data.wifiPassword,
+        [SELECTORS.destinoAuth.wifiSsid5]: data.wifiSsid5,
+        [SELECTORS.destinoAuth.wifiPassword5]: data.wifiPassword5,
+        [SELECTORS.destinoAuth.wifiChannel]: data.wifiChannel,
+        [SELECTORS.destinoAuth.wifiChannel5]: data.wifiChannel5,
+        [SELECTORS.destinoAuth.ip]: data.ip,
+      };
 
-    for (const [selector, value] of Object.entries(fieldsMap)) {
-      const el = document.querySelector(selector) as HTMLInputElement | HTMLSelectElement;
-      if (el && value) {
-        // Sanitização para campos numéricos (evita erro de "value 'auto' cannot be parsed")
-        let finalValue = value;
-        if (el instanceof HTMLInputElement && el.type === 'number') {
-          if (value.toLowerCase() === 'auto' || isNaN(Number(value))) {
-            finalValue = "0"; 
-          }
-        }
-
-        try {
-          el.value = finalValue;
+      for (const [selector, value] of Object.entries(fieldsMap)) {
+        const el = document.querySelector(selector) as HTMLInputElement | HTMLSelectElement;
+        if (el && value) {
+          el.value = (el instanceof HTMLInputElement && el.type === 'number' && (value.toLowerCase() === 'auto' || isNaN(Number(value)))) ? "0" : value;
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
-        } catch (err) {
-          console.warn(`[SGP] Erro ao preencher campo ${selector}:`, err);
-        }
-        
-        // Se for um select ou select2, tentamos forçar o visual via ponte também
-        if (selector.includes("channel") || el instanceof HTMLSelectElement) {
-          select2SetValue(selector, value);
+          if (selector.includes("channel") || el instanceof HTMLSelectElement) select2SetValue(selector, value);
         }
       }
-    }
 
-    // 6. Verificar e tentar mostrar o botão de cadastrar (caso esteja oculto por validação falha)
-    setTimeout(() => {
-      const btn = document.querySelector(SELECTORS.destinoAuth.btnCadastrar) as HTMLElement;
-      if (btn) {
-        console.log("[SGP] Botão de cadastrar encontrado. Garantindo visibilidade...");
-        btn.style.display = "inline-block";
-        btn.style.visibility = "visible";
-        btn.style.opacity = "1";
-        
-        // Se o botão estiver dentro de um wrapper oculto
-        const wrapper = btn.closest(".form-actions, .submit-row");
-        if (wrapper) {
-          (wrapper as HTMLElement).style.display = "block";
-          (wrapper as HTMLElement).style.visibility = "visible";
+      // 6. Finalização e Clique
+      setTimeout(async () => {
+        const btn = document.querySelector(SELECTORS.destinoAuth.btnCadastrar) as HTMLElement;
+        if (btn) {
+          btn.style.display = "inline-block";
+          btn.style.visibility = "visible";
+          btn.style.opacity = "1";
+          
+          const wrapper = btn.closest(".form-actions, .submit-row, .add_content_buttons");
+          if (wrapper) (wrapper as HTMLElement).style.display = "block";
+
+          const settings = await storage.getUiSettings();
+          if (settings.isFullyAutomatic) {
+            console.log("[SGP] Clicando em Salvar...");
+            const selector = btn.id ? `#${btn.id}` : SELECTORS.destinoAuth.btnCadastrar;
+            sgp.clickInMainWorld(btn, selector);
+          }
         }
-      } else {
-         console.warn("[SGP] Botão de cadastrar não encontrado pelo seletor:", SELECTORS.destinoAuth.btnCadastrar);
-      }
-      
-      const hiddenVal = (document.querySelector(SELECTORS.destinoAuth.serviceHidden) as HTMLInputElement)?.value;
-      console.log("[SGP] Valor final do campo oculto (serviço):", hiddenVal);
-    }, 1500);
+        (window as any)._sgp_auth_filling = false;
+        resolve();
+      }, 1500);
+    });
   },
 
   activateClient: async () => {
@@ -562,14 +599,14 @@ export const sgp = {
     const btn = document.querySelector(SELECTORS.destinoActivate.btnSave) as HTMLInputElement;
     if (btn) {
       console.log("[SGP] Salvando ativação...");
-      await clickOrSimulate(btn, "Salvar Ativação");
+      await clickOrSimulate(btn, "Salvar Ativação", SELECTORS.destinoActivate.btnSave);
     }
   },
 
   sendTl1: async () => {
     const btn = document.querySelector(SELECTORS.tl1.btnAdd) as HTMLElement;
     if (btn) {
-      await clickOrSimulate(btn, "Executar TL1");
+      await clickOrSimulate(btn, "Executar TL1", SELECTORS.tl1.btnAdd);
     }
   },
 
@@ -588,20 +625,75 @@ export const sgp = {
   /**
    * Busca o ID do cliente via endpoint de autocomplete (mais rápido que carregar a página de busca)
    */
-  findClientViaAutocomplete: async (term: string, baseUrl: string): Promise<string | null> => {
+  findClientViaAutocomplete: async (term: string, baseUrl: string, clientName?: string, clientDoc?: string): Promise<string | null> => {
     try {
-      console.log(`[SGP] Buscando "${term}" via autocomplete em ${baseUrl}...`);
-      const resp = await fetch(`${baseUrl}/public/autocomplete/ClienteAutocomplete?term=${encodeURIComponent(term)}`);
-      if (!resp.ok) {
-        console.warn(`[SGP] Erro na resposta do autocomplete: ${resp.status}`);
+      console.log(`[SGP] Buscando "${term}" via autocomplete em ${baseUrl}... (Doc: ${clientDoc})`);
+      const url = `${baseUrl}/public/autocomplete/ClienteAutocomplete?term=${encodeURIComponent(term)}`;
+      
+      const result = await new Promise<{ success: boolean; data?: any; error?: string }>((resolve) => {
+        chrome.runtime.sendMessage({ type: 'FETCH_AUTOCOMPLETE', url }, (response) => {
+          resolve(response);
+        });
+      });
+
+      if (!result || !result.success) {
+        console.warn(`[SGP] Falha no fech via background: ${result?.error}`);
         return null;
       }
-      const data = await resp.json();
+
+      const data = result.data;
       if (Array.isArray(data) && data.length > 0) {
-        console.log(`[SGP] Cliente encontrado via autocomplete! ID: ${data[0].id}`);
-        return String(data[0].id);
+        // PRIORIDADE NA BUSCA (REGRAS ESTRITAS):
+        // 1. Match de Documento (CPF/CNPJ) - CONFIANÇA TOTAL
+        if (clientDoc && clientDoc.length > 5) {
+          const docClean = clientDoc.replace(/[.\-/]/g, "").trim();
+          const matchDoc = data.find(item => {
+            const labelClean = (item.label || "").replace(/[.\-/]/g, "");
+            return labelClean.includes(docClean);
+          });
+          if (matchDoc) {
+            console.log(`[SGP] Cliente encontrado via Documento (CPF/CNPJ): ${matchDoc.label}`);
+            return String(matchDoc.id || matchDoc.value);
+          }
+        }
+
+        // 2. Match exato no campo "Login: term"
+        const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regexLogin = new RegExp(`Login:\\s*${escapedTerm}($|\\s|-)`, 'i');
+        const regexWord = new RegExp(`\\b${escapedTerm}\\b`, 'i');
+
+        let match = data.find(item => regexLogin.test(item.label || "")) || 
+                    data.find(item => regexWord.test(item.label || ""));
+
+        // 3. Se não achou pelo login mas temos o nome, tenta pelo nome
+        if (!match && clientName && clientName.length > 3) {
+          const normalizedTarget = clientName.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          match = data.find(item => {
+            const labelNorm = (item.label || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            return labelNorm.includes(normalizedTarget) || normalizedTarget.includes(labelNorm.split(' - ')[0].trim());
+          });
+        }
+
+        // 4. Fallback: Se for o único resultado e o nome bater (pelo menos parte relevante)
+        if (!match && data.length === 1) {
+          console.log("[SGP] Apenas 1 resultado. Verificando se é seguro...");
+          const singleLabel = (data[0].label || "").toLowerCase();
+          if (clientName && singleLabel.includes(clientName.split(' ')[0].toLowerCase())) {
+             match = data[0];
+          }
+        }
+
+        if (!match) {
+          console.warn(`[SGP] Nenhum match exato para o login "${term}" nos ${data.length} resultados.`);
+          return null;
+        }
+
+        const id = match.id || match.value; 
+        if (id && !isNaN(Number(id))) {
+          console.log(`[SGP] Cliente selecionado via Match: ${match.label} (ID: ${id})`);
+          return String(id);
+        }
       }
-      console.log(`[SGP] Nenhum resultado para "${term}" no autocomplete.`);
     } catch (err) {
       console.error("[SGP] Falha ao consultar endpoint de autocomplete:", err);
     }

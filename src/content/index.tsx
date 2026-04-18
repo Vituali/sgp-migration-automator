@@ -23,6 +23,12 @@ async function init() {
     injectMainScript();
   }
 
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+      window.location.reload();
+    }
+  });
+
   const root = document.createElement("div");
   root.id = ROOT_ID;
 

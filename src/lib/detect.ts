@@ -4,6 +4,7 @@ export type SGPScreen =
   | "origem_contrato_cancel"
   | "origem_login_change"
   | "destino_servico" // .53 /admin/servicos/internet/<ID>/
+  | "destino_servico_info" // .53 /admin/servicos/internet/<ID>/infodetail/
   | "destino_fttx" // .53 /admin/network/onu/<ID>/detail/
   | "destino_onu_list" // .53 /admin/network/onu/list/
   | "destino_auth_onu" // .53 /admin/network/olt/<ID>/auth/onu/
@@ -20,24 +21,39 @@ export function detectScreen(): SGPScreen {
 
   const isOrigem = host.includes("35");
   const isDestino = host.includes("53");
+  const urlParams = new URLSearchParams(window.location.search);
+  const tab = urlParams.get('tab');
 
   if (isOrigem) {
     if (path.includes("/login/change/")) return "origem_login_change";
     if (path.includes("/status/add/")) return "origem_contrato_cancel";
-    if (path.match(/\/admin\/network\/onu\/\d+\/edit\/?$/)) return "origem_onu_edit";
-    if (path.match(/\/admin\/servicos\/internet\/\d+\/?$/)) return "origem_servico";
-    if (path.match(/\/admin\/cadastro\/cliente\/\d+\/?$/) || path.match(/\/admin\/cliente\/\d+\/contratos\/?$/)) return "origem_cliente";
+    if (path.includes("/admin/network/onu/") && path.includes("/edit")) return "origem_onu_edit";
+    if (path.includes("/admin/servicos/internet/")) return "origem_servico";
+    if (path.includes("/admin/cadastro/cliente/") || path.includes("/admin/cliente/")) return "origem_cliente";
   }
 
   if (isDestino) {
-    if (path.includes("/status/add/") || path.match(/\/admin\/contrato\/\d+\/status\/add\//)) return "destino_status_add";
-    if (path.match(/\/admin\/network\/onu\/\d+\/tl1\/cmd\/?$/)) return "destino_onu_tl1";
-    if (path.match(/\/admin\/network\/olt\/\d+\/auth\/onu\//)) return "destino_auth_onu";
-    if (path.match(/\/admin\/network\/onu\/\d+\/detail\//)) return "destino_fttx";
-    if (path.match(/\/admin\/servicos\/internet\/\d+\/$/) || path.match(/\/admin\/servicos\/internet\/\d+$/)) return "destino_servico";
-    if (path.match(/\/admin\/network\/onu\/list\//)) return "destino_onu_list";
-    if (path.match(/\/admin\/cliente\/list\//)) return "destino_cliente_list";
-    if (path.match(/\/admin\/cadastro\/cliente\/\d+\//) || path.match(/\/admin\/cliente\/\d+\//)) return "destino_cliente";
+    if (path.includes("/status/add/")) return "destino_status_add";
+    if (path.includes("/tl1/cmd/")) return "destino_onu_tl1";
+    if (path.includes("/auth/onu/")) return "destino_auth_onu";
+    
+    // Suporte para abas via parâmetro ?tab ou URL direta
+    if (path.includes("/network/onu/") && path.includes("/detail/")) return "destino_fttx";
+    if (tab === "3" && path.includes("/admin/servicos/internet/")) return "destino_fttx";
+    if (path.includes("/infodetail/") || (path.includes("/admin/servicos/internet/") && tab === "1")) return "destino_servico_info";
+
+    // NOVO: Detecção por elementos na página (para abas carregadas via AJAX sem mudar URL)
+    if (path.includes("/admin/servicos/internet/")) {
+      const activeTab = document.querySelector('.ui-tabs-active a, li.active a, .nav-tabs li.active a');
+      const tabText = activeTab?.textContent?.trim() || "";
+      if (tabText.includes("FTTx Detalhes")) return "destino_fttx";
+      if (tabText.includes("Informações Técnicas")) return "destino_servico_info";
+      return "destino_servico";
+    }
+    
+    if (path.includes("/admin/network/onu/list/")) return "destino_onu_list";
+    if (path.includes("/admin/cliente/list/")) return "destino_cliente_list";
+    if (path.includes("/admin/cadastro/cliente/") || path.includes("/admin/cliente/")) return "destino_cliente";
   }
 
   return "unknown";

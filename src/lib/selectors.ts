@@ -69,6 +69,7 @@ export const SELECTORS = {
     onuPassword: '#id_onu_password',
     mode: '#id_mode, #id_onu_mode',
     description: '#id_description',
+    ip: '#id_servicoi-ip',
     btnCadastrar: 'input[type="submit"][value*="Cadastrar"], input[type="submit"][value*="Salvar"], input[type="submit"][value*="Autorizar"], button[type="submit"].btn-primary',
   },
 

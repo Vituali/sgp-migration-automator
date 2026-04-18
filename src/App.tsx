@@ -12,7 +12,8 @@ function App() {
     isMasterEnabled: true,
     isFullyAutomatic: false,
     isDeveloperMode: false,
-    isSimulationMode: false
+    isSimulationMode: false,
+    showDataPreview: false
   })
   const [clickCount, setClickCount] = useState(0)
 
@@ -57,6 +58,12 @@ function App() {
     const next = !settings.isFullyAutomatic
     setSettings(prev => ({ ...prev, isFullyAutomatic: next }))
     storage.setUiSettings({ isFullyAutomatic: next })
+  }
+
+  const toggleDataPreview = () => {
+    const next = !settings.showDataPreview
+    setSettings(prev => ({ ...prev, showDataPreview: next }))
+    storage.setUiSettings({ showDataPreview: next })
   }
 
   const handleVersionClick = () => {
@@ -128,6 +135,15 @@ function App() {
               type="checkbox"
               checked={settings.isStatusVisible}
               onChange={toggleStatus}
+              style={{ width: 20, height: 20, cursor: 'pointer' }}
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
+            <span style={{ fontSize: '0.9rem' }}>Mostrar Dados Coletados</span>
+            <input
+              type="checkbox"
+              checked={settings.showDataPreview}
+              onChange={toggleDataPreview}
               style={{ width: 20, height: 20, cursor: 'pointer' }}
             />
           </div>

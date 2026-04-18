@@ -31,9 +31,14 @@ export interface MigrationData {
   completedSteps: StepId[];
   timestamp: number;
   servicoIdDestino: string;    // ID numérico do serviço no .53
+  checkOnlineStartTime?: number; // Timestamp de quando começou a vigia online
+  retryCount?: number;         // Contador de tentativas de uma etapa
+  lastAttemptStep?: string;    // Nome da última etapa tentada
   contratoIdOrigem?: string;
   contratoIdDestino?: string;
   nomeCliente?: string;
+  documentoCliente?: string;
+  ip?: string;
 }
 
 export type MigrationStatus = 
@@ -59,4 +64,6 @@ export type StepId =
   | 'find_client_destino'
   | 'activate_client'
   | 'auth_onu'
-  | 'tl1';
+  | 'tl1'
+  | 'check_signal'
+  | 'check_online';

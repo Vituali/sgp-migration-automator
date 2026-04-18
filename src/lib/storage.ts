@@ -12,7 +12,8 @@ export interface UiSettings {
   isMasterEnabled: boolean;
   isFullyAutomatic: boolean;
   isDeveloperMode: boolean;
-  isSimulationMode: boolean; // NOVO
+  isSimulationMode: boolean;
+  showDataPreview: boolean; // NOVO
 }
 
 export interface MigrationStats {
@@ -94,14 +95,15 @@ export const storage = {
   getUiSettings: async (): Promise<UiSettings> => {
     const result = await chrome.storage.local.get(UI_SETTINGS);
     const defaults = { 
-      isStepsVisible: true, 
-      isStatusVisible: true,
+      isStepsVisible: false, 
+      isStatusVisible: false,
       opacity: 0.95, 
       isEnabled: true, 
       isMasterEnabled: true,
       isFullyAutomatic: false, 
       isDeveloperMode: false,
-      isSimulationMode: false // Default desligado
+      isSimulationMode: false, // Default desligado
+      showDataPreview: false // Default desligado
     };
     return { ...defaults, ...(result[UI_SETTINGS] as UiSettings | undefined) };
   },
@@ -110,6 +112,9 @@ export const storage = {
     const current = await storage.getUiSettings();
     await chrome.storage.local.set({ [UI_SETTINGS]: { ...current, ...settings } });
   },
+  getCurrentTabId: async (): Promise<number | null> => {
+    return getCurrentTabId();
+  }
 };
 
 async function getCurrentTabId(): Promise<number | null> {
