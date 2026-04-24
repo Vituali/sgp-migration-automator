@@ -51,7 +51,31 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         console.error("[Background] Autocomplete fetch failed:", err);
         sendResponse({ success: false, error: err.message });
       });
-    return true; // Mantém o canal aberto para resposta assíncrona
+  } else if (message.type === 'COUNT_ACTIVE_TABS') {
+    chrome.tabs.query({ url: ["http://201.158.20.53:8000/*", "http://201.158.20.35:8000/*"] }, (tabs) => {
+        // Para cada aba, precisamos saber se está "running" ou "finished"
+        const promises = tabs.map(tab => {
+            return new Promise((resolve) => {
+                if (!tab.id) return resolve({ status: 'idle' });
+                chrome.tabs.sendMessage(tab.id, { type: 'GET_AUTOMATION_STATUS' }, (response) => {
+                    if (chrome.runtime.lastError) return resolve({ status: 'idle' });
+                    resolve(response || { status: 'idle' });
+                });
+            });
+        });
+
+        Promise.all(promises).then(results => {
+            const activeCount = results.filter((r: any) => r.status === 'running').length;
+            const finishedCount = results.filter((r: any) => r.status === 'finished').length;
+            sendResponse({ count: activeCount, finished: finishedCount, totalTabs: tabs.length });
+        });
+    });
+    return true;
   }
   return true;
+});
+
+// Listener para limpeza de storage ao fechar aba
+chrome.tabs.onRemoved.addListener((tabId) => {
+    chrome.storage.local.remove(`sgp_migration_${tabId}`);
 });

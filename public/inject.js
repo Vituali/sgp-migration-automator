@@ -1,86 +1,80 @@
-window.confirm = () => true;
-console.log('[SGP Extension] window.confirm overridden in MAIN world.');
+window.confirm = function() { return true; };
+console.log("[SGP Extension] window.confirm overridden in MAIN world.");
 
-window.addEventListener('SGP_SELECT2_SET_VALUE', (e) => {
-  const { selector, value } = e.detail;
-  const $ = window.jQuery || window.$;
+window.addEventListener("SGP_SELECT2_SET_VALUE", function(e) {
+  var detail = e.detail;
+  var selector = detail.selector;
+  var value = detail.value;
+  var $ = window.jQuery || window.$;
   if ($) {
-    const $el = $(selector);
-    let finalValue = value;
+    var $el = $(selector);
+    var finalValue = value;
     
-    // Evita erro de parsing no Chrome ao definir "auto" em campos type="number"
-    if ($el.attr('type') === 'number') {
-      if (value && (value.toLowerCase() === 'auto' || isNaN(Number(value)))) {
+    if ($el.attr("type") === "number") {
+      if (value && (value.toLowerCase() === "auto" || isNaN(Number(value)))) {
         finalValue = "0";
       }
     }
     
     try {
-      $el.val(finalValue).trigger('change');
+      $el.val(finalValue).trigger("change");
     } catch (err) {
-      console.warn('[SGP Extension] Erro ao definir valor via jQuery:', selector, err);
+      console.warn("[SGP Extension] Erro ao definir valor via jQuery:", selector, err);
     }
   }
 });
 
-window.addEventListener('SGP_SELECT2_SET_BY_TEXT', (e) => {
-  const { selector, text } = e.detail;
-  const $ = window.jQuery || window.$;
+window.addEventListener("SGP_SELECT2_SET_BY_TEXT", function(e) {
+  var detail = e.detail;
+  var selector = detail.selector;
+  var text = detail.text;
+  var $ = window.jQuery || window.$;
   if ($) {
-    const $el = $(selector);
-    const upperTarget = text.toUpperCase().trim();
-    let foundValue = null;
+    var $el = $(selector);
+    var upperTarget = text.toUpperCase().trim();
+    var foundValue = null;
 
-    // 1. TENTATIVA 1: Correspondência EXATA (Mais segura)
-    $el.find('option').each(function() {
-      const optionText = $(this).text().toUpperCase().trim();
+    $el.find("option").each(function() {
+      var optionText = $(this).text().toUpperCase().trim();
       if (optionText === upperTarget) {
         foundValue = $(this).val();
-        return false; // Break
+        return false;
       }
     });
 
-    // 2. TENTATIVA 2: Correspondência PARCIAL (Fallback)
     if (!foundValue) {
-      $el.find('option').each(function() {
-        const optionText = $(this).text().toUpperCase().trim();
+      $el.find("option").each(function() {
+        var optionText = $(this).text().toUpperCase().trim();
         if (optionText.includes(upperTarget)) {
           foundValue = $(this).val();
-          return false; // Break
+          return false;
         }
       });
     }
 
     if (foundValue) {
-      $el.val(foundValue).trigger('change');
+      $el.val(foundValue).trigger("change");
     }
   }
 });
 
-window.addEventListener('SGP_CLICK_ELEMENT', (e) => {
-  const { selector } = e.detail;
-  const $ = window.jQuery || window.$;
+window.addEventListener("SGP_CLICK_ELEMENT", function(e) {
+  var detail = e.detail;
+  var selector = detail.selector;
+  var $ = window.jQuery || window.$;
   
-  const attemptClick = (el) => {
+  var attemptClick = function(el) {
     if (!el) return false;
     try {
-       // Se for um link com target blank, força carregar na mesma aba
-       if (el.tagName === 'A' && el.target === '_blank') {
-         el.target = '_self';
+       if (el.tagName === "A" && el.target === "_blank") {
+         el.target = "_self";
        }
-
-       // 1. Simula eventos de mouse (Muitos SGPs usam isso)
-       el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window }));
-       
-       // 2. Tenta clique via jQuery (aciona eventos do SGP)
+       el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window }));
        if ($) {
-         $(el).trigger('click');
+         $(el).trigger("click");
        }
-       
-       // 3. Tenta clique nativo
        el.click();
-       
-       el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
+       el.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, view: window }));
        return true;
     } catch (err) {
       console.error("[SGP Inject] Erro ao clicar:", err);
@@ -89,10 +83,10 @@ window.addEventListener('SGP_CLICK_ELEMENT', (e) => {
   };
 
   if (selector) {
-    const el = document.querySelector(selector);
+    var el = document.querySelector(selector);
     if (el) {
-       console.log("[SGP Inject] Executando clique forçado em:", selector);
-       attemptClick(el);
+        console.log("[SGP Inject] Executando clique forçado em:", selector);
+        attemptClick(el);
     }
   }
 });

@@ -1,5 +1,6 @@
 export type SGPScreen =
   | "origem_servico" // .35 /admin/servicos/internet/<ID>/
+  | "origem_servico_list" // .35 /admin/servicos/internet/list/
   | "origem_onu_edit" // .35 /admin/network/onu/<ID>/edit/
   | "origem_contrato_cancel"
   | "origem_login_change"
@@ -12,6 +13,7 @@ export type SGPScreen =
   | "destino_status_add"
   | "destino_cliente_list" // .53 /admin/cliente/list/
   | "destino_cliente" // .53 /admin/cadastro/cliente/ ou /admin/cliente/
+  | "destino_ip_add" // .53 /admin/servicos/internet/<ID>/ip/add/
   | "origem_cliente" // .35 /admin/cadastro/cliente/<ID>/
   | "unknown";
 
@@ -28,7 +30,10 @@ export function detectScreen(): SGPScreen {
     if (path.includes("/login/change/")) return "origem_login_change";
     if (path.includes("/status/add/")) return "origem_contrato_cancel";
     if (path.includes("/admin/network/onu/") && path.includes("/edit")) return "origem_onu_edit";
-    if (path.includes("/admin/servicos/internet/")) return "origem_servico";
+    if (path.includes("/admin/servicos/internet/")) {
+      if (path.match(/\/internet\/\d+\//)) return "origem_servico";
+      return "origem_servico_list";
+    }
     if (path.includes("/admin/cadastro/cliente/") || path.includes("/admin/cliente/")) return "origem_cliente";
   }
 
@@ -36,6 +41,7 @@ export function detectScreen(): SGPScreen {
     if (path.includes("/status/add/")) return "destino_status_add";
     if (path.includes("/tl1/cmd/")) return "destino_onu_tl1";
     if (path.includes("/auth/onu/")) return "destino_auth_onu";
+    if (path.includes("/ip/add/")) return "destino_ip_add";
     
     // Suporte para abas via parâmetro ?tab ou URL direta
     if (path.includes("/network/onu/") && path.includes("/detail/")) return "destino_fttx";
@@ -48,6 +54,10 @@ export function detectScreen(): SGPScreen {
       const tabText = activeTab?.textContent?.trim() || "";
       if (tabText.includes("FTTx Detalhes")) return "destino_fttx";
       if (tabText.includes("Informações Técnicas")) return "destino_servico_info";
+      
+      // Se estiver na aba principal (tab=0 ou sem tab)
+      if (tab === "0" || !tab) return "destino_servico";
+      
       return "destino_servico";
     }
     

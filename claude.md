@@ -31,17 +31,23 @@
 
 A migração é dividida em etapas sequenciais para garantir segurança e integridade:
 
-1.  **Coleta (Origem .35)**: Coleta dados do serviço, login e contrato original.
-2.  **Preparação**: Alteração manual/semi-automática do status do contrato e login.
-3.  **Gestão de ONU**: Coleta de dados técnicos (PON, Serial, VLAN, WiFi) e descadastro (Deauth) na OLT de origem.
-4.  **Ativação (Destino .53)**: Localização do cliente no novo servidor, ativação de contrato e provisionamento automático da ONU com os dados coletados.
-5.  **Provisionamento TL1**: Execução de comandos técnicos via TL1 se aplicável (ex: Alcatel/Nokia).
+1.  **Coleta (Origem .35)**: Coleta automática de dados do serviço, login e contrato. Agora com suporte a busca via URL (`?ext_search_login=`).
+2.  **Preparação**: Cancelamento do contrato e alteração do login (adição de sufixo "1") de forma automatizada.
+3.  **Gestão de ONU**: Coleta de dados técnicos (PON, Serial, VLAN, WiFi) e descadastro (Deauth) na OLT de origem. Implementado delay de segurança de **400ms** para estabilidade em equipamentos Fiberhome.
+4.  **Ativação (Destino .53)**: Localização automática do cliente (via CPF/CNPJ ou Login), ativação e provisionamento da ONU.
+5.  **Conclusão**: Monitoramento de sinal (Vigia Online) e fechamento automático da aba após o sucesso.
 
-## 🛡️ Princípios de Segurança
+## 🛡️ Princípios de Segurança e Estabilidade
 
-- **Validação de ID**: A extensão valida o ID do serviço/contrato para evitar ações em abas erradas.
-- **Isolamento de Estado**: Cada migração é vinculada a IDs específicos no storage local.
-- **Interferência Mínima**: A automação espera pelo carregamento de elementos AJAX antes de interagir.
+- **Validação de Identidade**: A extensão compara nomes e logins para garantir que ações não sejam executadas na conta errada.
+- **Preenchimento Assistido**: Diferença de status visual entre passos concluídos e em andamento.
+- **Fiberhome Request Patch**: Mandatory delay antes de ações de escrita para prevenir erros de sincronismo no SGP.
+
+## ✨ UI/UX e Personalização
+
+- **Gamer RGB Razer Edition**: Animação de título suave e vibrante para o modo automático, focada em performance e estética premium.
+- **Data Preview Inteligente**: Visualização de dados obrigatória em etapas críticas (Coleta/Cadastro) e opcional via menu de configurações nas demais abas.
+- **Alerta de OLT**: Detecção automática de OLTs específicas (ex: Nokia Alto) com avisos de segurança.
 
 ## 🚀 Como Iniciar
 

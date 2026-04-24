@@ -43,6 +43,13 @@ export async function waitForText(selector: string, text: string, timeout = 5000
 async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null, actionName: string, selector?: string) {
   if (!el) return;
   const settings = await storage.getUiSettings();
+  
+  // Bloqueio Global: Se a extensão ou a automação estiverem desligadas, não clica em nada automaticamente
+  if (settings.isMasterEnabled === false || settings.isEnabled === false) {
+    console.log(`[SGP] Clique ignorado (Extensão/Automação OFF): ${actionName}`);
+    return;
+  }
+
   if (settings.isSimulationMode) {
     console.log(`[SIMULAÇÃO] Clique bloqueado: ${actionName}`);
     toast.info(`[MODO SIMULAÇÃO] Clique evitado: ${actionName}`, 4000);
@@ -102,13 +109,13 @@ export const sgp = {
     const allLabels = Array.from(document.querySelectorAll('td, span, b, label'));
     const nameLabel = allLabels.find(el => el.textContent?.includes("Nome/Razão Social"));
     if (nameLabel) {
-       const parent = nameLabel.closest('tr') || nameLabel.parentElement;
-       const raw = parent?.querySelector('td:last-child, span, b')?.textContent || "";
-       data.nomeCliente = cleanName(raw);
+      const parent = nameLabel.closest('tr') || nameLabel.parentElement;
+      const raw = parent?.querySelector('td:last-child, span, b')?.textContent || "";
+      data.nomeCliente = cleanName(raw);
     }
     if (!data.nomeCliente) {
-       const raw = (document.querySelector('.nome_cliente, .box-title, h1, h2, #id_cliente_descr') as HTMLElement)?.innerText || "";
-       data.nomeCliente = cleanName(raw);
+      const raw = (document.querySelector('.nome_cliente, .box-title, h1, h2, #id_cliente_descr') as HTMLElement)?.innerText || "";
+      data.nomeCliente = cleanName(raw);
     }
 
     // Tentar capturar o CPF/CNPJ de forma limpa
@@ -119,11 +126,11 @@ export const sgp = {
       // Regex para encontrar CPF (XXX.XXX.XXX-XX) ou CNPJ (XX.XXX.XXX/XXXX-XX)
       const docMatch = rawDoc.match(/(\d{2,3}[.\-/\s]?\d{3}[.\-/\s]?\d{3}[.\-/\s]?\d{1,4}[.\-/\s]?\d{2})/);
       if (docMatch) {
-         data.documentoCliente = docMatch[1].trim();
+        data.documentoCliente = docMatch[1].trim();
       } else {
-         // Fallback se o regex falhar mas houver texto após o label
-         const val = parent?.querySelector('td:last-child, span, b')?.textContent?.trim() || "";
-         if (val && val.length > 5) data.documentoCliente = val.split('|')[0].trim();
+        // Fallback se o regex falhar mas houver texto após o label
+        const val = parent?.querySelector('td:last-child, span, b')?.textContent?.trim() || "";
+        if (val && val.length > 5) data.documentoCliente = val.split('|')[0].trim();
       }
     }
 
@@ -253,7 +260,7 @@ export const sgp = {
 
     if (!btn) {
       // Tenta abrir a aba FTTx Detalhes primeiro
-      const tab = (Array.from(document.querySelectorAll("a.ui-tabs-anchor")) as HTMLElement[]).find((el) => 
+      const tab = (Array.from(document.querySelectorAll("a.ui-tabs-anchor")) as HTMLElement[]).find((el) =>
         el.textContent?.includes("FTTx Detalhes") || el.innerText.includes("FTTx Detalhes")
       );
       if (tab) {
@@ -291,10 +298,20 @@ export const sgp = {
     }
 
     if (btn) {
+      // NOVO: Ajuste de timer dinâmico baseado no modelo da ONU (FHTT/NBEL precisam de mais tempo)
+      const currentData = await storage.getMigrationData();
+      const serial = (currentData?.serial || "").toUpperCase();
+      const isSensitiveModel = serial.startsWith("FHTT") || serial.startsWith("NBEL");
+      
+      const delay = isSensitiveModel ? 2500 : 800;
+      console.log(`[SGP] Modelo detectado: ${isSensitiveModel ? "Sensível (FHTT/NBEL)" : "Normal"}. Delay de segurança: ${delay}ms`);
+      
+      await new Promise((r) => setTimeout(r, delay));
       console.log("[SGP] Clicando em Descadastrar ONU...");
+      
       // Força o target para _self para evitar popups/abas novas que o SGP tenta abrir
       if (btn.tagName === 'A') (btn as HTMLAnchorElement).target = "_self";
-      
+
       // Enviamos o seletor exato para a ponte do Main World processar
       return clickOrSimulate(btn, "Descadastrar ONU", SELECTORS.origemOnu.btnDeauth);
     } else {
@@ -322,10 +339,10 @@ export const sgp = {
     }
 
     await new Promise((r) => setTimeout(r, 500));
-    const btn = (document.querySelector(SELECTORS.origemCancel.btnSave) || 
-                 document.querySelector('input[name="_save"]') || 
-                 document.querySelector('input[type="submit"]')) as HTMLInputElement;
-                 
+    const btn = (document.querySelector(SELECTORS.origemCancel.btnSave) ||
+      document.querySelector('input[name="_save"]') ||
+      document.querySelector('input[type="submit"]')) as HTMLInputElement;
+
     if (btn) {
       console.log("[SGP] Clicando no botão de salvar cancelamento...");
       await clickOrSimulate(btn, "Salvar Cancelamento", SELECTORS.origemCancel.btnSave);
@@ -398,10 +415,10 @@ export const sgp = {
 
     // Aguarda opções carregarem caso o select esteja vazio ou apenas com placeholder
     for (let i = 0; i < 15; i++) {
-        const currentOptions = Array.from(select.options);
-        if (currentOptions.length > 1) break;
-        console.log("[SGP] Aguardando opções da OLT carregarem...");
-        await new Promise(r => setTimeout(r, 500));
+      const currentOptions = Array.from(select.options);
+      if (currentOptions.length > 1) break;
+      console.log("[SGP] Aguardando opções da OLT carregarem...");
+      await new Promise(r => setTimeout(r, 500));
     }
 
     const options = Array.from(select.options);
@@ -432,11 +449,11 @@ export const sgp = {
     }
 
     const findOnu = () => {
-        const table = document.querySelector(SELECTORS.destino.unauthTable);
-        if (!table) return null;
-        const links = Array.from(table.querySelectorAll('a[href*="/auth/onu/"]')) as HTMLAnchorElement[];
-        return links.find(a => (a.innerText || "").toUpperCase().includes((serial || "").toUpperCase()) ||
-          (a.closest('tr')?.innerText || "").toUpperCase().includes((serial || "").toUpperCase()));
+      const table = document.querySelector(SELECTORS.destino.unauthTable);
+      if (!table) return null;
+      const links = Array.from(table.querySelectorAll('a[href*="/auth/onu/"]')) as HTMLAnchorElement[];
+      return links.find(a => (a.innerText || "").toUpperCase().includes((serial || "").toUpperCase()) ||
+        (a.closest('tr')?.innerText || "").toUpperCase().includes((serial || "").toUpperCase()));
     };
 
     // Tenta encontrar a ONU inicial
@@ -444,28 +461,28 @@ export const sgp = {
 
     // Se não encontrar, tenta clicar no botão Atualizar e esperar
     if (!target) {
-        console.log("[SGP] ONU não encontrada de imediato. Tentando atualizar a lista...");
-        const refreshBtn = document.querySelector(SELECTORS.destino.btnRefreshUnauth) as HTMLElement;
-        if (refreshBtn) {
-            console.log("[SGP] Botão Atualizar encontrado. Clicando...");
-            await clickOrSimulate(refreshBtn, "Atualizar Lista ONU", SELECTORS.destino.btnRefreshUnauth);
-            await sgp.waitAjax(5000);
-            await new Promise(r => setTimeout(r, 1500));
-            target = findOnu();
-        }
+      console.log("[SGP] ONU não encontrada de imediato. Tentando atualizar a lista...");
+      const refreshBtn = document.querySelector(SELECTORS.destino.btnRefreshUnauth) as HTMLElement;
+      if (refreshBtn) {
+        console.log("[SGP] Botão Atualizar encontrado. Clicando...");
+        await clickOrSimulate(refreshBtn, "Atualizar Lista ONU", SELECTORS.destino.btnRefreshUnauth);
+        await sgp.waitAjax(5000);
+        await new Promise(r => setTimeout(r, 1500));
+        target = findOnu();
+      }
     }
 
     // Se ainda não encontrou, faz um pequeno loop de tentativas (retry)
     if (!target) {
-        console.log("[SGP] Fazendo mais algumas tentativas de busca...");
-        for (let i = 0; i < 5; i++) {
-            await new Promise(r => setTimeout(r, 1500));
-            target = findOnu();
-            if (target) break;
+      console.log("[SGP] Fazendo mais algumas tentativas de busca...");
+      for (let i = 0; i < 5; i++) {
+        await new Promise(r => setTimeout(r, 1500));
+        target = findOnu();
+        if (target) break;
 
-            const refreshBtn = document.querySelector(SELECTORS.destino.btnRefreshUnauth) as HTMLElement;
-            if (refreshBtn) refreshBtn.click();
-        }
+        const refreshBtn = document.querySelector(SELECTORS.destino.btnRefreshUnauth) as HTMLElement;
+        if (refreshBtn) await clickOrSimulate(refreshBtn, "Atualizar Lista ONU (Retry)", SELECTORS.destino.btnRefreshUnauth);
+      }
     }
 
     if (target) {
@@ -562,7 +579,7 @@ export const sgp = {
           btn.style.display = "inline-block";
           btn.style.visibility = "visible";
           btn.style.opacity = "1";
-          
+
           const wrapper = btn.closest(".form-actions, .submit-row, .add_content_buttons");
           if (wrapper) (wrapper as HTMLElement).style.display = "block";
 
@@ -581,12 +598,12 @@ export const sgp = {
 
   activateClient: async () => {
     console.log("[SGP] Iniciando ativação do cliente...");
-    
+
     if (document.querySelector(SELECTORS.destinoActivate.status)) {
       select2SetByText(SELECTORS.destinoActivate.status, "ATIVO");
       setTimeout(() => select2SetValue(SELECTORS.destinoActivate.status, "1"), 50);
     }
-    
+
     const noteEl = document.querySelector(SELECTORS.destinoActivate.note) as HTMLTextAreaElement;
     if (noteEl) {
       noteEl.value = "Migração concluída - SGP";
@@ -595,7 +612,7 @@ export const sgp = {
 
     // Delay mínimo para o SGP processar os eventos do Select2 e Note
     await new Promise((r) => setTimeout(r, 150));
-    
+
     const btn = document.querySelector(SELECTORS.destinoActivate.btnSave) as HTMLInputElement;
     if (btn) {
       console.log("[SGP] Salvando ativação...");
@@ -622,6 +639,75 @@ export const sgp = {
     }
   },
 
+  autoSearchContract: (contractId: string, retry = 0) => {
+    const input = document.querySelector("#id_clientebusca") as HTMLInputElement;
+    const select = document.querySelector("#id_clientebuscatipo") as HTMLSelectElement;
+    
+    // Se estiver no .35 e não achou os campos, tenta de novo algumas vezes (pode estar carregando via AJAX)
+    if (!input && retry < 8 && window.location.host.includes("35")) {
+      console.log(`[SGP] Buscador não encontrado. Tentando novamente em 400ms... (${retry + 1}/8)`);
+      setTimeout(() => sgp.autoSearchContract(contractId, retry + 1), 400);
+      return;
+    }
+
+    if (input && select) {
+      // 1. Configura o tipo de busca (Contrato ou ID)
+      const options = Array.from(select.options).map(o => o.value);
+      let targetValue = "login";
+      if (options.includes("id")) targetValue = "id";
+      else if (options.includes("contrato")) targetValue = "contrato";
+      
+      select.value = targetValue;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      // Tenta forçar via Select2 se estiver ativo
+      select2SetValue("#id_clientebuscatipo", targetValue);
+
+      // 2. Preenche o valor da busca (Pequeno delay para o SGP processar a troca de tipo se houver ajax)
+      setTimeout(async () => {
+        input.value = contractId;
+        input.focus();
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        input.dispatchEvent(new Event("keyup", { bubbles: true }));
+
+        // 3. Tenta encontrar e clicar no botão de busca OU selecionar no autocomplete (Polling)
+        let foundAutocomplete = false;
+        const maxAttempts = 15; // 15 * 200ms = 3 segundos
+        
+        for (let i = 0; i < maxAttempts; i++) {
+          await new Promise(r => setTimeout(r, 200));
+          
+          const autocompleteItems = document.querySelectorAll(".ui-menu-item");
+          if (autocompleteItems.length > 0) {
+            console.log(`[SGP] Autocomplete detectado na tentativa ${i+1}. Selecionando...`);
+            const firstItem = autocompleteItems[0].querySelector("div") || autocompleteItems[0];
+            (firstItem as HTMLElement).click();
+            foundAutocomplete = true;
+            break;
+          }
+        }
+
+        if (!foundAutocomplete) {
+          console.log("[SGP] Autocomplete não apareceu após 3s. Tentando botão de busca...");
+          const btn = input.parentElement?.querySelector("a, button, .btn-busca-cliente, .search-button") as HTMLElement;
+          if (btn) {
+            btn.click();
+          } else {
+            const globalBtn = document.querySelector('.btn-busca-cliente, .search-button, button[type="submit"], #btn_busca_cliente');
+            if (globalBtn) {
+              (globalBtn as HTMLElement).click();
+            } else {
+              input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+            }
+          }
+        }
+      }, 150);
+    } else {
+      // Se não encontrou os campos de busca e não estamos no .35, ou excedeu retries, redireciona para a busca no .35
+      window.location.href = `http://201.158.20.35:8000/admin/servicos/internet/list/?id=${contractId}&botao_consulta=Consultar&ext_auto_enter=true`;
+    }
+  },
+
   /**
    * Busca o ID do cliente via endpoint de autocomplete (mais rápido que carregar a página de busca)
    */
@@ -629,7 +715,7 @@ export const sgp = {
     try {
       console.log(`[SGP] Buscando "${term}" via autocomplete em ${baseUrl}... (Doc: ${clientDoc})`);
       const url = `${baseUrl}/public/autocomplete/ClienteAutocomplete?term=${encodeURIComponent(term)}`;
-      
+
       const result = await new Promise<{ success: boolean; data?: any; error?: string }>((resolve) => {
         chrome.runtime.sendMessage({ type: 'FETCH_AUTOCOMPLETE', url }, (response) => {
           resolve(response);
@@ -662,8 +748,8 @@ export const sgp = {
         const regexLogin = new RegExp(`Login:\\s*${escapedTerm}($|\\s|-)`, 'i');
         const regexWord = new RegExp(`\\b${escapedTerm}\\b`, 'i');
 
-        let match = data.find(item => regexLogin.test(item.label || "")) || 
-                    data.find(item => regexWord.test(item.label || ""));
+        let match = data.find(item => regexLogin.test(item.label || "")) ||
+          data.find(item => regexWord.test(item.label || ""));
 
         // 3. Se não achou pelo login mas temos o nome, tenta pelo nome
         if (!match && clientName && clientName.length > 3) {
@@ -679,7 +765,7 @@ export const sgp = {
           console.log("[SGP] Apenas 1 resultado. Verificando se é seguro...");
           const singleLabel = (data[0].label || "").toLowerCase();
           if (clientName && singleLabel.includes(clientName.split(' ')[0].toLowerCase())) {
-             match = data[0];
+            match = data[0];
           }
         }
 
@@ -688,7 +774,7 @@ export const sgp = {
           return null;
         }
 
-        const id = match.id || match.value; 
+        const id = match.id || match.value;
         if (id && !isNaN(Number(id))) {
           console.log(`[SGP] Cliente selecionado via Match: ${match.label} (ID: ${id})`);
           return String(id);

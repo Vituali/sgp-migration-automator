@@ -13,7 +13,12 @@ function App() {
     isFullyAutomatic: false,
     isDeveloperMode: false,
     isSimulationMode: false,
-    showDataPreview: false
+    showDataPreview: false,
+    disableOltAltoAlert: false,
+    showWorkPace: false,
+    disableAutoStartTimer: false,
+    autoNextInQueue: false,
+    autoConfirm: false
   })
   const [clickCount, setClickCount] = useState(0)
 
@@ -66,6 +71,30 @@ function App() {
     storage.setUiSettings({ showDataPreview: next })
   }
 
+  const toggleOltAltoAlert = () => {
+    const next = !settings.disableOltAltoAlert
+    setSettings(prev => ({ ...prev, disableOltAltoAlert: next }))
+    storage.setUiSettings({ disableOltAltoAlert: next })
+  }
+
+  const toggleAutoTimer = () => {
+    const next = !settings.disableAutoStartTimer
+    setSettings(prev => ({ ...prev, disableAutoStartTimer: next }))
+    storage.setUiSettings({ disableAutoStartTimer: next })
+  }
+
+  const toggleAutoNext = () => {
+    const next = !settings.autoNextInQueue
+    setSettings(prev => ({ ...prev, autoNextInQueue: next }))
+    storage.setUiSettings({ autoNextInQueue: next })
+  }
+
+  const toggleAutoConfirm = () => {
+    const next = !settings.autoConfirm
+    setSettings(prev => ({ ...prev, autoConfirm: next }))
+    storage.setUiSettings({ autoConfirm: next })
+  }
+
   const handleVersionClick = () => {
     const nextCount = clickCount + 1
     if (nextCount >= 10) {
@@ -81,7 +110,7 @@ function App() {
   return (
     <div className="popup-container">
       <div className="popup-header">
-        <h1>Configurações Migração</h1>
+        <h1>Nexus SGP Configurações</h1>
       </div>
 
       <div className="setting-group">
@@ -147,6 +176,60 @@ function App() {
               style={{ width: 20, height: 20, cursor: 'pointer' }}
             />
           </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
+            <span style={{ fontSize: '0.9rem' }}>Desativar Alerta OLT Alto</span>
+            <input
+              type="checkbox"
+              checked={settings.disableOltAltoAlert}
+              onChange={toggleOltAltoAlert}
+              style={{ width: 20, height: 20, cursor: 'pointer' }}
+            />
+          </div>
+
+          {settings.isDeveloperMode && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
+                <span style={{ fontSize: '0.9rem', color: 'var(--sgp-accent)' }}>Mostrar Meta Diária</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showWorkPace}
+                  onChange={async () => {
+                     const next = !settings.showWorkPace;
+                     setSettings(prev => ({ ...prev, showWorkPace: next }));
+                     await storage.setUiSettings({ showWorkPace: next });
+                  }}
+                  style={{ width: 20, height: 20, cursor: 'pointer' }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
+                <span style={{ fontSize: '0.9rem', color: 'var(--sgp-accent)' }}>Desativar Timer 2s (Auto)</span>
+                <input
+                  type="checkbox"
+                  checked={settings.disableAutoStartTimer}
+                  onChange={toggleAutoTimer}
+                  style={{ width: 20, height: 20, cursor: 'pointer' }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
+                <span style={{ fontSize: '0.9rem', color: 'var(--sgp-accent)' }}>Próximo da Fila Auto</span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoNextInQueue}
+                  onChange={toggleAutoNext}
+                  style={{ width: 20, height: 20, cursor: 'pointer' }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
+                <span style={{ fontSize: '0.9rem', color: 'var(--sgp-accent)' }}>Confirmação Automática</span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoConfirm}
+                  onChange={toggleAutoConfirm}
+                  style={{ width: 20, height: 20, cursor: 'pointer' }}
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -173,7 +256,7 @@ function App() {
         <div className={`setting-group advanced-only ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
           <div className="setting-control" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '0.8rem', color: settings.isFullyAutomatic ? 'var(--sgp-error)' : 'var(--sgp-text-muted)' }}>
-              Modo Putaria {settings.isFullyAutomatic ? '(ATIVADO)' : ''}
+              Automação Total {settings.isFullyAutomatic ? '(ATIVADO)' : ''}
             </span>
             <label className="switch small">
               <input type="checkbox" checked={settings.isFullyAutomatic} onChange={toggleFullyAutomatic} />
@@ -187,7 +270,7 @@ function App() {
         onClick={handleVersionClick}
         className="version-footer"
       >
-        SGP Migration Automator v1.0.0 {settings.isDeveloperMode && "🛠️"}
+        Nexus SGP v1.0.0 {settings.isDeveloperMode && "🛠️"}
       </div>
     </div>
   )

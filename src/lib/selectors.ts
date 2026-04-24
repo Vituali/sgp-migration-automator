@@ -83,5 +83,11 @@ export const SELECTORS = {
 
   tl1: {
     btnAdd: 'a[href*="/tl1/cmd/"][href*="action=add"].button.gray',
+  },
+
+  // SGP DESTINO (.53) — Tela: /admin/servicos/internet/<ID>/ip/add/
+  destinoIp: {
+    ip: '#id_servicoi-ip',
+    btnSave: 'input[type="submit"], button[type="submit"]',
   }
 };

@@ -39,6 +39,9 @@ export interface MigrationData {
   nomeCliente?: string;
   documentoCliente?: string;
   ip?: string;
+  searchContractId?: string; // ID temporário usado para busca e navegação automática
+  migrationQueue?: string[]; // Lista de contratos para migração em lote
+  currentQueueIndex?: number; // Índice atual na fila
 }
 
 export type MigrationStatus = 
@@ -66,4 +69,5 @@ export type StepId =
   | 'auth_onu'
   | 'tl1'
   | 'check_signal'
-  | 'check_online';
+  | 'check_online'
+  | 'set_fixed_ip';

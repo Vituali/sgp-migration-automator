@@ -197,15 +197,15 @@
 .sgp-btn-success {
   background: linear-gradient(135deg, #a6e3a1, #94e2d5);
   color: #11111b;
-  box-shadow: 0 4px 15px rgba(166, 227, 161, 0.2), inset 0 1px 1px rgba(255,255,255,0.3);
+  box-shadow: 0 4px 15px rgba(166, 227, 161, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.3);
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(0,0,0,0.1);
+  border: 1px solid rgba(0, 0, 0, 0.1);
 }
 
 .sgp-btn-success:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(166, 227, 161, 0.4), inset 0 1px 1px rgba(255,255,255,0.4);
+  box-shadow: 0 8px 25px rgba(166, 227, 161, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.4);
 }
 
 .sgp-btn-success::after {
@@ -215,16 +215,24 @@
   left: -100%;
   width: 100%;
   height: 200%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
   transform: rotate(35deg);
   animation: sgpShine 4s infinite;
   pointer-events: none;
 }
 
 @keyframes sgpShine {
-  0% { left: -100%; }
-  20% { left: 100%; }
-  100% { left: 100%; }
+  0% {
+    left: -100%;
+  }
+
+  20% {
+    left: 100%;
+  }
+
+  100% {
+    left: 100%;
+  }
 }
 
 .sgp-btn-finish-pulse {
@@ -235,9 +243,17 @@
 }
 
 @keyframes buttonVibrate {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.05); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.05);
+  }
+
+  100% {
+    transform: scale(1);
+  }
 }
 
 @keyframes bgPulse {
@@ -464,24 +480,30 @@
 }
 
 /* Automatic Mode Indicator (RGB GAMER FLOW - HUE ROTATE) */
-@keyframes gamerRGB {
-  from { filter: hue-rotate(0deg) drop-shadow(0 0 5px rgba(255,255,255,0.3)); }
-  to { filter: hue-rotate(360deg) drop-shadow(0 0 8px rgba(255,255,255,0.5)); }
+@keyframes scrollRGB {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: 800px 0;
+  }
 }
 
 .sgp-sidebar-header h1.sgp-sidebar-title-auto {
-  background: linear-gradient(
-    to right, 
-    #ff0000, #ff7f00, #ffff00, #00ff00, #00ffff, #0000ff, #8b00ff
-  ) !important;
+  background-image: linear-gradient(to right,
+      #ff00ff, #8b00ff, #0000ff, #00ffff, #00ff00, #ffff00, #ff00ff) !important;
+  background-size: 800px auto !important;
   background-clip: text !important;
   -webkit-background-clip: text !important;
   -webkit-text-fill-color: transparent !important;
-  animation: gamerRGB 3s linear infinite !important;
+  animation: scrollRGB 3s linear infinite !important;
   font-weight: 900 !important;
   text-transform: uppercase !important;
   display: inline-block !important;
-  transition: all 0.3s ease;
+  filter: none !important;
+  text-shadow: none !important;
+  background-repeat: repeat-x !important;
 }
 
 .sgp-emergency-btn {
@@ -598,8 +620,13 @@
 }
 
 @keyframes sgp-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .sgp-btn-loading {
@@ -619,14 +646,109 @@
 }
 
 @keyframes sgpAlertPulse {
-  from { 
+  from {
     filter: brightness(1);
     box-shadow: 0 0 10px rgba(249, 226, 175, 0.4);
     transform: scale(1.0);
   }
-  to { 
+
+  to {
     filter: brightness(1.3);
     box-shadow: 0 0 25px rgba(249, 226, 175, 0.8);
     transform: scale(1.05);
   }
-}
+}
+
+/* Work Pace Monitor Styles */
+.sgp-work-pace-card {
+  border-top: 1px solid rgba(137, 180, 250, 0.2);
+  margin-top: 12px;
+}
+
+.sgp-pace-progress-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.sgp-pace-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--sgp-accent), #cba6f7);
+  border-radius: 10px;
+  transition: width 0.5s ease;
+}
+
+.sgp-pace-stat {
+  background: rgba(255, 255, 255, 0.03);
+  padding: 8px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.sgp-pace-label {
+  font-size: 0.65rem;
+  color: var(--sgp-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.sgp-pace-value {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--sgp-accent);
+  margin-top: 2px;
+}
+
+.sgp-pace-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sgp-pace-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sgp-pace-field label {
+  font-size: 0.75rem;
+  color: var(--sgp-text-muted);
+}
+
+.sgp-pace-field input {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--sgp-border);
+  color: var(--sgp-text);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 0.75rem;
+  width: 90px;
+  outline: none;
+}
+
+.sgp-pace-field input:focus {
+  border-color: var(--sgp-accent);
+}
+
+.animate-fade {
+  animation: sgp-fade-in 0.4s ease-out forwards;
+}
+
+@keyframes sgp-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sgp-pulse {
+  0% { opacity: 0.8; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0.8; transform: scale(0.98); }
+}

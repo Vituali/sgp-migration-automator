@@ -1,73 +1,51 @@
-# React + TypeScript + Vite
+# 🛰️ SGP Migration Automator
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**SGP Migration Automator** é uma ferramenta robusta desenvolvida para acelerar e garantir a integridade da migração de clientes entre servidores SGP. Ela automatiza tarefas repetitivas, reduz o erro humano e proporciona uma interface moderna e intuitiva para o operador.
 
-Currently, two official plugins are available:
+## 🚀 Principais Funcionalidades
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Coleta Multi-Ponto**: Captura dados de serviço, contrato, endereço IP e credenciais Wi-Fi automaticamente.
+- **Automação de ONU**: Realiza o descadastro (Deauth) na OLT de origem e o provisionamento automático no destino.
+- **Estabilidade Fiberhome**: Patch de delay de 400ms integrado para evitar erros de requisição em OLTs sensíveis.
+- **Vigia Online**: Monitoramento em tempo real do status do cliente no destino, com alerta visual de conclusão.
+- **Interface Gamer Premium**: Sidebar com design Dark Mode, animação RGB Razer para modo automático e indicadores de status claros.
+- **Segurança de Dados**: Validação cruzada de identidade (Login/CPF) para impedir ações em abas ou clientes incorretos.
 
-## React Compiler
+## 🛠️ Tecnologias Utilizadas
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Core**: React 19 + TypeScript
+- **Bundler**: Vite + CRXJS (Chrome Extension Reloader)
+- **State**: Chrome Storage API (Sincronização multi-aba)
+- **UI**: Vanilla CSS (High Performance)
 
-## Expanding the ESLint configuration
+## 📁 Estrutura do Projeto
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+- `src/content`: Contém a Sidebar principal e lógica de interação com o DOM do SGP.
+- `src/lib`: Bibliotecas de automação (`sgp.ts`), seletores (`selectors.ts`) e storage.
+- `src/types`: Definições globais de tipos para consistência de dados.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## ⚙️ Instalação para Desenvolvimento
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+1.  Clone este repositório.
+2.  Instale as dependências:
+    ```bash
+    npm install
+    ```
+3.  Inicie o servidor de desenvolvimento:
+    ```bash
+    npm run dev
+    ```
+4.  No Google Chrome:
+    - Acesse `chrome://extensions/`
+    - Ative o **Modo do desenvolvedor** (canto superior direito).
+    - Clique em **Carregar sem compactação** e selecione a pasta `dist` gerada no projeto.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+## 📝 Notas de Versão v1.0.0
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+- ✨ Nova animação de título "Auto Mode" RGB Suave.
+- 🛠️ Correção de Loop na visualização de dados coletados.
+- 🕒 Delay de 400ms para descadastro seguro no Fiberhome.
+- 🛰️ Suporte a busca automática via parâmetro URL `?ext_search_login=`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+---
+Dúvidas ou sugestões? Consulte o arquivo `claude.md` para detalhes técnicos da arquitetura.

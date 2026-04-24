@@ -14,6 +14,11 @@ export interface UiSettings {
   isDeveloperMode: boolean;
   isSimulationMode: boolean;
   showDataPreview: boolean; // NOVO
+  disableOltAltoAlert: boolean; // NOVO
+  showWorkPace: boolean; // NOVO
+  disableAutoStartTimer: boolean; // NOVO
+  autoNextInQueue: boolean; // NOVO
+  autoConfirm: boolean; // NOVO
 }
 
 export interface MigrationStats {
@@ -25,6 +30,15 @@ export interface MigrationHistoryItem {
   login: string;
   nome: string;
   timestamp: number;
+}
+
+export interface WorkSettings {
+  startTime: string;
+  endTime: string;
+  lunchStart: string;
+  lunchEnd: string;
+  dailyGoal: number;
+  isLunchTaken: boolean;
 }
 
 export const storage = {
@@ -102,8 +116,13 @@ export const storage = {
       isMasterEnabled: true,
       isFullyAutomatic: false, 
       isDeveloperMode: false,
-      isSimulationMode: false, // Default desligado
-      showDataPreview: false // Default desligado
+      isSimulationMode: false,
+      showDataPreview: true,
+      disableOltAltoAlert: false,
+      showWorkPace: false,
+      disableAutoStartTimer: false,
+      autoNextInQueue: false,
+      autoConfirm: false
     };
     return { ...defaults, ...(result[UI_SETTINGS] as UiSettings | undefined) };
   },
@@ -112,8 +131,40 @@ export const storage = {
     const current = await storage.getUiSettings();
     await chrome.storage.local.set({ [UI_SETTINGS]: { ...current, ...settings } });
   },
+
+  getWorkSettings: async (): Promise<WorkSettings> => {
+    const result = await chrome.storage.local.get('sgp_work_settings');
+    const defaults: WorkSettings = {
+      startTime: '08:00',
+      endTime: '18:00',
+      lunchStart: '12:00',
+      lunchEnd: '13:00',
+      dailyGoal: 100,
+      isLunchTaken: false
+    };
+    return { ...defaults, ...(result['sgp_work_settings'] as WorkSettings | undefined) };
+  },
+
+  setWorkSettings: async (settings: Partial<WorkSettings>): Promise<void> => {
+    const current = await storage.getWorkSettings();
+    await chrome.storage.local.set({ 'sgp_work_settings': { ...current, ...settings } });
+  },
+
   getCurrentTabId: async (): Promise<number | null> => {
     return getCurrentTabId();
+  },
+
+  getGlobalQueue: async (): Promise<{ queue: string[], index: number } | null> => {
+    const result = await chrome.storage.local.get('sgp_migration_queue');
+    return (result['sgp_migration_queue'] as { queue: string[], index: number } | undefined) || null;
+  },
+
+  setGlobalQueue: async (queue: string[], index: number): Promise<void> => {
+    await chrome.storage.local.set({ 'sgp_migration_queue': { queue, index } });
+  },
+
+  clearGlobalQueue: async (): Promise<void> => {
+    await chrome.storage.local.remove('sgp_migration_queue');
   }
 };
 
