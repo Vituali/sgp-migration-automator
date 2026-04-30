@@ -67,7 +67,7 @@ export const SELECTORS = {
     wifiChannel5: '#id_onu_wifi_channel5, #id_onu_wifi_channel_5, #id_wifi_channel5, #id_wifi_channel_5, #id_wifi_channel_5g, #id_onu_wifi_channel_5, select[name="wifi_channel_5"]',
     onuLogin: '#id_onu_login',
     onuPassword: '#id_onu_password',
-    mode: '#id_mode, #id_onu_mode',
+    mode: '#id_mode, #id_onu_mode, #id_modo_acesso',
     description: '#id_description',
     ip: '#id_servicoi-ip',
     btnCadastrar: 'input[type="submit"][value*="Cadastrar"], input[type="submit"][value*="Salvar"], input[type="submit"][value*="Autorizar"], button[type="submit"].btn-primary',
@@ -88,6 +88,6 @@ export const SELECTORS = {
   // SGP DESTINO (.53) — Tela: /admin/servicos/internet/<ID>/ip/add/
   destinoIp: {
     ip: '#id_servicoi-ip',
-    btnSave: 'input[type="submit"], button[type="submit"]',
+    btnSave: '.add_content_buttons input[type="submit"], input[type="submit"].button.green, input[type="submit"][value*="Salvar"]',
   }
 };

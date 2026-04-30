@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import "./sidebar.css";
 import { detectScreen } from "../lib/detect";
 import { storage, type UiSettings, type MigrationStats, type MigrationHistoryItem } from "../lib/storage";
-import { sgp } from "../lib/sgp";
+import { sgp, clickOrSimulate } from "../lib/sgp";
 import { toast } from "../lib/toast";
 import { SELECTORS } from "../lib/selectors";
 import type { MigrationData, StepId } from "../types/migration";
@@ -40,6 +40,36 @@ const INITIAL_DATA: MigrationData = {
   ip: "",
 };
 
+const isOfflineElement = (root: Element | Document | null): boolean => {
+  if (!root) return false;
+  return Array.from(root.querySelectorAll('.badge.red, .badge, .label-danger, .label-important, .ss_bold_red')).some(el => {
+    const t = el.textContent?.trim().toLowerCase() || "";
+    return t.includes("offline") || t.includes("desconectado") || t.includes("down");
+  });
+};
+
+const normalizeStr = (s: string) =>
+  s.toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const getTextDeep = (root: Node): string => {
+  let text = "";
+  if (root.nodeType === Node.TEXT_NODE) return root.textContent || "";
+  if (root.nodeType === Node.ELEMENT_NODE) {
+    const el = root as HTMLElement;
+    if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return "";
+    text += " " + (el.innerText || "") + " " + ((el as any).value || "");
+    if (el.shadowRoot) text += " " + getTextDeep(el.shadowRoot);
+  }
+  for (const child of Array.from(root.childNodes)) {
+    text += " " + getTextDeep(child);
+  }
+  return text;
+};
+
 const findContractLink = (links: HTMLElement[], data: MigrationData): HTMLElement | undefined => {
   if (links.length === 0) return undefined;
 
@@ -48,29 +78,34 @@ const findContractLink = (links: HTMLElement[], data: MigrationData): HTMLElemen
 
   if (!searchOrig) return links[0];
 
-  const isMatch = (text: string) => {
-    if (!text) return false;
-    const t = text.trim().toLowerCase();
+    const isMatch = (text: string) => {
+      if (!text) return false;
+      const t = text.trim().toLowerCase();
 
-    // 1. Match exato ou o login isolado
-    if (t === searchOrig || (searchAlt && t === searchAlt)) return true;
+      // 1. Match exato (Prioridade Máxima)
+      if (t === searchOrig || (searchAlt && t === searchAlt)) return true;
 
-    // 2. Match com prefixos comuns do SGP
-    if (t.includes(`login: ${searchOrig}`) || (searchAlt && t.includes(`login: ${searchAlt}`))) return true;
-    if (t.includes(`login:  ${searchOrig}`) || (searchAlt && t.includes(`login:  ${searchAlt}`))) return true;
+      // 2. Match com prefixos explícitos do SGP (ex: "Login: valderli")
+      const strictPatternOrig = new RegExp(`login:\\s*${searchOrig}(\\s|$)`, 'i');
+      if (strictPatternOrig.test(t)) return true;
 
-    // 3. Match flexível (apenas conter o login rodeado de espaços ou separadores comuns)
-    // Isso resolve casos onde o SGP coloca "Internet - mfelix" ou algo similar
-    const flexPatternOrig = new RegExp(`(^|[\\s:\\-])` + searchOrig + `($|[\\s:\\-])`, 'i');
-    if (flexPatternOrig.test(t)) return true;
+      if (searchAlt) {
+        const strictPatternAlt = new RegExp(`login:\\s*${searchAlt}(\\s|$)`, 'i');
+        if (strictPatternAlt.test(t)) return true;
+      }
 
-    if (searchAlt) {
-      const flexPatternAlt = new RegExp(`(^|[\\s:\\-])` + searchAlt + `($|[\\s:\\-])`, 'i');
-      if (flexPatternAlt.test(t)) return true;
-    }
+      // 3. Match isolado com limites de palavra (\b)
+      // Isso evita que "valderli" bata em "valderlitavares"
+      const boundaryPatternOrig = new RegExp(`\\b${searchOrig}\\b`, 'i');
+      if (boundaryPatternOrig.test(t)) return true;
 
-    return false;
-  };
+      if (searchAlt) {
+        const boundaryPatternAlt = new RegExp(`\\b${searchAlt}\\b`, 'i');
+        if (boundaryPatternAlt.test(t)) return true;
+      }
+
+      return false;
+    };
 
   const isPartialMatch = (text: string) => {
     if (!text) return false;
@@ -142,25 +177,24 @@ const isCorrectTab = (data: MigrationData): boolean => {
   const searchName = (data.nomeCliente || "").toLowerCase().trim();
   const path = window.location.pathname;
 
-  const normalize = (s: string) =>
-    s.toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/\s+/g, ' ')
-      .trim();
-
   const isMatch = (text: string) => {
     if (!text) return false;
-    const t = normalize(text);
-    const searchOrigNorm = normalize(searchOrig || "");
-    const searchAltNorm = normalize(searchAlt || "");
-    const searchNameNorm = normalize(searchName || "");
-    const searchDocNorm = normalize(data.documentoCliente || "").replace(/[.\-]/g, "");
+    const t = normalizeStr(text);
+    const searchOrigNorm = normalizeStr(searchOrig || "");
+    const searchAltNorm = normalizeStr(searchAlt || "");
+    const searchNameNorm = normalizeStr(searchName || "");
+    const searchDocNorm = normalizeStr(data.documentoCliente || "").replace(/[.\-]/g, "");
     const tCleanDoc = t.replace(/[.\-]/g, "");
 
-    // 1. Match de Login
-    if (searchOrig && (t === searchOrigNorm || t.includes(`login: ${searchOrigNorm}`) || t.includes(searchOrigNorm))) return true;
-    if (searchAlt && (t === searchAltNorm || t.includes(`login: ${searchAltNorm}`) || t.includes(searchAltNorm))) return true;
+    // 1. Match de Login (Strict)
+    if (searchOrig) {
+      const pattern = new RegExp(`\\b${searchOrigNorm}\\b`, 'i');
+      if (t === searchOrigNorm || t.includes(`login: ${searchOrigNorm}`) || pattern.test(t)) return true;
+    }
+    if (searchAlt) {
+      const pattern = new RegExp(`\\b${searchAltNorm}\\b`, 'i');
+      if (t === searchAltNorm || t.includes(`login: ${searchAltNorm}`) || pattern.test(t)) return true;
+    }
 
     // 2. Match de Nome (mais flexível)
     if (searchNameNorm && searchNameNorm.length > 5) {
@@ -238,13 +272,13 @@ const isCorrectTab = (data: MigrationData): boolean => {
   }
 
   // 4. Fallback: Se estivermos numa página de cliente/contrato, busca no corpo inteiro com normalização
-  const bodyTextNorm = normalize(document.body.innerText);
+  const bodyTextNorm = normalizeStr(document.body.innerText);
   const searchDoc = (data.documentoCliente || "").replace(/[.\-]/g, "");
   const bodyClean = document.body.innerText.toLowerCase().replace(/[.\-]/g, "");
 
-  if (searchOrig && bodyTextNorm.includes(normalize(searchOrig))) return true;
-  if (searchAlt && bodyTextNorm.includes(normalize(searchAlt))) return true;
-  if (searchName && searchName.length > 5 && bodyTextNorm.includes(normalize(searchName))) return true;
+  if (searchOrig && bodyTextNorm.includes(normalizeStr(searchOrig))) return true;
+  if (searchAlt && bodyTextNorm.includes(normalizeStr(searchAlt))) return true;
+  if (searchName && searchName.length > 5 && bodyTextNorm.includes(normalizeStr(searchName))) return true;
   if (searchDoc && searchDoc.length > 5 && bodyClean.includes(searchDoc)) return true;
 
   // 5. Caso especial: Se acabamos de chegar no destino (.53) e ainda não temos IDs,
@@ -253,8 +287,8 @@ const isCorrectTab = (data: MigrationData): boolean => {
     const searchDoc = (data.documentoCliente || "").replace(/[.\-]/g, "");
     const bodyClean = document.body.innerText.toLowerCase().replace(/[.\-]/g, "");
 
-    if (searchOrig && bodyTextNorm.includes(normalize(searchOrig))) return true;
-    if (searchName && bodyTextNorm.includes(normalize(searchName))) return true;
+    if (searchOrig && bodyTextNorm.includes(normalizeStr(searchOrig))) return true;
+    if (searchName && bodyTextNorm.includes(normalizeStr(searchName))) return true;
     if (searchDoc && searchDoc.length > 5 && bodyClean.includes(searchDoc)) return true;
   }
 
@@ -310,6 +344,7 @@ const Sidebar: React.FC = () => {
   const [queueIndex, setQueueIndex] = useState(0);
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [isLinkedContractDetected, setIsLinkedContractDetected] = useState(false);
+  const [currentServiceStatus, setCurrentServiceStatus] = useState("");
 
   const lastHref = React.useRef(window.location.href);
   const lastFinishedUrl = React.useRef<string | null>(null);
@@ -589,17 +624,19 @@ const Sidebar: React.FC = () => {
     }
   }, [data, updateData]);
 
-  const handleGoToCancel = useCallback(() => {
+  const handleGoToCancel = useCallback(async () => {
     const btn = document.querySelector(SELECTORS.origem.btnCancel) || Array.from(document.querySelectorAll("a.button.green")).find((el) => el.textContent?.includes("Status"));
-    if (btn) (btn as HTMLElement).click();
+    if (btn) {
+      await clickOrSimulate(btn as HTMLElement, "Cancelar Contrato", SELECTORS.origemCancel.btnSave);
+    }
     else alert("Botão de cancelar contrato não encontrado.");
   }, []);
 
-  const handleGoToChangeLogin = useCallback(() => {
+  const handleGoToChangeLogin = useCallback(async () => {
     const btn = document.querySelector(SELECTORS.origem.btnAlterLogin) || Array.from(document.querySelectorAll("a.button.rosy")).find((el) => el.textContent?.includes("Alterar Login"));
 
     if (btn) {
-      (btn as HTMLElement).click();
+      await clickOrSimulate(btn as HTMLElement, "Salvar Alteração Login", SELECTORS.origemLogin.btnSave);
     } else {
       const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]'));
       let targetLink: HTMLElement | undefined;
@@ -748,10 +785,7 @@ const Sidebar: React.FC = () => {
 
   const handleStartMigration = async () => {
     // Safeguard: Check for offline status before starting
-    const offlineBadge = Array.from(document.querySelectorAll('.badge.red, .badge, .label-danger, .ss_bold_red')).find(el => {
-      const t = el.textContent?.trim().toLowerCase() || "";
-      return t === "offline" || t.includes("desconectado");
-    });
+    const offlineBadge = isOfflineElement(document);
 
     if (offlineBadge) {
       toast.error("Cliente OFFLINE! Migração não pode ser iniciada automaticamente.", 10000);
@@ -827,8 +861,8 @@ const Sidebar: React.FC = () => {
     // Envia comando para abrir em nova aba
     chrome.runtime.sendMessage({ type: "OPEN_TAB", url: urlDestino, active, data: currentData });
 
-    // 2. LIMPEZA E REDIRECIONAMENTO DA ORIGEM (.35)
-    if (isOrigem) {
+    // 2. LIMPEZA E REDIRECIONAMENTO DA ORIGEM (.35) - Apenas se estivermos NAVEGANDO na aba atual
+    if (isOrigem && active) {
       setTimeout(async () => {
         console.log("[Sidebar] Iniciando limpeza da tela de origem (.35)...");
 
@@ -950,6 +984,14 @@ const Sidebar: React.FC = () => {
         isProcessing.current = false;
         delete (window as any)._login_warned_1;
         delete (window as any)._offline_warned;
+        delete (window as any)._status_warned;
+      }
+
+      // Detecção de Status do Serviço (Real-time)
+      const statusEl = document.querySelector(SELECTORS.origem.serviceStatus);
+      const statusText = statusEl?.textContent?.trim().toLowerCase() || "";
+      if (statusText !== currentServiceStatus) {
+        setCurrentServiceStatus(statusText);
       }
 
       // TRAVA DE SEGURANÇA: Para se exceder 10 tentativas na mesma etapa
@@ -978,12 +1020,7 @@ const Sidebar: React.FC = () => {
         }
 
         // VERIFICAÇÃO DE STATUS ONLINE NO SGP
-        const offlineBadge = Array.from(document.querySelectorAll('.badge.red, .badge, .label-danger, .ss_bold_red, .label-important')).find(el => {
-          const t = el.textContent?.trim().toLowerCase() || "";
-          return t === "offline" || t.includes("desconectado") || t.includes("down");
-        });
-
-        const isCurrentOffline = !!offlineBadge;
+        const isCurrentOffline = isOfflineElement(document);
         if (isOffline !== isCurrentOffline) {
           setIsOffline(isCurrentOffline);
         }
@@ -1046,10 +1083,7 @@ const Sidebar: React.FC = () => {
             const row = targetLink.closest('tr');
             
             // Verifica se este item específico na lista está offline
-            const isOffline = row && Array.from(row.querySelectorAll('.badge.red, .badge, .label-danger, .label-important')).some(el => {
-              const t = el.textContent?.trim().toLowerCase() || "";
-              return t.includes("offline") || t.includes("desconectado") || t.includes("down");
-            });
+            const isOffline = isOfflineElement(row);
 
             if (isOffline) {
               if (!window.hasOwnProperty('_offline_warned_list')) {
@@ -1066,10 +1100,7 @@ const Sidebar: React.FC = () => {
             const exactMatch = detailLinks.find(l => l.getAttribute("href")?.includes(`/${searchId}/`));
             if (exactMatch) {
               const row = exactMatch.closest('tr');
-              const isOffline = row && Array.from(row.querySelectorAll('.badge.red, .badge, .label-danger, .label-important')).some(el => {
-                const t = el.textContent?.trim().toLowerCase() || "";
-                return t.includes("offline") || t.includes("desconectado") || t.includes("down");
-              });
+              const isOffline = isOfflineElement(row);
 
               if (isOffline) {
                 if (!window.hasOwnProperty('_offline_warned_list')) {
@@ -1122,10 +1153,7 @@ const Sidebar: React.FC = () => {
                 }
 
                 // Verifica se este contrato específico na tabela está offline
-                const isOffline = Array.from(targetRow.querySelectorAll('.badge.red, .badge, .label-danger, .label-important, .ss_bold_red')).some(el => {
-                  const t = el.textContent?.trim().toLowerCase() || "";
-                  return t.includes("offline") || t.includes("desconectado") || t.includes("down");
-                });
+                const isOffline = isOfflineElement(targetRow);
 
                 if (isOffline) {
                   if (!window.hasOwnProperty('_offline_warned_list')) {
@@ -1341,13 +1369,21 @@ const Sidebar: React.FC = () => {
 
         // Se estiver na tela de SERVIÇO, verifica se já está ativo ou clica para ativar
         if (activeScreen === "destino_servico" || activeScreen === "destino_servico_info") {
-          const statusEl = document.querySelector(SELECTORS.origem.serviceStatus);
-          const statusText = statusEl?.textContent?.trim().toLowerCase();
+          const statusText = currentServiceStatus;
 
-          if (statusText === "ativo") {
-            console.log("[Sidebar] Proteção: Cliente já está ATIVO nesta aba. Marcando como concluído.");
-            const newSteps = Array.from(new Set([...data.completedSteps, "activate_client"])) as StepId[];
-            updateData({ status: "destino_ready", completedSteps: newSteps });
+          if (statusText === 'inativo' || statusText === 'desativado') {
+            if (!window.hasOwnProperty('_status_warned')) {
+              (window as any)._status_warned = true;
+              toast.warning("⚠️ Atenção: Cliente INATIVO no destino. É necessário ativar antes de provisionar.");
+            }
+            // Auto-ativar se configurado
+            if (isFullyAutomatic && !isProcessing.current && !(data.completedSteps || []).includes("activate_client")) {
+              const btn = document.querySelector('a[href*="/status/add/"]') as HTMLElement;
+              if (btn) {
+                console.log("[AutoConfirm] Navegando para Ativação...");
+                btn.click();
+              }
+            }
             return;
           }
 
@@ -1357,8 +1393,8 @@ const Sidebar: React.FC = () => {
           if (isEnabled && isMasterEnabled && btn && !isProcessing.current && isFullyAutomatic) {
             console.log("[Sidebar] Automação (Full): Tela de serviço detectada. Iniciando ativação...");
             isProcessing.current = true;
-            updateData({ status: "destino_ativando" }).then(() => {
-              (btn as HTMLElement).click();
+            updateData({ status: "destino_ativando" }).then(async () => {
+              await clickOrSimulate(btn as HTMLElement, "Iniciar Ativação", "a[href*='/status/add/']");
             });
           }
         }
@@ -1407,22 +1443,6 @@ const Sidebar: React.FC = () => {
 
       // 1. MONITORAMENTO DE POTÊNCIA E DISPARO DE TL1 (.53)
       if (activeScreen === "destino_onu_tl1" || activeScreen === "destino_fttx") {
-
-        // Helper para captura ULTRA PROFUNDA (Recursiva + Shadow DOM + Textareas + Iframes)
-        const getTextDeep = (root: Node): string => {
-          let text = "";
-          if (root.nodeType === Node.TEXT_NODE) return root.textContent || "";
-          if (root.nodeType === Node.ELEMENT_NODE) {
-            const el = root as HTMLElement;
-            if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return "";
-            text += " " + (el.innerText || "") + " " + ((el as any).value || "");
-            if (el.shadowRoot) text += " " + getTextDeep(el.shadowRoot);
-          }
-          for (const child of Array.from(root.childNodes)) {
-            text += " " + getTextDeep(child);
-          }
-          return text;
-        };
 
         let deepText = getTextDeep(document.body);
         try {
@@ -1950,7 +1970,7 @@ const Sidebar: React.FC = () => {
               completedSteps: completed,
               status: "destino_provisionando"
             });
-            btn.click();
+          await clickOrSimulate(btn, "Confirmar Descadastro", "button.confirm, .swal2-confirm");
           }
         } else if (screen === "destino_ip_add" && data.ip && (data.completedSteps || []).includes("activate_client") && !(data.completedSteps || []).includes("set_fixed_ip")) {
           // Auto-preenchimento de IP se estiver no modo auto-confirm
@@ -1965,7 +1985,7 @@ const Sidebar: React.FC = () => {
           const btn = document.querySelector('a[href*="/status/add/"]') as HTMLElement;
           if (btn) {
             console.log("[AutoConfirm] Navegando para Ativação...");
-            btn.click();
+          await clickOrSimulate(btn, "Confirmar Descadastro (OK)", "button.confirm, .swal2-confirm");
           }
         } else if (screen === "destino_status_add" && autoConfirm && !isProcessing.current && !(data.completedSteps || []).includes("activate_client")) {
           // Auto-confirmar Ativação no .53
@@ -2020,7 +2040,7 @@ const Sidebar: React.FC = () => {
 
   // Listener para Atalhos de Teclado
   useEffect(() => {
-    const handleKeydown = (e: KeyboardEvent) => {
+    const handleKeydown = async (e: KeyboardEvent) => {
       // 1. Alt + Enter para Confirmar Dados (Origem ou Destino)
       if (e.altKey && e.key === 'Enter') {
         if (screen === "origem_servico" && data.status === "collecting") {
@@ -2035,7 +2055,7 @@ const Sidebar: React.FC = () => {
               completedSteps: completed,
               status: "destino_provisionando"
             });
-            btn.click();
+          await clickOrSimulate(btn, "Salvar Edição ONU", "input[type='submit']");
           }
         }
       }
@@ -2068,21 +2088,33 @@ const Sidebar: React.FC = () => {
   const handleToggleStep = async (id: StepId) => {
     const isDone = (data.completedSteps || []).includes(id);
     let newSteps: StepId[];
+    let newStatus = data.status;
 
     if (isDone) {
       newSteps = data.completedSteps.filter((s) => s !== id);
+      // Sincronização de Status ao desmarcar
+      if (id === "collect") newStatus = "idle";
+      if (id === "activate_client") newStatus = "destino_ready";
+      if (id === "auth_onu") newStatus = "destino_ready";
     } else {
       newSteps = [...data.completedSteps, id];
+      // Sincronização de Status ao marcar manualmente
+      if (id === "collect") newStatus = "collecting";
+      if (id === "auth_onu") newStatus = "destino_provisionando";
     }
 
-    await updateData({ completedSteps: Array.from(new Set(newSteps)) as StepId[] });
+    await updateData({ 
+      completedSteps: Array.from(new Set(newSteps)) as StepId[],
+      status: newStatus 
+    });
   };
 
   const handleReset = async () => {
-    if (confirm("Deseja realmente limpar todos os dados e reiniciar o fluxo?")) {
+    if (window.confirm("Deseja realmente limpar todos os dados e reiniciar o fluxo?")) {
       await storage.clearMigrationData();
       setData(INITIAL_DATA);
       isProcessing.current = false;
+      toast.info("Fluxo reiniciado com sucesso.");
     }
   };
 
@@ -2157,34 +2189,36 @@ const Sidebar: React.FC = () => {
       return;
     }
 
-    isProcessing.current = true;
-    toast.info("Setando IP Fixo...");
-
     const input = document.querySelector(SELECTORS.destinoIp.ip) as HTMLInputElement;
     if (input && data.ip) {
-      input.value = data.ip;
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-      input.dispatchEvent(new Event('input', { bubbles: true }));
+      isProcessing.current = true;
+      toast.info("Setando IP Fixo...");
 
-      setTimeout(() => {
+      // Usar a ponte do Main World para garantir que o SGP/jQuery processe a mudança
+      window.dispatchEvent(new CustomEvent('SGP_SELECT2_SET_VALUE', { 
+        detail: { selector: SELECTORS.destinoIp.ip, value: data.ip } 
+      }));
+
+      setTimeout(async () => {
         const btn = document.querySelector(SELECTORS.destinoIp.btnSave) as HTMLElement;
         if (btn) {
           const newSteps = Array.from(new Set([...(data.completedSteps || []), "set_fixed_ip"])) as StepId[];
-          updateData({ completedSteps: newSteps });
-          btn.click();
+          await updateData({ completedSteps: newSteps });
+          await clickOrSimulate(btn, "Salvar IP Fixo", SELECTORS.destinoIp.btnSave);
         } else {
           toast.error("Botão de Salvar IP não encontrado.");
           isProcessing.current = false;
         }
-      }, 500);
+      }, 800);
 
       // Segurança: Destrava após 6s se a página não recarregar
       setTimeout(() => { isProcessing.current = false; }, 6000);
     } else {
-      toast.error("Campo de IP não encontrado ou sem IP coletado.");
-      isProcessing.current = false;
+      if (screen === "destino_ip_add" || document.querySelector(SELECTORS.destinoIp.ip)) {
+        toast.error("Campo de IP não encontrado ou sem IP coletado.");
+      }
     }
-  }, [data.ip, data.completedSteps, updateData]);
+  }, [data.ip, data.completedSteps, screen, updateData]);
 
   const handleSearchOnu = useCallback(async () => {
     if (isProcessing.current) return;
@@ -2240,26 +2274,6 @@ const Sidebar: React.FC = () => {
   ];
 
   const isDestino = window.location.host.includes("53");
-
-  // Sincronização inteligente: Se chegamos em um passo avançado no destino, marca os anteriores como concluídos
-  if (isDestino && (data.completedSteps || []).length > 0) {
-    const lastDestinoStep = (data.completedSteps || []).reverse().find(id => 
-      id === "find_client_destino" || id === "activate_client" || id === "auth_onu" || id === "tl1" || id === "set_fixed_ip"
-    );
-    
-    if (lastDestinoStep) {
-      const stepIndex = steps.findIndex(s => s.id === lastDestinoStep);
-      const prevStepsToMark = steps.slice(0, stepIndex).filter(s => 
-        (s.id === "find_client_destino" || s.id === "activate_client" || s.id === "auth_onu") && 
-        !(data.completedSteps || []).includes(s.id)
-      );
-      
-      if (prevStepsToMark.length > 0) {
-        const updatedSteps = Array.from(new Set([...(data.completedSteps || []), ...prevStepsToMark.map(s => s.id)])) as StepId[];
-        updateData({ completedSteps: updatedSteps });
-      }
-    }
-  }
 
   // Cálculo inteligente da etapa atual (Andamento ⏳)
   let currentStepId = steps.find((s) => !(data.completedSteps || []).includes(s.id))?.id;
@@ -2764,7 +2778,7 @@ const Sidebar: React.FC = () => {
               position: 'fixed',
               top: 0, left: 0, right: 0, bottom: 0,
               background: 'rgba(0,0,0,0.8)',
-              zIndex: 1000,
+              zIndex: 20000000,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -3106,8 +3120,13 @@ const Sidebar: React.FC = () => {
                       className="sgp-btn sgp-btn-alert-pulse"
                       style={{ background: '#fab387', color: '#11111b', fontWeight: 'bold' }}
                       onClick={() => {
-                        const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
-                        window.location.href = url;
+                        const hasField = document.querySelector(SELECTORS.destinoIp.ip);
+                        if (hasField) {
+                          handleSetFixedIp();
+                        } else {
+                          const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
+                          window.location.href = url;
+                        }
                       }}
                     >
                       🌐 2. Setar IP Fixo ({data.ip})
@@ -3115,10 +3134,18 @@ const Sidebar: React.FC = () => {
                   )}
 
 
+                  {/* Alerta de Cliente Inativo no Destino */}
+                  {window.location.host.includes("53") && (currentServiceStatus === 'inativo' || currentServiceStatus === 'desativado') && (
+                    <div className="sgp-alert sgp-alert-error animate-pulse" style={{ marginBottom: 12 }}>
+                      ❌ CLIENTE INATIVO NO .53<br/>
+                      Ative o cliente antes de provisionar.
+                    </div>
+                  )}
+
                   {/* Se Ativação concluída, mas Provisionamento não */}
                   {(data.completedSteps || []).includes("activate_client") && !(data.completedSteps || []).includes("auth_onu") && (
                     <button
-                      disabled={isSearchingOnu}
+                      disabled={isSearchingOnu || (window.location.host.includes("53") && (currentServiceStatus === 'inativo' || currentServiceStatus === 'desativado'))}
                       className={`sgp-btn sgp-btn-primary ${isSearchingOnu ? 'sgp-btn-loading' : ''}`}
                       onClick={handleSearchOnu}
                     >
