@@ -341,13 +341,56 @@ export const sgp = {
     await new Promise((r) => setTimeout(r, 500));
     const btn = (document.querySelector(SELECTORS.origemCancel.btnSave) ||
       document.querySelector('input[name="_save"]') ||
-      document.querySelector('input[type="submit"]')) as HTMLInputElement;
+      document.querySelector('input[type="submit"]') ||
+      Array.from(document.querySelectorAll('button, input[type="submit"], input[type="button"]')).find(el => {
+        const text = (el.textContent || (el as HTMLInputElement).value || "").toLowerCase();
+        return text.includes("salvar") || text.includes("cadastrar");
+      })) as HTMLInputElement;
 
     if (btn) {
       console.log("[SGP] Clicando no botão de salvar cancelamento...");
+      
+      // Se houver mensagem de fidelidade, dá um pequeno destaque ao botão
+      if (document.body.innerText.toLowerCase().includes("fidelidade")) {
+        btn.style.outline = "3px solid #ffcc00";
+        btn.style.boxShadow = "0 0 10px #ffcc00";
+      }
+
+      // Intercepta window.confirm temporariamente para lidar com o popup de fidelidade
+      // bugada (ex: fidelidade infinita sem plano de conta cadastrado).
+      // Nesses casos, o SGP exibe um confirm perguntando se deseja cancelar sem gerar
+      // o título de multa — aqui confirmamos automaticamente para prosseguir.
+      const originalConfirm = window.confirm;
+      const interceptTimeout = setTimeout(() => {
+        window.confirm = originalConfirm;
+        console.log("[SGP] Interceptação de confirm restaurada (timeout).");
+      }, 6000);
+
+      window.confirm = (message?: string): boolean => {
+        const msg = (message || "").toLowerCase();
+        const isFidelidadePopup =
+          msg.includes("fidelidade") ||
+          msg.includes("plano de conta") ||
+          msg.includes("multa") ||
+          msg.includes("rescis") ||
+          msg.includes("cancelamento sem t");
+
+        if (isFidelidadePopup) {
+          console.log("[SGP] Popup de fidelidade detectado e confirmado automaticamente:", message);
+          toast.info("Fidelidade ativa ignorada: cancelamento sem título de multa.", 5000);
+          clearTimeout(interceptTimeout);
+          window.confirm = originalConfirm;
+          return true; // Equivalente a clicar "Continuar sem plano de conta"
+        }
+
+        // Para qualquer outro confirm, restaura e executa o nativo
+        clearTimeout(interceptTimeout);
+        window.confirm = originalConfirm;
+        return originalConfirm.call(window, message);
+      };
+
       await clickOrSimulate(btn, "Salvar Cancelamento", SELECTORS.origemCancel.btnSave);
     } else {
-
       console.error("[SGP] Botão de salvar não encontrado no cancelamento.");
     }
   },
