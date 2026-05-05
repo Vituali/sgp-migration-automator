@@ -9,6 +9,9 @@ import type { MigrationData, StepId } from "../types/migration";
 import StepList from "./components/StepList";
 import DataPreview from "./components/DataPreview";
 import WorkPace from "./components/WorkPace";
+import { SidebarSettings } from "./components/SidebarSettings";
+import { SidebarHistory } from "./components/SidebarHistory";
+import { SidebarQueue } from "./components/SidebarQueue";
 
 const INITIAL_DATA: MigrationData = {
   loginOriginal: "",
@@ -40,266 +43,7 @@ const INITIAL_DATA: MigrationData = {
   ip: "",
 };
 
-const isOfflineElement = (root: Element | Document | null): boolean => {
-  if (!root) return false;
-  return Array.from(root.querySelectorAll('.badge.red, .badge, .label-danger, .label-important, .ss_bold_red')).some(el => {
-    const t = el.textContent?.trim().toLowerCase() || "";
-    return t.includes("offline") || t.includes("desconectado") || t.includes("down");
-  });
-};
-
-const normalizeStr = (s: string) =>
-  s.toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\s+/g, ' ')
-    .trim();
-
-const getTextDeep = (root: Node): string => {
-  let text = "";
-  if (root.nodeType === Node.TEXT_NODE) return root.textContent || "";
-  if (root.nodeType === Node.ELEMENT_NODE) {
-    const el = root as HTMLElement;
-    if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return "";
-    text += " " + (el.innerText || "") + " " + ((el as any).value || "");
-    if (el.shadowRoot) text += " " + getTextDeep(el.shadowRoot);
-  }
-  for (const child of Array.from(root.childNodes)) {
-    text += " " + getTextDeep(child);
-  }
-  return text;
-};
-
-const findContractLink = (links: HTMLElement[], data: MigrationData): HTMLElement | undefined => {
-  if (links.length === 0) return undefined;
-
-  const searchOrig = (data.loginOriginal || "").trim().toLowerCase();
-  const searchAlt = (data.loginAlterado || "").trim().toLowerCase();
-
-  if (!searchOrig) return links[0];
-
-    const isMatch = (text: string) => {
-      if (!text) return false;
-      const t = text.trim().toLowerCase();
-
-      // 1. Match exato (Prioridade Máxima)
-      if (t === searchOrig || (searchAlt && t === searchAlt)) return true;
-
-      // 2. Match com prefixos explícitos do SGP (ex: "Login: valderli")
-      const strictPatternOrig = new RegExp(`login:\\s*${searchOrig}(\\s|$)`, 'i');
-      if (strictPatternOrig.test(t)) return true;
-
-      if (searchAlt) {
-        const strictPatternAlt = new RegExp(`login:\\s*${searchAlt}(\\s|$)`, 'i');
-        if (strictPatternAlt.test(t)) return true;
-      }
-
-      // 3. Match isolado com limites de palavra (\b)
-      // Isso evita que "valderli" bata em "valderlitavares"
-      const boundaryPatternOrig = new RegExp(`\\b${searchOrig}\\b`, 'i');
-      if (boundaryPatternOrig.test(t)) return true;
-
-      if (searchAlt) {
-        const boundaryPatternAlt = new RegExp(`\\b${searchAlt}\\b`, 'i');
-        if (boundaryPatternAlt.test(t)) return true;
-      }
-
-      return false;
-    };
-
-  const isPartialMatch = (text: string) => {
-    if (!text) return false;
-    const t = text.trim().toLowerCase();
-
-    // Procura pelo login ISOLADO (usando \b para garantir limite de palavra)
-    // Isso evita que "mark" dê match em "marks"
-    const patternOrig = new RegExp(`\\b${searchOrig}\\b`, 'i');
-    if (patternOrig.test(t)) return true;
-
-    if (searchAlt) {
-      const patternAlt = new RegExp(`\\b${searchAlt}\\b`, 'i');
-      if (patternAlt.test(t)) return true;
-    }
-
-    return false;
-  };
-
-  console.log(`[SGP] Buscando contrato para "${searchOrig}" entre ${links.length} links...`);
-
-  // 1. Matching exato no texto do link (Prioridade máxima)
-  let target = links.find(link => isMatch(link.textContent || ""));
-
-  // 2. Matching por ID do serviço no destino se já coletamos
-  if (!target && data.servicoIdDestino && window.location.host.includes("53")) {
-    target = links.find(link => link.getAttribute("href")?.includes(`/${data.servicoIdDestino}/`));
-  }
-
-  // 3. Matching por ID do serviço se estivermos no mesmo SGP (Origem)
-  if (!target && data.servicoIdOrigem && window.location.host.includes("35")) {
-    target = links.find(link => link.getAttribute("href")?.includes(`/${data.servicoIdOrigem}/`));
-  }
-
-  // 4. Se estiver em uma tabela, buscar na linha (TR) por matches
-  if (!target) {
-    target = links.find(link => {
-      const tr = link.closest("tr") || link.closest(".item-contrato") || link.closest(".box") || link.parentElement?.closest("div");
-      if (!tr) return false;
-
-      // Busca em qualquer elemento descendente do container (não apenas TD)
-      const content = tr.textContent?.toLowerCase() || "";
-      if (isMatch(content) || isPartialMatch(content)) return true;
-      return false;
-    });
-  }
-
-  // 5. Fallback: Matching por partes no texto do próprio link
-  if (!target && searchOrig.length > 5) {
-    target = links.find(link => isPartialMatch(link.textContent || ""));
-  }
-
-  // 6. Se houver apenas um link de contrato na página, e o login está em QUALQUER lugar da página
-  if (!target && links.length === 1) {
-    if (document.body.innerText.toLowerCase().includes(searchOrig)) {
-      console.log("[SGP] Apenas um link e login encontrado na página. Assumindo que é este.");
-      return links[0];
-    }
-  }
-
-  if (target) console.log("[SGP] Link do contrato encontrado:", target.getAttribute("href"));
-  return target;
-};
-
-const isCorrectTab = (data: MigrationData): boolean => {
-  if (!data.loginOriginal && !data.nomeCliente) return true;
-
-  const searchOrig = (data.loginOriginal || "").trim().toLowerCase();
-  const searchAlt = (data.loginAlterado || "").trim().toLowerCase();
-  const searchName = (data.nomeCliente || "").toLowerCase().trim();
-  const path = window.location.pathname;
-
-  const isMatch = (text: string) => {
-    if (!text) return false;
-    const t = normalizeStr(text);
-    const searchOrigNorm = normalizeStr(searchOrig || "");
-    const searchAltNorm = normalizeStr(searchAlt || "");
-    const searchNameNorm = normalizeStr(searchName || "");
-    const searchDocNorm = normalizeStr(data.documentoCliente || "").replace(/[.\-]/g, "");
-    const tCleanDoc = t.replace(/[.\-]/g, "");
-
-    // 1. Match de Login (Strict)
-    if (searchOrig) {
-      const pattern = new RegExp(`\\b${searchOrigNorm}\\b`, 'i');
-      if (t === searchOrigNorm || t.includes(`login: ${searchOrigNorm}`) || pattern.test(t)) return true;
-    }
-    if (searchAlt) {
-      const pattern = new RegExp(`\\b${searchAltNorm}\\b`, 'i');
-      if (t === searchAltNorm || t.includes(`login: ${searchAltNorm}`) || pattern.test(t)) return true;
-    }
-
-    // 2. Match de Nome (mais flexível)
-    if (searchNameNorm && searchNameNorm.length > 5) {
-      if (t === searchNameNorm || t.includes(searchNameNorm)) return true;
-      if (searchNameNorm.length > 10 && t.length > 10 && (t.includes(searchNameNorm) || searchNameNorm.includes(t))) return true;
-    }
-
-    // 3. Match de Documento (CPF/CNPJ)
-    if (searchDocNorm && searchDocNorm.length > 5) {
-      if (tCleanDoc.includes(searchDocNorm)) return true;
-    }
-
-    return false;
-  };
-
-  // 1. Verificar IDs na URL (Método mais seguro)
-  const idInUrl = path.match(/\/(?:internet|contrato|servicos|onu|cliente)\/(\d+)\//)?.[1] ||
-    path.match(/\/cliente\/(\d+)/)?.[1] ||
-    path.match(/\/contrato\/(\d+)/)?.[1];
-
-  if (idInUrl) {
-    const isKnownId = data.servicoIdOrigem === idInUrl ||
-      data.servicoIdDestino === idInUrl ||
-      data.contratoIdOrigem === idInUrl ||
-      data.contratoIdDestino === idInUrl ||
-      (data as any).onuIdOrigem === idInUrl;
-
-    if (isKnownId) return true;
-
-    // Check URL params for servico_id or similar
-    const urlParams = new URLSearchParams(window.location.search);
-    const sid = urlParams.get('servico_id');
-    if (sid && (data.servicoIdDestino === sid || data.servicoIdOrigem === sid)) return true;
-
-    // Se temos um ID de destino gravado e a URL tem um ID diferente, 
-    // verificamos se o nome ou login bate antes de bloquear por segurança.
-    if (window.location.host.includes("53") && (data.servicoIdDestino || data.contratoIdDestino) && idInUrl) {
-      if (path.match(/\/(internet|contrato|servicos|cadastro)\//)) {
-        // Se o nome do cliente ou login bater na página, a aba está correta (é apenas um ID novo, ex: ID de contrato)
-        const pageContent = document.body.innerText.toLowerCase();
-        const searchOrig = (data.loginOriginal || "").toLowerCase();
-        const searchName = (data.nomeCliente || "").toLowerCase();
-
-        const isIdentityMatch = (searchOrig && pageContent.includes(searchOrig)) ||
-          (searchName && searchName.length > 5 && pageContent.includes(searchName));
-
-        if (isIdentityMatch) {
-          console.log(`[SGP Safety] ID ${idInUrl} validado por identidade no destino.`);
-          return true;
-        }
-
-        console.warn(`[SGP Safety] Aba bloqueada: ID ${idInUrl} não coincide com destino ${data.servicoIdDestino}/${data.contratoIdDestino}`);
-        return false;
-      }
-    }
-  }
-
-  // 2. Procura o Login em campos de formulário (Muito confiável)
-  const inputs = document.querySelectorAll('input[name*="login"], #id_onu_login, #id_login, #id_description, #id_service-autocomplete, #id_clientebusca');
-  for (const input of Array.from(inputs)) {
-    const val = (input as HTMLInputElement).value || "";
-    if (val.length < 3) continue;
-    if (isMatch(val)) return true;
-  }
-
-  // 3. Procura o Login/Nome na página (Elementos de identificação)
-  const loginElements = document.querySelectorAll('span.blue_bold, .ss_bold2, #id_cliente_descr, .nome_cliente, .breadcrumb, .box-title, strong, b, .ss_bold, td.bold, .page-header h1, .profile-username');
-  let foundIdentification = false;
-
-  for (const el of Array.from(loginElements)) {
-    const text = el.textContent?.trim().toLowerCase() || "";
-    if (text === "" || text.length < 3) continue;
-    foundIdentification = true;
-    if (isMatch(text)) return true;
-  }
-
-  // 4. Fallback: Se estivermos numa página de cliente/contrato, busca no corpo inteiro com normalização
-  const bodyTextNorm = normalizeStr(document.body.innerText);
-  const searchDoc = (data.documentoCliente || "").replace(/[.\-]/g, "");
-  const bodyClean = document.body.innerText.toLowerCase().replace(/[.\-]/g, "");
-
-  if (searchOrig && bodyTextNorm.includes(normalizeStr(searchOrig))) return true;
-  if (searchAlt && bodyTextNorm.includes(normalizeStr(searchAlt))) return true;
-  if (searchName && searchName.length > 5 && bodyTextNorm.includes(normalizeStr(searchName))) return true;
-  if (searchDoc && searchDoc.length > 5 && bodyClean.includes(searchDoc)) return true;
-
-  // 5. Caso especial: Se acabamos de chegar no destino (.53) e ainda não temos IDs,
-  // mas o login, nome ou documento está em algum lugar
-  if (window.location.host.includes("53") && !data.servicoIdDestino) {
-    const searchDoc = (data.documentoCliente || "").replace(/[.\-]/g, "");
-    const bodyClean = document.body.innerText.toLowerCase().replace(/[.\-]/g, "");
-
-    if (searchOrig && bodyTextNorm.includes(normalizeStr(searchOrig))) return true;
-    if (searchName && bodyTextNorm.includes(normalizeStr(searchName))) return true;
-    if (searchDoc && searchDoc.length > 5 && bodyClean.includes(searchDoc)) return true;
-  }
-
-  // Se achamos elementos de identificação fortes mas nenhum bateu, bloqueia por segurança
-  if (foundIdentification && !path.includes("/list/")) {
-    console.warn("[SGP Safety] Bloqueio de segurança: Elementos de ID encontrados mas nenhum bate com", searchOrig, "ou", searchName);
-    return false;
-  }
-
-  return true;
-};
+import { isOfflineElement, getTextDeep, findContractLink, isCorrectTab } from "../lib/domHelpers";
 
 const Sidebar: React.FC = () => {
   const [data, setData] = useState<MigrationData>(INITIAL_DATA);
@@ -2445,154 +2189,27 @@ const Sidebar: React.FC = () => {
           )}
         </div>
 
-        {showSettings && (
-          <div className="animate-fade" style={{
-            background: "rgba(30, 30, 46, 0.95)",
-            borderBottom: "1px solid var(--sgp-border)",
-            padding: "12px 16px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 10
-          }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: "0.75rem", fontWeight: "bold", color: "var(--sgp-text-muted)" }}>CONFIGURAÇÕES EXTRAS</span>
-              <button
-                onClick={() => setShowSettings(false)}
-                style={{ background: "transparent", border: "none", color: "var(--sgp-error)", cursor: "pointer", fontSize: "0.8rem" }}
-              >
-                Fechar
-              </button>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <label style={{ fontSize: "0.85rem", cursor: "pointer", fontWeight: "bold", color: isSimulationMode ? "var(--sgp-warning)" : "inherit" }} htmlFor="chk-simulation">
-                Modo Simulação (SAFE)
-              </label>
-              <input
-                id="chk-simulation"
-                type="checkbox"
-                checked={isSimulationMode}
-                onChange={toggleSimulation}
-              />
-            </div>
-
-
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <label style={{ fontSize: "0.85rem", cursor: "pointer" }} htmlFor="chk-olt-alto">
-                Desativar Alerta OLT Nokia Alto
-              </label>
-              <input
-                id="chk-olt-alto"
-                type="checkbox"
-                checked={disableOltAltoAlert}
-                onChange={async (e) => {
-                  const val = e.target.checked;
-                  setDisableOltAltoAlert(val);
-                  await storage.setUiSettings({ disableOltAltoAlert: val });
-                }}
-              />
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <label style={{ fontSize: "0.85rem", cursor: "pointer" }} htmlFor="chk-data-preview">
-                Sempre mostrar Prévia de Dados
-              </label>
-              <input
-                id="chk-data-preview"
-                type="checkbox"
-                checked={showDataPreview}
-                onChange={async (e) => {
-                  const val = e.target.checked;
-                  setShowDataPreview(val);
-                  await storage.setUiSettings({ showDataPreview: val });
-                }}
-              />
-            </div>
-
-            {isDeveloperMode && (
-              <>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-                  <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-show-meta">
-                    Mostrar Meta Diária
-                  </label>
-                  <input
-                    id="chk-show-meta"
-                    type="checkbox"
-                    checked={showWorkPace}
-                    onChange={async (e) => {
-                      const val = e.target.checked;
-                      setShowWorkPace(val);
-                      await storage.setUiSettings({ showWorkPace: val });
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(243, 139, 168, 0.3)", paddingTop: 8 }}>
-                  <label style={{ fontSize: "0.85rem", cursor: "pointer", fontWeight: "bold", color: "var(--sgp-error)" }} htmlFor="chk-full-auto">
-                    Automação Total (Mãos Livres) 🚀
-                  </label>
-                  <input
-                    id="chk-full-auto"
-                    type="checkbox"
-                    checked={isFullyAutomatic}
-                    onChange={async (e) => {
-                      const val = e.target.checked;
-                      setIsFullyAutomatic(val);
-                      await storage.setUiSettings({ isFullyAutomatic: val });
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-                  <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-auto-timer">
-                    Desativar Timer de 2s (Auto-Start)
-                  </label>
-                  <input
-                    id="chk-auto-timer"
-                    type="checkbox"
-                    checked={disableAutoStartTimer}
-                    onChange={async (e) => {
-                      const val = e.target.checked;
-                      setDisableAutoStartTimer(val);
-                      await storage.setUiSettings({ disableAutoStartTimer: val });
-                    }}
-                  />
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-                  <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-auto-next">
-                    Próximo da Fila Automático 🤖
-                  </label>
-                  <input
-                    id="chk-auto-next"
-                    type="checkbox"
-                    checked={autoNextInQueue}
-                    onChange={async (e) => {
-                      const val = e.target.checked;
-                      setAutoNextInQueue(val);
-                      await storage.setUiSettings({ autoNextInQueue: val });
-                    }}
-                  />
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-                  <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-auto-confirm">
-                    Confirmação Automática (Auto Alt+Enter) ⚡
-                  </label>
-                  <input
-                    id="chk-auto-confirm"
-                    type="checkbox"
-                    checked={autoConfirm}
-                    onChange={async (e) => {
-                      const val = e.target.checked;
-                      setAutoConfirm(val);
-                      await storage.setUiSettings({ autoConfirm: val });
-                    }}
-                  />
-                </div>
-              </>
-            )}
-          </div>
-        )}
+        <SidebarSettings 
+          showSettings={showSettings}
+          setShowSettings={setShowSettings}
+          isSimulationMode={isSimulationMode}
+          toggleSimulation={toggleSimulation}
+          disableOltAltoAlert={disableOltAltoAlert}
+          setDisableOltAltoAlert={setDisableOltAltoAlert}
+          showDataPreview={showDataPreview}
+          setShowDataPreview={setShowDataPreview}
+          isDeveloperMode={isDeveloperMode}
+          showWorkPace={showWorkPace}
+          setShowWorkPace={setShowWorkPace}
+          isFullyAutomatic={isFullyAutomatic}
+          setIsFullyAutomatic={setIsFullyAutomatic}
+          disableAutoStartTimer={disableAutoStartTimer}
+          setDisableAutoStartTimer={setDisableAutoStartTimer}
+          autoNextInQueue={autoNextInQueue}
+          setAutoNextInQueue={setAutoNextInQueue}
+          autoConfirm={autoConfirm}
+          setAutoConfirm={setAutoConfirm}
+        />
 
         {isSimulationMode && (
           <div style={{
@@ -2631,29 +2248,7 @@ const Sidebar: React.FC = () => {
                 <button title="Zerar Tudo" className="sgp-counter-btn sgp-counter-btn-reset" onClick={handleResetCount}>↺</button>
               </div>
 
-              {showHistory && (
-                <div className="sgp-history-container animate-fade">
-                  <div className="sgp-history-header">
-                    <span>Últimas 10 Migrações</span>
-                    <button onClick={() => storage.clearMigrationHistory()}>Limpar</button>
-                  </div>
-                  {history.length === 0 ? (
-                    <div className="sgp-history-empty">Nenhum registro ainda.</div>
-                  ) : (
-                    <div className="sgp-history-list">
-                      {history.map((item, id) => (
-                        <div key={id} className="sgp-history-item">
-                          <div className="sgp-history-item-main">
-                            <span className="sgp-history-item-login">{item.login}</span>
-                            <span className="sgp-history-item-time">{new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                          </div>
-                          <div className="sgp-history-item-name">{item.nome}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+              <SidebarHistory showHistory={showHistory} history={history} />
             </div>
           )}
 
@@ -2773,51 +2368,13 @@ const Sidebar: React.FC = () => {
           )}
 
           {/* MODAL PARA IMPORTAR FILA */}
-          {showQueueModal && (
-            <div style={{
-              position: 'fixed',
-              top: 0, left: 0, right: 0, bottom: 0,
-              background: 'rgba(0,0,0,0.8)',
-              zIndex: 20000000,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 20
-            }}>
-              <div className="sgp-card animate-scale" style={{ width: '100%', maxWidth: 300, border: '1px solid var(--sgp-accent)', background: '#1e1e2e' }}>
-                <div className="sgp-card-title">IMPORTAR FILA</div>
-                <p style={{ fontSize: '0.75rem', marginBottom: 12, opacity: 0.8 }}>
-                  Cole os IDs dos contratos abaixo (um por linha ou separados por vírgula):
-                </p>
-                <textarea
-                  value={queueInput}
-                  onChange={(e) => setQueueInput(e.target.value)}
-                  placeholder="Ex: 12568, 12702, 13054..."
-                  style={{
-                    width: '100%',
-                    height: 120,
-                    background: 'rgba(0,0,0,0.3)',
-                    border: '1px solid rgba(137, 180, 250, 0.3)',
-                    borderRadius: 6,
-                    padding: 8,
-                    color: '#fff',
-                    fontSize: '0.85rem',
-                    marginBottom: 12,
-                    resize: 'none',
-                    outline: 'none'
-                  }}
-                />
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button onClick={handleStartQueue} className="sgp-btn sgp-btn-primary" style={{ flex: 1 }}>
-                    🚀 Iniciar
-                  </button>
-                  <button onClick={() => setShowQueueModal(false)} className="sgp-btn sgp-btn-secondary" style={{ flex: 1 }}>
-                    Cancelar
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+          <SidebarQueue
+            showQueueModal={showQueueModal}
+            setShowQueueModal={setShowQueueModal}
+            queueInput={queueInput}
+            setQueueInput={setQueueInput}
+            handleStartQueue={handleStartQueue}
+          />
 
           {data.status !== 'idle' && (
             <div className="sgp-card sgp-active-migration-card animate-fade" style={{ background: 'rgba(137, 180, 250, 0.1)', border: '1px solid rgba(137, 180, 250, 0.3)' }}>
