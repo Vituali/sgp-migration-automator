@@ -9,6 +9,9 @@ import type { MigrationData, StepId } from "../types/migration";
 import StepList from "./components/StepList";
 import DataPreview from "./components/DataPreview";
 import WorkPace from "./components/WorkPace";
+import { SidebarSettings } from "./components/SidebarSettings";
+import { SidebarHistory } from "./components/SidebarHistory";
+import { SidebarQueue } from "./components/SidebarQueue";
 import ComodatoModule from "../modules/comodato/ComodatoModule";
 
 const INITIAL_DATA: MigrationData = {
@@ -41,232 +44,7 @@ const INITIAL_DATA: MigrationData = {
   ip: "",
 };
 
-const findContractLink = (links: HTMLElement[], data: MigrationData): HTMLElement | undefined => {
-  if (links.length === 0) return undefined;
-
-  const searchOrig = (data.loginOriginal || "").trim().toLowerCase();
-  const searchAlt = (data.loginAlterado || "").trim().toLowerCase();
-
-  if (!searchOrig) return links[0];
-
-  const isMatch = (text: string) => {
-    if (!text) return false;
-    const t = text.trim().toLowerCase();
-
-    // 1. Match exato ou o login isolado
-    if (t === searchOrig || (searchAlt && t === searchAlt)) return true;
-
-    // 2. Match com prefixos comuns do SGP
-    if (t.includes(`login: ${searchOrig}`) || (searchAlt && t.includes(`login: ${searchAlt}`))) return true;
-    if (t.includes(`login:  ${searchOrig}`) || (searchAlt && t.includes(`login:  ${searchAlt}`))) return true;
-
-    // 3. Match flexível (apenas conter o login rodeado de espaços ou separadores comuns)
-    // Isso resolve casos onde o SGP coloca "Internet - mfelix" ou algo similar
-    const flexPatternOrig = new RegExp(`(^|[\\s:\\-])` + searchOrig + `($|[\\s:\\-])`, 'i');
-    if (flexPatternOrig.test(t)) return true;
-
-    if (searchAlt) {
-      const flexPatternAlt = new RegExp(`(^|[\\s:\\-])` + searchAlt + `($|[\\s:\\-])`, 'i');
-      if (flexPatternAlt.test(t)) return true;
-    }
-
-    return false;
-  };
-
-  const isPartialMatch = (text: string) => {
-    if (!text) return false;
-    const t = text.trim().toLowerCase();
-
-    // Procura pelo login ISOLADO (usando \b para garantir limite de palavra)
-    // Isso evita que "mark" dê match em "marks"
-    const patternOrig = new RegExp(`\\b${searchOrig}\\b`, 'i');
-    if (patternOrig.test(t)) return true;
-
-    if (searchAlt) {
-      const patternAlt = new RegExp(`\\b${searchAlt}\\b`, 'i');
-      if (patternAlt.test(t)) return true;
-    }
-
-    return false;
-  };
-
-  console.log(`[SGP] Buscando contrato para "${searchOrig}" entre ${links.length} links...`);
-
-  // 1. Matching exato no texto do link (Prioridade máxima)
-  let target = links.find(link => isMatch(link.textContent || ""));
-
-  // 2. Matching por ID do serviço no destino se já coletamos
-  if (!target && data.servicoIdDestino && window.location.host.includes("53")) {
-    target = links.find(link => link.getAttribute("href")?.includes(`/${data.servicoIdDestino}/`));
-  }
-
-  // 3. Matching por ID do serviço se estivermos no mesmo SGP (Origem)
-  if (!target && data.servicoIdOrigem && window.location.host.includes("35")) {
-    target = links.find(link => link.getAttribute("href")?.includes(`/${data.servicoIdOrigem}/`));
-  }
-
-  // 4. Se estiver em uma tabela, buscar na linha (TR) por matches
-  if (!target) {
-    target = links.find(link => {
-      const tr = link.closest("tr") || link.closest(".item-contrato") || link.closest(".box") || link.parentElement?.closest("div");
-      if (!tr) return false;
-
-      // Busca em qualquer elemento descendente do container (não apenas TD)
-      const content = tr.textContent?.toLowerCase() || "";
-      if (isMatch(content) || isPartialMatch(content)) return true;
-      return false;
-    });
-  }
-
-  // 5. Fallback: Matching por partes no texto do próprio link
-  if (!target && searchOrig.length > 5) {
-    target = links.find(link => isPartialMatch(link.textContent || ""));
-  }
-
-  // 6. Se houver apenas um link de contrato na página, e o login está em QUALQUER lugar da página
-  if (!target && links.length === 1) {
-    if (document.body.innerText.toLowerCase().includes(searchOrig)) {
-      console.log("[SGP] Apenas um link e login encontrado na página. Assumindo que é este.");
-      return links[0];
-    }
-  }
-
-  if (target) console.log("[SGP] Link do contrato encontrado:", target.getAttribute("href"));
-  return target;
-};
-
-const isCorrectTab = (data: MigrationData): boolean => {
-  if (!data.loginOriginal && !data.nomeCliente) return true;
-
-  const searchOrig = (data.loginOriginal || "").trim().toLowerCase();
-  const searchAlt = (data.loginAlterado || "").trim().toLowerCase();
-  const searchName = (data.nomeCliente || "").toLowerCase().trim();
-  const path = window.location.pathname;
-
-  const normalize = (s: string) =>
-    s.toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/\s+/g, ' ')
-      .trim();
-
-  const isMatch = (text: string) => {
-    if (!text) return false;
-    const t = normalize(text);
-    const searchOrigNorm = normalize(searchOrig || "");
-    const searchAltNorm = normalize(searchAlt || "");
-    const searchNameNorm = normalize(searchName || "");
-    const searchDocNorm = normalize(data.documentoCliente || "").replace(/[.\-]/g, "");
-    const tCleanDoc = t.replace(/[.\-]/g, "");
-
-    // 1. Match de Login
-    if (searchOrig && (t === searchOrigNorm || t.includes(`login: ${searchOrigNorm}`) || t.includes(searchOrigNorm))) return true;
-    if (searchAlt && (t === searchAltNorm || t.includes(`login: ${searchAltNorm}`) || t.includes(searchAltNorm))) return true;
-
-    // 2. Match de Nome (mais flexível)
-    if (searchNameNorm && searchNameNorm.length > 5) {
-      if (t === searchNameNorm || t.includes(searchNameNorm)) return true;
-      if (searchNameNorm.length > 10 && t.length > 10 && (t.includes(searchNameNorm) || searchNameNorm.includes(t))) return true;
-    }
-
-    // 3. Match de Documento (CPF/CNPJ)
-    if (searchDocNorm && searchDocNorm.length > 5) {
-      if (tCleanDoc.includes(searchDocNorm)) return true;
-    }
-
-    return false;
-  };
-
-  // 1. Verificar IDs na URL (Método mais seguro)
-  const idInUrl = path.match(/\/(?:internet|contrato|servicos|onu|cliente)\/(\d+)\//)?.[1] ||
-    path.match(/\/cliente\/(\d+)/)?.[1] ||
-    path.match(/\/contrato\/(\d+)/)?.[1];
-
-  if (idInUrl) {
-    const isKnownId = data.servicoIdOrigem === idInUrl ||
-      data.servicoIdDestino === idInUrl ||
-      data.contratoIdOrigem === idInUrl ||
-      data.contratoIdDestino === idInUrl ||
-      (data as any).onuIdOrigem === idInUrl;
-
-    if (isKnownId) return true;
-
-    // Check URL params for servico_id or similar
-    const urlParams = new URLSearchParams(window.location.search);
-    const sid = urlParams.get('servico_id');
-    if (sid && (data.servicoIdDestino === sid || data.servicoIdOrigem === sid)) return true;
-
-    // Se temos um ID de destino gravado e a URL tem um ID diferente, 
-    // verificamos se o nome ou login bate antes de bloquear por segurança.
-    if (window.location.host.includes("53") && (data.servicoIdDestino || data.contratoIdDestino) && idInUrl) {
-      if (path.match(/\/(internet|contrato|servicos|cadastro)\//)) {
-        // Se o nome do cliente ou login bater na página, a aba está correta (é apenas um ID novo, ex: ID de contrato)
-        const pageContent = document.body.innerText.toLowerCase();
-        const searchOrig = (data.loginOriginal || "").toLowerCase();
-        const searchName = (data.nomeCliente || "").toLowerCase();
-
-        const isIdentityMatch = (searchOrig && pageContent.includes(searchOrig)) ||
-          (searchName && searchName.length > 5 && pageContent.includes(searchName));
-
-        if (isIdentityMatch) {
-          console.log(`[SGP Safety] ID ${idInUrl} validado por identidade no destino.`);
-          return true;
-        }
-
-        console.warn(`[SGP Safety] Aba bloqueada: ID ${idInUrl} não coincide com destino ${data.servicoIdDestino}/${data.contratoIdDestino}`);
-        return false;
-      }
-    }
-  }
-
-  // 2. Procura o Login em campos de formulário (Muito confiável)
-  const inputs = document.querySelectorAll('input[name*="login"], #id_onu_login, #id_login, #id_description, #id_service-autocomplete, #id_clientebusca');
-  for (const input of Array.from(inputs)) {
-    const val = (input as HTMLInputElement).value || "";
-    if (val.length < 3) continue;
-    if (isMatch(val)) return true;
-  }
-
-  // 3. Procura o Login/Nome na página (Elementos de identificação)
-  const loginElements = document.querySelectorAll('span.blue_bold, .ss_bold2, #id_cliente_descr, .nome_cliente, .breadcrumb, .box-title, strong, b, .ss_bold, td.bold, .page-header h1, .profile-username');
-  let foundIdentification = false;
-
-  for (const el of Array.from(loginElements)) {
-    const text = el.textContent?.trim().toLowerCase() || "";
-    if (text === "" || text.length < 3) continue;
-    foundIdentification = true;
-    if (isMatch(text)) return true;
-  }
-
-  // 4. Fallback: Se estivermos numa página de cliente/contrato, busca no corpo inteiro com normalização
-  const bodyTextNorm = normalize(document.body.innerText);
-  const searchDoc = (data.documentoCliente || "").replace(/[.\-]/g, "");
-  const bodyClean = document.body.innerText.toLowerCase().replace(/[.\-]/g, "");
-
-  if (searchOrig && bodyTextNorm.includes(normalize(searchOrig))) return true;
-  if (searchAlt && bodyTextNorm.includes(normalize(searchAlt))) return true;
-  if (searchName && searchName.length > 5 && bodyTextNorm.includes(normalize(searchName))) return true;
-  if (searchDoc && searchDoc.length > 5 && bodyClean.includes(searchDoc)) return true;
-
-  // 5. Caso especial: Se acabamos de chegar no destino (.53) e ainda não temos IDs,
-  // mas o login, nome ou documento está em algum lugar
-  if (window.location.host.includes("53") && !data.servicoIdDestino) {
-    const searchDoc = (data.documentoCliente || "").replace(/[.\-]/g, "");
-    const bodyClean = document.body.innerText.toLowerCase().replace(/[.\-]/g, "");
-
-    if (searchOrig && bodyTextNorm.includes(normalize(searchOrig))) return true;
-    if (searchName && bodyTextNorm.includes(normalize(searchName))) return true;
-    if (searchDoc && searchDoc.length > 5 && bodyClean.includes(searchDoc)) return true;
-  }
-
-  // Se achamos elementos de identificação fortes mas nenhum bateu, bloqueia por segurança
-  if (foundIdentification && !path.includes("/list/")) {
-    console.warn("[SGP Safety] Bloqueio de segurança: Elementos de ID encontrados mas nenhum bate com", searchOrig, "ou", searchName);
-    return false;
-  }
-
-  return true;
-};
+import { isOfflineElement, getTextDeep, findContractLink, isCorrectTab } from "../lib/domHelpers";
 
 const Sidebar: React.FC = () => {
   const [data, setData] = useState<MigrationData>(INITIAL_DATA);
@@ -311,6 +89,7 @@ const Sidebar: React.FC = () => {
   const [queueIndex, setQueueIndex] = useState(0);
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [isLinkedContractDetected, setIsLinkedContractDetected] = useState(false);
+  const [currentServiceStatus, setCurrentServiceStatus] = useState("");
   const [workMode, setWorkMode] = useState<WorkMode>('menu');
 
   const lastHref = React.useRef(window.location.href);
@@ -600,17 +379,19 @@ const Sidebar: React.FC = () => {
     }
   }, [data, updateData]);
 
-  const handleGoToCancel = useCallback(() => {
+  const handleGoToCancel = useCallback(async () => {
     const btn = document.querySelector(SELECTORS.origem.btnCancel) || Array.from(document.querySelectorAll("a.button.green")).find((el) => el.textContent?.includes("Status"));
-    if (btn) (btn as HTMLElement).click();
+    if (btn) {
+      await clickOrSimulate(btn as HTMLElement, "Cancelar Contrato", SELECTORS.origemCancel.btnSave);
+    }
     else alert("Botão de cancelar contrato não encontrado.");
   }, []);
 
-  const handleGoToChangeLogin = useCallback(() => {
+  const handleGoToChangeLogin = useCallback(async () => {
     const btn = document.querySelector(SELECTORS.origem.btnAlterLogin) || Array.from(document.querySelectorAll("a.button.rosy")).find((el) => el.textContent?.includes("Alterar Login"));
 
     if (btn) {
-      (btn as HTMLElement).click();
+      await clickOrSimulate(btn as HTMLElement, "Salvar Alteração Login", SELECTORS.origemLogin.btnSave);
     } else {
       const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]'));
       let targetLink: HTMLElement | undefined;
@@ -769,10 +550,7 @@ const Sidebar: React.FC = () => {
 
   const handleStartMigration = async () => {
     // Safeguard: Check for offline status before starting
-    const offlineBadge = Array.from(document.querySelectorAll('.badge.red, .badge, .label-danger, .ss_bold_red')).find(el => {
-      const t = el.textContent?.trim().toLowerCase() || "";
-      return t === "offline" || t.includes("desconectado");
-    });
+    const offlineBadge = isOfflineElement(document);
 
     if (offlineBadge) {
       toast.error("Cliente OFFLINE! Migração não pode ser iniciada automaticamente.", 10000);
@@ -848,8 +626,8 @@ const Sidebar: React.FC = () => {
     // Envia comando para abrir em nova aba
     chrome.runtime.sendMessage({ type: "OPEN_TAB", url: urlDestino, active, data: currentData });
 
-    // 2. LIMPEZA E REDIRECIONAMENTO DA ORIGEM (.35)
-    if (isOrigem) {
+    // 2. LIMPEZA E REDIRECIONAMENTO DA ORIGEM (.35) - Apenas se estivermos NAVEGANDO na aba atual
+    if (isOrigem && active) {
       setTimeout(async () => {
         console.log("[Sidebar] Iniciando limpeza da tela de origem (.35)...");
 
@@ -971,6 +749,14 @@ const Sidebar: React.FC = () => {
         isProcessing.current = false;
         delete (window as any)._login_warned_1;
         delete (window as any)._offline_warned;
+        delete (window as any)._status_warned;
+      }
+
+      // Detecção de Status do Serviço (Real-time)
+      const statusEl = document.querySelector(SELECTORS.origem.serviceStatus);
+      const statusText = statusEl?.textContent?.trim().toLowerCase() || "";
+      if (statusText !== currentServiceStatus) {
+        setCurrentServiceStatus(statusText);
       }
 
       // TRAVA DE SEGURANÇA: Para se exceder 10 tentativas na mesma etapa
@@ -999,12 +785,7 @@ const Sidebar: React.FC = () => {
         }
 
         // VERIFICAÇÃO DE STATUS ONLINE NO SGP
-        const offlineBadge = Array.from(document.querySelectorAll('.badge.red, .badge, .label-danger, .ss_bold_red, .label-important')).find(el => {
-          const t = el.textContent?.trim().toLowerCase() || "";
-          return t === "offline" || t.includes("desconectado") || t.includes("down");
-        });
-
-        const isCurrentOffline = !!offlineBadge;
+        const isCurrentOffline = isOfflineElement(document);
         if (isOffline !== isCurrentOffline) {
           setIsOffline(isCurrentOffline);
         }
@@ -1067,10 +848,7 @@ const Sidebar: React.FC = () => {
             const row = targetLink.closest('tr');
 
             // Verifica se este item específico na lista está offline
-            const isOffline = row && Array.from(row.querySelectorAll('.badge.red, .badge, .label-danger, .label-important')).some(el => {
-              const t = el.textContent?.trim().toLowerCase() || "";
-              return t.includes("offline") || t.includes("desconectado") || t.includes("down");
-            });
+            const isOffline = isOfflineElement(row);
 
             if (isOffline) {
               if (!window.hasOwnProperty('_offline_warned_list')) {
@@ -1087,10 +865,7 @@ const Sidebar: React.FC = () => {
             const exactMatch = detailLinks.find(l => l.getAttribute("href")?.includes(`/${searchId}/`));
             if (exactMatch) {
               const row = exactMatch.closest('tr');
-              const isOffline = row && Array.from(row.querySelectorAll('.badge.red, .badge, .label-danger, .label-important')).some(el => {
-                const t = el.textContent?.trim().toLowerCase() || "";
-                return t.includes("offline") || t.includes("desconectado") || t.includes("down");
-              });
+              const isOffline = isOfflineElement(row);
 
               if (isOffline) {
                 if (!window.hasOwnProperty('_offline_warned_list')) {
@@ -1143,10 +918,7 @@ const Sidebar: React.FC = () => {
                 }
 
                 // Verifica se este contrato específico na tabela está offline
-                const isOffline = Array.from(targetRow.querySelectorAll('.badge.red, .badge, .label-danger, .label-important, .ss_bold_red')).some(el => {
-                  const t = el.textContent?.trim().toLowerCase() || "";
-                  return t.includes("offline") || t.includes("desconectado") || t.includes("down");
-                });
+                const isOffline = isOfflineElement(targetRow);
 
                 if (isOffline) {
                   if (!window.hasOwnProperty('_offline_warned_list')) {
@@ -1370,13 +1142,21 @@ const Sidebar: React.FC = () => {
 
         // Se estiver na tela de SERVIÇO, verifica se já está ativo ou clica para ativar
         if (activeScreen === "destino_servico" || activeScreen === "destino_servico_info") {
-          const statusEl = document.querySelector(SELECTORS.origem.serviceStatus);
-          const statusText = statusEl?.textContent?.trim().toLowerCase();
+          const statusText = currentServiceStatus;
 
-          if (statusText === "ativo") {
-            console.log("[Sidebar] Proteção: Cliente já está ATIVO nesta aba. Marcando como concluído.");
-            const newSteps = Array.from(new Set([...data.completedSteps, "activate_client"])) as StepId[];
-            updateData({ status: "destino_ready", completedSteps: newSteps });
+          if (statusText === 'inativo' || statusText === 'desativado') {
+            if (!window.hasOwnProperty('_status_warned')) {
+              (window as any)._status_warned = true;
+              toast.warning("⚠️ Atenção: Cliente INATIVO no destino. É necessário ativar antes de provisionar.");
+            }
+            // Auto-ativar se configurado
+            if (isFullyAutomatic && !isProcessing.current && !(data.completedSteps || []).includes("activate_client")) {
+              const btn = document.querySelector('a[href*="/status/add/"]') as HTMLElement;
+              if (btn) {
+                console.log("[AutoConfirm] Navegando para Ativação...");
+                btn.click();
+              }
+            }
             return;
           }
 
@@ -1386,8 +1166,8 @@ const Sidebar: React.FC = () => {
           if (isEnabled && isMasterEnabled && btn && !isProcessing.current && isFullyAutomatic) {
             console.log("[Sidebar] Automação (Full): Tela de serviço detectada. Iniciando ativação...");
             isProcessing.current = true;
-            updateData({ status: "destino_ativando" }).then(() => {
-              (btn as HTMLElement).click();
+            updateData({ status: "destino_ativando" }).then(async () => {
+              await clickOrSimulate(btn as HTMLElement, "Iniciar Ativação", "a[href*='/status/add/']");
             });
           }
         }
@@ -1436,22 +1216,6 @@ const Sidebar: React.FC = () => {
 
       // 1. MONITORAMENTO DE POTÊNCIA E DISPARO DE TL1 (.53)
       if (activeScreen === "destino_onu_tl1" || activeScreen === "destino_fttx") {
-
-        // Helper para captura ULTRA PROFUNDA (Recursiva + Shadow DOM + Textareas + Iframes)
-        const getTextDeep = (root: Node): string => {
-          let text = "";
-          if (root.nodeType === Node.TEXT_NODE) return root.textContent || "";
-          if (root.nodeType === Node.ELEMENT_NODE) {
-            const el = root as HTMLElement;
-            if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return "";
-            text += " " + (el.innerText || "") + " " + ((el as any).value || "");
-            if (el.shadowRoot) text += " " + getTextDeep(el.shadowRoot);
-          }
-          for (const child of Array.from(root.childNodes)) {
-            text += " " + getTextDeep(child);
-          }
-          return text;
-        };
 
         let deepText = getTextDeep(document.body);
         try {
@@ -1979,7 +1743,7 @@ const Sidebar: React.FC = () => {
               completedSteps: completed,
               status: "destino_provisionando"
             });
-            btn.click();
+          await clickOrSimulate(btn, "Confirmar Descadastro", "button.confirm, .swal2-confirm");
           }
         } else if (screen === "destino_ip_add" && data.ip && (data.completedSteps || []).includes("activate_client") && !(data.completedSteps || []).includes("set_fixed_ip")) {
           // Auto-preenchimento de IP se estiver no modo auto-confirm
@@ -1994,7 +1758,7 @@ const Sidebar: React.FC = () => {
           const btn = document.querySelector('a[href*="/status/add/"]') as HTMLElement;
           if (btn) {
             console.log("[AutoConfirm] Navegando para Ativação...");
-            btn.click();
+          await clickOrSimulate(btn, "Confirmar Descadastro (OK)", "button.confirm, .swal2-confirm");
           }
         } else if (screen === "destino_status_add" && autoConfirm && !isProcessing.current && !(data.completedSteps || []).includes("activate_client")) {
           // Auto-confirmar Ativação no .53
@@ -2049,7 +1813,7 @@ const Sidebar: React.FC = () => {
 
   // Listener para Atalhos de Teclado
   useEffect(() => {
-    const handleKeydown = (e: KeyboardEvent) => {
+    const handleKeydown = async (e: KeyboardEvent) => {
       // 1. Alt + Enter para Confirmar Dados (Origem ou Destino)
       if (e.altKey && e.key === 'Enter') {
         if (screen === "origem_servico" && data.status === "collecting") {
@@ -2064,7 +1828,7 @@ const Sidebar: React.FC = () => {
               completedSteps: completed,
               status: "destino_provisionando"
             });
-            btn.click();
+          await clickOrSimulate(btn, "Salvar Edição ONU", "input[type='submit']");
           }
         }
       }
@@ -2097,21 +1861,33 @@ const Sidebar: React.FC = () => {
   const handleToggleStep = async (id: StepId) => {
     const isDone = (data.completedSteps || []).includes(id);
     let newSteps: StepId[];
+    let newStatus = data.status;
 
     if (isDone) {
       newSteps = data.completedSteps.filter((s) => s !== id);
+      // Sincronização de Status ao desmarcar
+      if (id === "collect") newStatus = "idle";
+      if (id === "activate_client") newStatus = "destino_ready";
+      if (id === "auth_onu") newStatus = "destino_ready";
     } else {
       newSteps = [...data.completedSteps, id];
+      // Sincronização de Status ao marcar manualmente
+      if (id === "collect") newStatus = "collecting";
+      if (id === "auth_onu") newStatus = "destino_provisionando";
     }
 
-    await updateData({ completedSteps: Array.from(new Set(newSteps)) as StepId[] });
+    await updateData({ 
+      completedSteps: Array.from(new Set(newSteps)) as StepId[],
+      status: newStatus 
+    });
   };
 
   const handleReset = async () => {
-    if (confirm("Deseja realmente limpar todos os dados e reiniciar o fluxo?")) {
+    if (window.confirm("Deseja realmente limpar todos os dados e reiniciar o fluxo?")) {
       await storage.clearMigrationData();
       setData(INITIAL_DATA);
       isProcessing.current = false;
+      toast.info("Fluxo reiniciado com sucesso.");
     }
   };
 
@@ -2186,34 +1962,36 @@ const Sidebar: React.FC = () => {
       return;
     }
 
-    isProcessing.current = true;
-    toast.info("Setando IP Fixo...");
-
     const input = document.querySelector(SELECTORS.destinoIp.ip) as HTMLInputElement;
     if (input && data.ip) {
-      input.value = data.ip;
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-      input.dispatchEvent(new Event('input', { bubbles: true }));
+      isProcessing.current = true;
+      toast.info("Setando IP Fixo...");
 
-      setTimeout(() => {
+      // Usar a ponte do Main World para garantir que o SGP/jQuery processe a mudança
+      window.dispatchEvent(new CustomEvent('SGP_SELECT2_SET_VALUE', { 
+        detail: { selector: SELECTORS.destinoIp.ip, value: data.ip } 
+      }));
+
+      setTimeout(async () => {
         const btn = document.querySelector(SELECTORS.destinoIp.btnSave) as HTMLElement;
         if (btn) {
           const newSteps = Array.from(new Set([...(data.completedSteps || []), "set_fixed_ip"])) as StepId[];
-          updateData({ completedSteps: newSteps });
-          btn.click();
+          await updateData({ completedSteps: newSteps });
+          await clickOrSimulate(btn, "Salvar IP Fixo", SELECTORS.destinoIp.btnSave);
         } else {
           toast.error("Botão de Salvar IP não encontrado.");
           isProcessing.current = false;
         }
-      }, 500);
+      }, 800);
 
       // Segurança: Destrava após 6s se a página não recarregar
       setTimeout(() => { isProcessing.current = false; }, 6000);
     } else {
-      toast.error("Campo de IP não encontrado ou sem IP coletado.");
-      isProcessing.current = false;
+      if (screen === "destino_ip_add" || document.querySelector(SELECTORS.destinoIp.ip)) {
+        toast.error("Campo de IP não encontrado ou sem IP coletado.");
+      }
     }
-  }, [data.ip, data.completedSteps, updateData]);
+  }, [data.ip, data.completedSteps, screen, updateData]);
 
   const handleSearchOnu = useCallback(async () => {
     if (isProcessing.current) return;
@@ -2460,154 +2238,27 @@ const Sidebar: React.FC = () => {
           )}
         </div>
 
-        {showSettings && (
-          <div className="animate-fade" style={{
-            background: "rgba(30, 30, 46, 0.95)",
-            borderBottom: "1px solid var(--sgp-border)",
-            padding: "12px 16px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 10
-          }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: "0.75rem", fontWeight: "bold", color: "var(--sgp-text-muted)" }}>CONFIGURAÇÕES EXTRAS</span>
-              <button
-                onClick={() => setShowSettings(false)}
-                style={{ background: "transparent", border: "none", color: "var(--sgp-error)", cursor: "pointer", fontSize: "0.8rem" }}
-              >
-                Fechar
-              </button>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <label style={{ fontSize: "0.85rem", cursor: "pointer", fontWeight: "bold", color: isSimulationMode ? "var(--sgp-warning)" : "inherit" }} htmlFor="chk-simulation">
-                Modo Simulação (SAFE)
-              </label>
-              <input
-                id="chk-simulation"
-                type="checkbox"
-                checked={isSimulationMode}
-                onChange={toggleSimulation}
-              />
-            </div>
-
-
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <label style={{ fontSize: "0.85rem", cursor: "pointer" }} htmlFor="chk-olt-alto">
-                Desativar Alerta OLT Nokia Alto
-              </label>
-              <input
-                id="chk-olt-alto"
-                type="checkbox"
-                checked={disableOltAltoAlert}
-                onChange={async (e) => {
-                  const val = e.target.checked;
-                  setDisableOltAltoAlert(val);
-                  await storage.setUiSettings({ disableOltAltoAlert: val });
-                }}
-              />
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <label style={{ fontSize: "0.85rem", cursor: "pointer" }} htmlFor="chk-data-preview">
-                Sempre mostrar Prévia de Dados
-              </label>
-              <input
-                id="chk-data-preview"
-                type="checkbox"
-                checked={showDataPreview}
-                onChange={async (e) => {
-                  const val = e.target.checked;
-                  setShowDataPreview(val);
-                  await storage.setUiSettings({ showDataPreview: val });
-                }}
-              />
-            </div>
-
-            {isDeveloperMode && (
-              <>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-                  <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-show-meta">
-                    Mostrar Meta Diária
-                  </label>
-                  <input
-                    id="chk-show-meta"
-                    type="checkbox"
-                    checked={showWorkPace}
-                    onChange={async (e) => {
-                      const val = e.target.checked;
-                      setShowWorkPace(val);
-                      await storage.setUiSettings({ showWorkPace: val });
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(243, 139, 168, 0.3)", paddingTop: 8 }}>
-                  <label style={{ fontSize: "0.85rem", cursor: "pointer", fontWeight: "bold", color: "var(--sgp-error)" }} htmlFor="chk-full-auto">
-                    Automação Total (Mãos Livres) 🚀
-                  </label>
-                  <input
-                    id="chk-full-auto"
-                    type="checkbox"
-                    checked={isFullyAutomatic}
-                    onChange={async (e) => {
-                      const val = e.target.checked;
-                      setIsFullyAutomatic(val);
-                      await storage.setUiSettings({ isFullyAutomatic: val });
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-                  <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-auto-timer">
-                    Desativar Timer de 2s (Auto-Start)
-                  </label>
-                  <input
-                    id="chk-auto-timer"
-                    type="checkbox"
-                    checked={disableAutoStartTimer}
-                    onChange={async (e) => {
-                      const val = e.target.checked;
-                      setDisableAutoStartTimer(val);
-                      await storage.setUiSettings({ disableAutoStartTimer: val });
-                    }}
-                  />
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-                  <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-auto-next">
-                    Próximo da Fila Automático 🤖
-                  </label>
-                  <input
-                    id="chk-auto-next"
-                    type="checkbox"
-                    checked={autoNextInQueue}
-                    onChange={async (e) => {
-                      const val = e.target.checked;
-                      setAutoNextInQueue(val);
-                      await storage.setUiSettings({ autoNextInQueue: val });
-                    }}
-                  />
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-                  <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-auto-confirm">
-                    Confirmação Automática (Auto Alt+Enter) ⚡
-                  </label>
-                  <input
-                    id="chk-auto-confirm"
-                    type="checkbox"
-                    checked={autoConfirm}
-                    onChange={async (e) => {
-                      const val = e.target.checked;
-                      setAutoConfirm(val);
-                      await storage.setUiSettings({ autoConfirm: val });
-                    }}
-                  />
-                </div>
-              </>
-            )}
-          </div>
-        )}
+        <SidebarSettings 
+          showSettings={showSettings}
+          setShowSettings={setShowSettings}
+          isSimulationMode={isSimulationMode}
+          toggleSimulation={toggleSimulation}
+          disableOltAltoAlert={disableOltAltoAlert}
+          setDisableOltAltoAlert={setDisableOltAltoAlert}
+          showDataPreview={showDataPreview}
+          setShowDataPreview={setShowDataPreview}
+          isDeveloperMode={isDeveloperMode}
+          showWorkPace={showWorkPace}
+          setShowWorkPace={setShowWorkPace}
+          isFullyAutomatic={isFullyAutomatic}
+          setIsFullyAutomatic={setIsFullyAutomatic}
+          disableAutoStartTimer={disableAutoStartTimer}
+          setDisableAutoStartTimer={setDisableAutoStartTimer}
+          autoNextInQueue={autoNextInQueue}
+          setAutoNextInQueue={setAutoNextInQueue}
+          autoConfirm={autoConfirm}
+          setAutoConfirm={setAutoConfirm}
+        />
 
         {isSimulationMode && (
           <div style={{
@@ -2733,29 +2384,7 @@ const Sidebar: React.FC = () => {
                 <button title="Zerar Tudo" className="sgp-counter-btn sgp-counter-btn-reset" onClick={handleResetCount}>↺</button>
               </div>
 
-              {showHistory && (
-                <div className="sgp-history-container animate-fade">
-                  <div className="sgp-history-header">
-                    <span>Últimas 10 Migrações</span>
-                    <button onClick={() => storage.clearMigrationHistory()}>Limpar</button>
-                  </div>
-                  {history.length === 0 ? (
-                    <div className="sgp-history-empty">Nenhum registro ainda.</div>
-                  ) : (
-                    <div className="sgp-history-list">
-                      {history.map((item, id) => (
-                        <div key={id} className="sgp-history-item">
-                          <div className="sgp-history-item-main">
-                            <span className="sgp-history-item-login">{item.login}</span>
-                            <span className="sgp-history-item-time">{new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                          </div>
-                          <div className="sgp-history-item-name">{item.nome}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+              <SidebarHistory showHistory={showHistory} history={history} />
             </div>
           )}
 
@@ -2875,51 +2504,13 @@ const Sidebar: React.FC = () => {
           )}
 
           {/* MODAL PARA IMPORTAR FILA */}
-          {showQueueModal && (
-            <div style={{
-              position: 'fixed',
-              top: 0, left: 0, right: 0, bottom: 0,
-              background: 'rgba(0,0,0,0.8)',
-              zIndex: 1000,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 20
-            }}>
-              <div className="sgp-card animate-scale" style={{ width: '100%', maxWidth: 300, border: '1px solid var(--sgp-accent)', background: '#1e1e2e' }}>
-                <div className="sgp-card-title">IMPORTAR FILA</div>
-                <p style={{ fontSize: '0.75rem', marginBottom: 12, opacity: 0.8 }}>
-                  Cole os IDs dos contratos abaixo (um por linha ou separados por vírgula):
-                </p>
-                <textarea
-                  value={queueInput}
-                  onChange={(e) => setQueueInput(e.target.value)}
-                  placeholder="Ex: 12568, 12702, 13054..."
-                  style={{
-                    width: '100%',
-                    height: 120,
-                    background: 'rgba(0,0,0,0.3)',
-                    border: '1px solid rgba(137, 180, 250, 0.3)',
-                    borderRadius: 6,
-                    padding: 8,
-                    color: '#fff',
-                    fontSize: '0.85rem',
-                    marginBottom: 12,
-                    resize: 'none',
-                    outline: 'none'
-                  }}
-                />
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button onClick={handleStartQueue} className="sgp-btn sgp-btn-primary" style={{ flex: 1 }}>
-                    🚀 Iniciar
-                  </button>
-                  <button onClick={() => setShowQueueModal(false)} className="sgp-btn sgp-btn-secondary" style={{ flex: 1 }}>
-                    Cancelar
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+          <SidebarQueue
+            showQueueModal={showQueueModal}
+            setShowQueueModal={setShowQueueModal}
+            queueInput={queueInput}
+            setQueueInput={setQueueInput}
+            handleStartQueue={handleStartQueue}
+          />
 
           {data.status !== 'idle' && (
             <div className="sgp-card sgp-active-migration-card animate-fade" style={{ background: 'rgba(137, 180, 250, 0.1)', border: '1px solid rgba(137, 180, 250, 0.3)' }}>
@@ -3225,8 +2816,13 @@ const Sidebar: React.FC = () => {
                       className="sgp-btn sgp-btn-alert-pulse"
                       style={{ background: '#fab387', color: '#11111b', fontWeight: 'bold' }}
                       onClick={() => {
-                        const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
-                        window.location.href = url;
+                        const hasField = document.querySelector(SELECTORS.destinoIp.ip);
+                        if (hasField) {
+                          handleSetFixedIp();
+                        } else {
+                          const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
+                          window.location.href = url;
+                        }
                       }}
                     >
                       🌐 2. Setar IP Fixo ({data.ip})
@@ -3234,10 +2830,18 @@ const Sidebar: React.FC = () => {
                   )}
 
 
+                  {/* Alerta de Cliente Inativo no Destino */}
+                  {window.location.host.includes("53") && (currentServiceStatus === 'inativo' || currentServiceStatus === 'desativado') && (
+                    <div className="sgp-alert sgp-alert-error animate-pulse" style={{ marginBottom: 12 }}>
+                      ❌ CLIENTE INATIVO NO .53<br/>
+                      Ative o cliente antes de provisionar.
+                    </div>
+                  )}
+
                   {/* Se Ativação concluída, mas Provisionamento não */}
                   {(data.completedSteps || []).includes("activate_client") && !(data.completedSteps || []).includes("auth_onu") && (
                     <button
-                      disabled={isSearchingOnu}
+                      disabled={isSearchingOnu || (window.location.host.includes("53") && (currentServiceStatus === 'inativo' || currentServiceStatus === 'desativado'))}
                       className={`sgp-btn sgp-btn-primary ${isSearchingOnu ? 'sgp-btn-loading' : ''}`}
                       onClick={handleSearchOnu}
                     >

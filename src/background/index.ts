@@ -12,7 +12,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     sendResponse({ tabId: _sender.tab?.id ?? null });
   } else if (message.type === 'OPEN_TAB' && message.url) {
     const oldTabId = _sender.tab?.id;
-    chrome.tabs.create({ url: message.url, active: message.active ?? false }, (newTab) => {
+    const windowId = _sender.tab?.windowId;
+    
+    const createParams: chrome.tabs.CreateProperties = {
+      url: message.url,
+      active: message.active ?? false
+    };
+    if (windowId) {
+      createParams.windowId = windowId;
+    }
+
+    chrome.tabs.create(createParams, (newTab) => {
       if (oldTabId && newTab.id) {
         const newKey = `sgp_migration_${newTab.id}`;
         

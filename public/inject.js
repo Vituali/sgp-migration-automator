@@ -1,5 +1,4 @@
-window.confirm = function() { return true; };
-console.log("[SGP Extension] window.confirm overridden in MAIN world.");
+console.log("[SGP Extension] Main world bridge loaded.");
 
 window.addEventListener("SGP_SELECT2_SET_VALUE", function(e) {
   var detail = e.detail;
@@ -86,7 +85,19 @@ window.addEventListener("SGP_CLICK_ELEMENT", function(e) {
     var el = document.querySelector(selector);
     if (el) {
         console.log("[SGP Inject] Executando clique forçado em:", selector);
-        attemptClick(el);
+        
+        // Bypass temporário de confirm apenas para este clique
+        var originalConfirm = window.confirm;
+        window.confirm = function() { return true; };
+        
+        try {
+          attemptClick(el);
+        } finally {
+          // Restaura após um curtíssimo delay para garantir que o evento síncrono passou
+          setTimeout(function() {
+            window.confirm = originalConfirm;
+          }, 50);
+        }
     }
   }
 });

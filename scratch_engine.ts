@@ -1,0 +1,1082 @@
+  useEffect(() => {
+    // Usamos um intervalo pois o SGP carrega muitas tabelas via AJAX/DataTables
+    // sem recarregar a página ou mudar a URL imediatamente.
+    const interval = setInterval(async () => {
+      // 1. Lógica Global: Rodar apenas se habilitado
+      if (!isMasterEnabled || !isEnabled) return;
+      
+      const activeScreen = detectScreen();
+
+      // NOVO: Bloqueio Global p/ Idle - Se não houver migração ativa, ignora toda a lógica de automação de passos
+      if (data.status === 'idle' && 
+          activeScreen !== "origem_servico" && 
+          activeScreen !== "origem_servico_list" &&
+          activeScreen !== "origem_cliente") {
+        return;
+      }
+      const path = window.location.pathname;
+      const idInUrl = path.match(/\/(?:internet|contrato|servicos|onu|cliente)\/(\d+)\//)?.[1] ||
+        path.match(/\/cliente\/(\d+)/)?.[1] ||
+        path.match(/\/contrato\/(\d+)/)?.[1];
+
+      // Resetar trava se a URL mudou (navegação concluída)
+      if (lastHref.current !== window.location.href) {
+        lastHref.current = window.location.href;
+        console.log("[Sidebar] URL mudou. Resetando trava de processamento.");
+        isProcessing.current = false;
+        delete (window as any)._login_warned_1;
+        delete (window as any)._offline_warned;
+        delete (window as any)._status_warned;
+      }
+
+      // Detecção de Status do Serviço (Real-time)
+      const statusEl = document.querySelector(SELECTORS.origem.serviceStatus);
+      const statusText = statusEl?.textContent?.trim().toLowerCase() || "";
+      if (statusText !== currentServiceStatus) {
+        setCurrentServiceStatus(statusText);
+      }
+
+      // TRAVA DE SEGURANÇA: Para se exceder 10 tentativas na mesma etapa
+      if ((data.retryCount || 0) >= 10) {
+        const blockedTitle = `❌ BLOQUEADO (Loop): ${data.loginOriginal || data.nomeCliente}`;
+        if (document.title !== blockedTitle) document.title = blockedTitle;
+        return;
+      }
+
+      // Bloqueio de Segurança: Não rodar automação se a aba não pertencer ao cliente atual
+      if (data.status !== "idle" && data.status !== "collecting" && !isCorrectTab(data)) {
+        return;
+      }
+
+      // NOVO: Automação Total - Iniciar migração automaticamente na tela de serviço com timer
+      if (isEnabled && isMasterEnabled && isFullyAutomatic && activeScreen === "origem_servico" && data.status === "idle" && !isProcessing.current && lastFinishedUrl.current !== window.location.href) {
+        const currentLogin = (document.querySelector(SELECTORS.origem.login) as HTMLElement)?.innerText.trim() || "";
+
+        if (currentLogin.endsWith("1")) {
+          if (!window.hasOwnProperty('_login_warned_1')) {
+            console.log("[Sidebar] Login já termina com '1'. Ignorando automação total para segurança.");
+            (window as any)._login_warned_1 = true;
+            toast.warning("Automação pausada: Login já termina com '1'.", 5000);
+          }
+          return;
+        }
+
+        // VERIFICAÇÃO DE STATUS ONLINE NO SGP
+        const isCurrentOffline = isOfflineElement(document);
+        if (isOffline !== isCurrentOffline) {
+          setIsOffline(isCurrentOffline);
+        }
+
+        if (isCurrentOffline) {
+          if (!window.hasOwnProperty('_offline_warned')) {
+            console.log("[Sidebar] Cliente OFFLINE detectado. Cancelando automação automática.");
+            (window as any)._offline_warned = true;
+            toast.error("Cliente OFFLINE! Automação automática cancelada por segurança.", 10000);
+          }
+          return;
+        }
+
+        if (disableAutoStartTimer) {
+          console.log("[Sidebar] Automação TOTAL: Timer desativado. Iniciando migração imediatamente...");
+          handleStartMigration();
+          return;
+        }
+
+        if (!window.hasOwnProperty('_start_migration_timer_started')) {
+          (window as any)._start_migration_timer_started = Date.now();
+          setStartMigrationCountdown(2);
+        } else {
+          const now = Date.now();
+          const started = (window as any)._start_migration_timer_started;
+          const elapsed = Math.floor((now - started) / 1000);
+          const remaining = Math.max(0, 2 - elapsed);
+
+          if (remaining !== startMigrationCountdown) {
+            setStartMigrationCountdown(remaining);
+          }
+
+          if (remaining === 0 && !isProcessing.current) {
+            delete (window as any)._start_migration_timer_started;
+            console.log("[Sidebar] Automação TOTAL: Temporizador esgotado. Iniciando migração...");
+            handleStartMigration();
+          }
+        }
+      } else {
+        if (window.hasOwnProperty('_start_migration_timer_started')) {
+          delete (window as any)._start_migration_timer_started;
+        }
+        if (startMigrationCountdown !== 0) {
+          setStartMigrationCountdown(0);
+        }
+      }
+
+      // NOVO: Auto-entrar no contrato após busca por ID/Contrato (.35)
+      if (activeScreen === "origem_servico_list" && !isProcessing.current) {
+        const urlParams = new URLSearchParams(window.location.search);
+        const shouldAutoEnter = urlParams.get("ext_auto_enter") === "true";
+        const searchId = urlParams.get("id") || urlParams.get("contrato");
+
+        if (shouldAutoEnter || searchId) {
+          const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
+          const detailLinks = links.filter(l => l.getAttribute("href")?.match(/\/internet\/\d+\//));
+
+          if (detailLinks.length === 1) {
+            const targetLink = detailLinks[0];
+            const row = targetLink.closest('tr');
+            
+            // Verifica se este item específico na lista está offline
+            const isOffline = isOfflineElement(row);
+
+            if (isOffline) {
+              if (!window.hasOwnProperty('_offline_warned_list')) {
+                console.log("[Sidebar] Cliente único encontrado na lista, mas está OFFLINE. Ignorando auto-enter.");
+                (window as any)._offline_warned_list = true;
+                toast.warning("Cliente único encontrado, mas está OFFLINE. Entre manualmente se desejar prosseguir.");
+              }
+            } else {
+              console.log("[Sidebar] Resultado único encontrado após busca. Entrando automaticamente...");
+              isProcessing.current = true;
+              targetLink.click();
+            }
+          } else if (detailLinks.length > 1 && searchId) {
+            const exactMatch = detailLinks.find(l => l.getAttribute("href")?.includes(`/${searchId}/`));
+            if (exactMatch) {
+              const row = exactMatch.closest('tr');
+              const isOffline = isOfflineElement(row);
+
+              if (isOffline) {
+                if (!window.hasOwnProperty('_offline_warned_list')) {
+                  (window as any)._offline_warned_list = true;
+                  toast.warning("Contrato encontrado, mas está OFFLINE. Entre manualmente se desejar prosseguir.");
+                }
+              } else {
+                console.log("[Sidebar] Resultado exato encontrado. Entrando...");
+                isProcessing.current = true;
+                exactMatch.click();
+              }
+            }
+          }
+        }
+      }
+
+      // NOVO: Auto-clicar na aba Contratos e entrar no contrato correto (.35)
+      if (activeScreen === "origem_cliente" && !isProcessing.current) {
+        const urlParams = new URLSearchParams(window.location.search);
+        const searchId = urlParams.get("id") || urlParams.get("contrato") || (data as any).searchContractId;
+
+        if (searchId) {
+          const tabContratos = document.querySelector('a#contratosdo, a[href="#contratos"]') as HTMLElement;
+          if (tabContratos) {
+            const li = tabContratos.closest("li");
+            const isTabActive = li?.classList.contains("ui-tabs-active") || li?.classList.contains("ui-state-active");
+
+            if (!isTabActive) {
+              console.log("[Sidebar] Clicando na aba Contratos...");
+              tabContratos.click();
+            } else {
+              const rows = Array.from(document.querySelectorAll("#contratos table tbody tr, #contratos tbody tr")) as HTMLElement[];
+              const targetRow = rows.find(row => {
+                const cells = Array.from(row.querySelectorAll("td"));
+                return cells.some(cell => cell.textContent?.trim() === String(searchId));
+              });
+
+              if (targetRow) {
+                // Verifica se há contrato vinculado (Bloqueio solicitado pelo usuário)
+                const hasLinkedContract = targetRow.textContent?.includes("Contrato:");
+                if (hasLinkedContract) {
+                  if (!isLinkedContractDetected) setIsLinkedContractDetected(true);
+                  if (!window.hasOwnProperty('_linked_warned')) {
+                    (window as any)._linked_warned = true;
+                    toast.error("⚠️ ALERTA: Contrato VINCULADO detectado! Verifique antes de prosseguir.", 10000);
+                  }
+                  return; // BLOQUEIA AUTOMAÇÃO
+                } else if (isLinkedContractDetected) {
+                  setIsLinkedContractDetected(false);
+                }
+
+                // Verifica se este contrato específico na tabela está offline
+                const isOffline = isOfflineElement(targetRow);
+
+                if (isOffline) {
+                  if (!window.hasOwnProperty('_offline_warned_list')) {
+                    console.log("[Sidebar] Contrato encontrado na tabela, mas está OFFLINE. Ignorando auto-enter.");
+                    (window as any)._offline_warned_list = true;
+                    toast.warning("Contrato encontrado, mas está OFFLINE no servidor .35. Entre manualmente se desejar prosseguir.");
+                  }
+                } else {
+                  const link = targetRow.querySelector('a[href*="/admin/servicos/internet/"]') as HTMLElement;
+                  if (link) {
+                    console.log("[Sidebar] Contrato encontrado na tabela. Acessando serviço...");
+                    isProcessing.current = true;
+                    link.click();
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+
+      // Auto-deteção de Login Alterado na volta para a tela de serviço (.35)
+      if (activeScreen === "origem_servico" &&
+        !(data.completedSteps || []).includes("change_login") &&
+        (data.completedSteps || []).includes("cancel_contract")) {
+
+        const currentLoginOnPage = (document.querySelector(SELECTORS.origem.login) as HTMLElement)?.innerText.trim() || "";
+        const expectedAlteredLogin = (data.loginOriginal || "") + "1";
+
+        if (currentLoginOnPage === expectedAlteredLogin && expectedAlteredLogin.length > 3) {
+          console.log("[Sidebar] Detectado que o login já foi alterado. Sincronizando passo...");
+          const updatedStepsArr = Array.from(new Set([...(data.completedSteps || []), "change_login"])) as StepId[];
+          updateData({ completedSteps: updatedStepsArr, loginAlterado: currentLoginOnPage });
+        }
+      }
+
+      // Auto-deteção de Edição de ONU na volta para a tela de serviço (.35)
+      if (activeScreen === "origem_servico" &&
+        !(data.completedSteps || []).includes("edit_onu") &&
+        (data.completedSteps || []).includes("change_login")) {
+
+        // Se já temos dados internos da ONU (como login da ONU ou senha wifi) e estamos no serviço,
+        // significa que o passo de edição/coleta já foi realizado com sucesso.
+        if (data.onuLogin || data.wifiPassword || data.onuPassword) {
+          console.log("[Sidebar] Detectado que a ONU já foi editada/coletada. Sincronizando passo...");
+          const updatedStepsArr = Array.from(new Set([...(data.completedSteps || []), "edit_onu"])) as StepId[];
+          updateData({ completedSteps: updatedStepsArr });
+        }
+      }
+
+      // Capturar IDs (Serviço ou Contrato) no destino (.53) para segurança
+      if (window.location.host.includes("53") && idInUrl && isCorrectTab(data)) {
+        if (path.includes("/servicos/internet/")) {
+          if (data.servicoIdDestino !== idInUrl) {
+            console.log("[Sidebar] Capturado ID de Serviço Destino:", idInUrl);
+            updateData({ servicoIdDestino: idInUrl });
+          }
+        } else if (path.includes("/contrato/")) {
+          if (data.contratoIdDestino !== idInUrl) {
+            console.log("[Sidebar] Capturado ID de Contrato Destino:", idInUrl);
+            updateData({ contratoIdDestino: idInUrl });
+          }
+        }
+      }
+
+      if (isEnabled && isMasterEnabled && activeScreen === "origem_servico" && data.status === "confirming" && !(data.completedSteps || []).includes("cancel_contract")) {
+        if (!isProcessing.current) {
+          console.log("[Sidebar] Automação: Indo para a tela de cancelamento...");
+          isProcessing.current = true;
+          handleGoToCancel();
+          setTimeout(() => { isProcessing.current = false; }, 3000);
+        }
+      }
+
+      // Capturar ID do serviço no destino para travar as abas corretamente
+      // Segurança: Só captura se o login bater (isCorrectTab já roda antes no interval)
+      if (activeScreen === "destino_servico" && !data.servicoIdDestino) {
+        const id = window.location.pathname.match(/\/internet\/(\d+)\//)?.[1];
+        if (id && isCorrectTab(data)) {
+          console.log("[Sidebar] Capturado ID Destino validado por login:", id);
+          updateData({ servicoIdDestino: id });
+        }
+      }
+
+      if (activeScreen === "origem_servico" && data.status === "collecting") {
+        if (!data.oltNome || !data.serial || !data.ponLabel) {
+          const tab = (Array.from(document.querySelectorAll("a.ui-tabs-anchor")) as HTMLElement[]).find((el) =>
+            el.textContent?.includes("FTTx Detalhes") ||
+            el.innerText.includes("FTTx Detalhes") ||
+            el.innerHTML.includes("FTTx Detalhes")
+          );
+
+          if (tab) {
+            const li = tab.closest("li");
+            const isActive = li && (
+              li.classList.contains("ui-tabs-active") ||
+              li.classList.contains("ui-state-active") ||
+              tab.getAttribute("aria-selected") === "true" ||
+              li.getAttribute("aria-selected") === "true"
+            );
+
+            if (isEnabled && isMasterEnabled && !isActive) {
+              console.log("[Sidebar] Faltam dados. Clicando na aba FTTx Detalhes...");
+              tab.click();
+            } else {
+              // Aba já está aberta, tenta coletar
+              console.log("[Sidebar] Aba FTTx aberta. Coletando dados...");
+              const extraData = sgp.parseFttxDetails();
+              if (extraData.oltNome || extraData.serial) {
+                updateData(extraData);
+              }
+            }
+          } else {
+            // Se não achou a aba, talvez já esteja na tela de edição ou algo assim
+            const extraData = sgp.parseFttxDetails();
+            if (extraData.oltNome || extraData.serial) {
+              updateData(extraData);
+            }
+          }
+        }
+      }
+
+      if (activeScreen === "origem_onu_edit" && !(data.completedSteps || []).includes("edit_onu")) {
+        console.log("[Sidebar] Tela de Edição detectada. Iniciando coleta...");
+        handleCollectOnu();
+        clearInterval(interval);
+      }
+
+      if (activeScreen === "origem_contrato_cancel" && data.status === "confirming" && !(data.completedSteps || []).includes("cancel_contract")) {
+        console.log("[Sidebar] Tela de cancelamento detectada. Disparando handleCancel...");
+        handleCancel();
+        clearInterval(interval);
+      }
+
+      if (activeScreen === "origem_login_change" && data.status === "confirming" && !(data.completedSteps || []).includes("change_login")) {
+        console.log("[Sidebar] Tela de alteração de login detectada. Disparando handleChangeLogin...");
+        handleChangeLogin();
+        clearInterval(interval);
+      }
+
+      // Auto-abrir aba FTTx Detalhes e prosseguir com as ações da ONU (Editar / Descadastrar)
+      if (activeScreen === "origem_servico" && (data.completedSteps || []).includes("change_login") && !(data.completedSteps || []).includes("deauth_onu")) {
+        const fttxTab = Array.from(document.querySelectorAll("a.ui-tabs-anchor")).find((el) => el.textContent?.includes("FTTx Detalhes")) as HTMLElement;
+        if (fttxTab) {
+          const li = fttxTab.closest("li");
+          const isInactive = li && !li.classList.contains("ui-tabs-active") && li.getAttribute("aria-selected") !== "true";
+          if (isInactive) {
+            console.log("[Sidebar] Abrindo aba FTTx Detalhes automaticamente...");
+            fttxTab.click();
+            // Não limpamos o interval aqui pois ainda podemos precisar de automações nesta tela
+          } else {
+            // A aba está ativa. Verificar se carregou os botões.
+            const isFttxLoaded = document.querySelector(SELECTORS.origem.btnEditOnu) || document.querySelector(SELECTORS.origemOnu.btnDeauth);
+
+            if (isFttxLoaded && !isProcessing.current) {
+              const needsEditOnu = !(data.serial && ((data.serial || "").trim().toUpperCase().startsWith("FHTT") || (data.serial || "").trim().toUpperCase().startsWith("NBEL")));
+
+              if (isEnabled && isMasterEnabled && !(data.completedSteps || []).includes("edit_onu") && needsEditOnu) {
+                if (data.status !== "origem_editando_onu" && isFullyAutomatic) {
+                  console.log("[Sidebar] Automação (Full): Iniciando coleta (Editar ONU)...");
+                  isProcessing.current = true;
+                  updateData({ status: "origem_editando_onu" }).then(() => {
+                    sgp.goToEditOnu();
+                  });
+                }
+              } else if (isEnabled && isMasterEnabled && !(data.completedSteps || []).includes("deauth_onu")) {
+                if (data.status !== "origem_descadastrando" && isFullyAutomatic) {
+                  console.log("[Sidebar] Automação (Full): Iniciando descadastro (Deauth ONU)...");
+                  handleDeauth();
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // O auto-abrir destino .53 após descadastro agora é feito dentro de handleDeauth
+      // para evitar race conditions com o recarregamento de página.
+
+      // Auto-correção: Se caiu no .53 e o status ainda é de origem, força para destino_ready
+      if (window.location.host.includes("53") && data.status === "origem_descadastrando") {
+        console.log("[Sidebar] Auto-correção: Ajustando status para destino_ready no servidor .53");
+        updateData({ status: "destino_ready" });
+      }
+
+      // Auto-deteção de "Encontrar Cliente" no destino
+      // Só marcamos se o status já estiver indicando que estamos na fase de destino
+      if (data.status?.startsWith("destino_") &&
+        (activeScreen === "destino_servico" || activeScreen === "destino_cliente" || activeScreen === "destino_cliente_list") &&
+        !(data.completedSteps || []).includes("find_client_destino")) {
+        console.log("[Sidebar] Cliente encontrado no destino. Marcando etapa como concluída.");
+        updateData({ completedSteps: Array.from(new Set([...(data.completedSteps || []), "find_client_destino"])) as StepId[] });
+      }
+
+      // Exclusividade: Apenas na tela de serviço (Internet) ou aba de contratos, após validação de login e após encontrar o cliente
+      if (data.status?.startsWith("destino_") &&
+        (activeScreen === "destino_servico" || activeScreen === "destino_servico_info" || activeScreen === "destino_cliente" || activeScreen === "destino_cliente_list") &&
+        (data.completedSteps || []).includes("find_client_destino") &&
+        !(data.completedSteps || []).includes("activate_client")) {
+
+        // Se estiver na tela de CLIENTE (aba contratos), tenta entrar no contrato de internet
+        if (isEnabled && isMasterEnabled && (activeScreen === "destino_cliente" || activeScreen === "destino_cliente_list") && !isProcessing.current) {
+          const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"], a[href*="/admin/servicos/internet/detail/"], a[href*="/admin/contrato/"]')) as HTMLElement[];
+          const targetLink = findContractLink(links, data);
+          if (targetLink) {
+            console.log("[Sidebar] Automação: Entrando no contrato de internet encontrado...");
+            isProcessing.current = true;
+            targetLink.click();
+            return; // Sai desta execução do interval para esperar a nova página
+          }
+        }
+
+        // Se estiver na tela de SERVIÇO, verifica se já está ativo ou clica para ativar
+        if (activeScreen === "destino_servico" || activeScreen === "destino_servico_info") {
+          const statusText = currentServiceStatus;
+
+          if (statusText === 'inativo' || statusText === 'desativado') {
+            if (!window.hasOwnProperty('_status_warned')) {
+              (window as any)._status_warned = true;
+              toast.warning("⚠️ Atenção: Cliente INATIVO no destino. É necessário ativar antes de provisionar.");
+            }
+            // Auto-ativar se configurado
+            if (isFullyAutomatic && !isProcessing.current && !(data.completedSteps || []).includes("activate_client")) {
+              const btn = document.querySelector('a[href*="/status/add/"]') as HTMLElement;
+              if (btn) {
+                console.log("[AutoConfirm] Navegando para Ativação...");
+                btn.click();
+              }
+            }
+            return;
+          }
+
+          const btn = document.querySelector('a[href*="/status/add/"]') ||
+            Array.from(document.querySelectorAll('a.button.green, a.button')).find(el => el.textContent?.includes("Status"));
+
+          if (isEnabled && isMasterEnabled && btn && !isProcessing.current && isFullyAutomatic) {
+            console.log("[Sidebar] Automação (Full): Tela de serviço detectada. Iniciando ativação...");
+            isProcessing.current = true;
+            updateData({ status: "destino_ativando" }).then(async () => {
+              await clickOrSimulate(btn as HTMLElement, "Iniciar Ativação", "a[href*='/status/add/']");
+            });
+          }
+        }
+      }
+
+      // Auto-ativação ao detectar a tela de Status ADD
+      if (isEnabled && isMasterEnabled && activeScreen === "destino_status_add" && !(data.completedSteps || []).includes("activate_client")) {
+        if (!isProcessing.current) {
+          console.log("[Sidebar] Automação: Tela de ativação detectada. Chamando handleActivate...");
+          handleActivate();
+        }
+      }
+
+      // Temporizador de segurança (5 segundos) para a tela de Cadastro (Independente de modo)
+      if (activeScreen === "destino_auth_onu") {
+        if (!window.hasOwnProperty('_provision_timer_started')) {
+          (window as any)._provision_timer_started = Date.now();
+          setProvisionCountdown(5);
+        } else {
+          const now = Date.now();
+          const started = (window as any)._provision_timer_started;
+          const elapsed = Math.floor((now - started) / 1000);
+          const remaining = Math.max(0, 5 - elapsed);
+          if (remaining !== provisionCountdown) setProvisionCountdown(remaining);
+        }
+
+        // Preenchimento automático: funciona em AMBOS os modos.
+        // Em Full Auto → preenche E clica Salvar.
+        // Em Manual    → apenas preenche; o usuário clica em Confirmar.
+        if (isEnabled && isMasterEnabled && !isProcessing.current && !(data.completedSteps || []).includes("auth_onu") && !(window as any)._auth_fill_triggered) {
+          (window as any)._auth_fill_triggered = true;
+          if (isFullyAutomatic) {
+            console.log("[Sidebar] Automação (Full): Iniciando provisionamento completo...");
+            handleProvision(); // marca auth_onu + preenche + clica Salvar
+          } else {
+            console.log("[Sidebar] Automação (Manual): Preenchendo formulário (sem clicar Salvar)...");
+            isProcessing.current = true;
+            sgp.fillAuthOnu(data).finally(() => { isProcessing.current = false; });
+          }
+        }
+      } else {
+        delete (window as any)._provision_timer_started;
+        delete (window as any)._auth_fill_triggered;
+        if (provisionCountdown !== 0) setProvisionCountdown(0);
+      }
+
+      // 1. MONITORAMENTO DE POTÊNCIA E DISPARO DE TL1 (.53)
+      if (activeScreen === "destino_onu_tl1" || activeScreen === "destino_fttx") {
+
+        let deepText = getTextDeep(document.body);
+        try {
+          document.querySelectorAll('iframe').forEach(f => {
+            try {
+              const doc = f.contentDocument || f.contentWindow?.document;
+              if (doc) deepText += " " + getTextDeep(doc.body);
+            } catch (e) { }
+          });
+        } catch (e) { }
+
+        const bodyTextTerminal = deepText;
+        const lowText = bodyTextTerminal.toLowerCase();
+        const tl1Done = (data.completedSteps || []).includes("tl1");
+
+        // Analisa o sinal atual ou sucesso de comando
+        const hasOpticsData_val = bodyTextTerminal.includes("optics table") ||
+          bodyTextTerminal.includes("rx-signal-level") ||
+          bodyTextTerminal.includes("optics count") ||
+          bodyTextTerminal.includes("operational-data table") ||
+          bodyTextTerminal.includes("ont-olt-distance") ||
+          bodyTextTerminal.includes("COMPLD");
+
+        const hasTerminalError_local = lowText.includes("deny") ||
+          lowText.includes("sarb") ||
+          lowText.includes("plna") ||
+          lowText.includes("ipms") ||
+          lowText.includes("sares") ||
+          lowText.includes("eof") ||
+          lowText.includes("falha");
+
+        const hasOpticsData_local = hasOpticsData_val;
+
+        const hasValidSignal = hasOpticsData_val &&
+          !hasTerminalError_local &&
+          !lowText.includes("unknown-onu") &&
+          !lowText.includes("invalid-port") &&
+          !lowText.includes("invalid onu") &&
+          !lowText.includes("loss-of-signal: yes") &&
+          !lowText.includes("fiber-loss") &&
+          // Filtros de falha (unknown/invalid significam sem luz)
+          !lowText.includes("unknown") &&
+          !lowText.includes("invalid") &&
+          !lowText.includes("-40.00");
+
+        if (hasSignal !== hasValidSignal) {
+          setHasSignal(hasValidSignal);
+        }
+
+        if (hasTerminalError !== hasTerminalError_local) {
+          setHasTerminalError(hasTerminalError_local);
+        }
+
+        if (hasOpticsData !== hasOpticsData_local) {
+          setHasOpticsData(hasOpticsData_local);
+        }
+
+
+        // Cronômetro para desbloqueio do botão de Refresh (15s) na tela FTTx
+        if ((activeScreen === "destino_fttx" || activeScreen === "destino_onu_tl1") && !hasValidSignal && !tl1Done) {
+          // Inicia ou atualiza o cronômetro de 15s
+          if (!window.hasOwnProperty('_fttx_timer_started')) {
+            (window as any)._fttx_timer_started = Date.now();
+            setRefreshCountdown(15);
+          } else {
+            const now = Date.now();
+            const started = (window as any)._fttx_timer_started;
+            const elapsed = Math.floor((now - started) / 1000);
+            const remaining = Math.max(0, 15 - elapsed);
+            if (refreshCountdown !== remaining) setRefreshCountdown(remaining);
+          }
+        } else {
+          // Reset do timer se mudar de tela ou achar sinal
+          delete (window as any)._fttx_timer_started;
+          if (refreshCountdown !== 0) setRefreshCountdown(0);
+        }
+
+        if (isSgpLoadingPower) setIsSgpLoadingPower(false);
+
+        if (isFullyAutomatic && activeScreen === "destino_onu_tl1") {
+          console.log(`[Sidebar] Monitor Terminal - COMPLD: ${bodyTextTerminal.includes("COMPLD")}, Signal: ${hasValidSignal}, Done: ${tl1Done}, Lock: ${isProcessing.current}`);
+        }
+
+        // Se estamos no terminal TL1 (.53) e carregou dados, marcamos como concluído
+        if (activeScreen === "destino_onu_tl1" && hasOpticsData && !tl1Done && !isProcessing.current) {
+          console.log("[Sidebar] Terminal TL1 concluído com sucesso. Marcando passo...");
+          const newSteps = Array.from(new Set([...(data.completedSteps || []), "tl1"])) as StepId[];
+          updateData({ completedSteps: newSteps });
+
+          isProcessing.current = false;
+
+          if (isFullyAutomatic) {
+            console.log("[Sidebar] Automação (Full): Iniciando retorno automático...");
+            isProcessing.current = true;
+            const serviceId = data.servicoIdDestino;
+            if (serviceId) {
+              window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${serviceId}/?tab=1`;
+            } else if (document.referrer) {
+              window.location.href = document.referrer;
+            } else {
+              window.history.back();
+            }
+          }
+        }
+
+        // Lógica de Vigia e Clique (No FTTx Detalhes)
+        if (activeScreen === "destino_fttx" && !tl1Done && (data.completedSteps || []).includes("auth_onu")) {
+          if (hasValidSignal) {
+            // CANCELAR REFRESH SE O SINAL APARECEU!
+            if (vigiaTimer.current) {
+              console.log("[Sidebar] Sinal encontrado! Cancelando refresh agendado...");
+              clearTimeout(vigiaTimer.current);
+              vigiaTimer.current = null;
+              isProcessing.current = false;
+            }
+
+            // TEM POTÊNCIA
+            if (!(data.completedSteps || []).includes("check_signal")) {
+              console.log("[Sidebar] Potência detectada!");
+              const newSteps = Array.from(new Set([...(data.completedSteps || []), "check_signal"])) as StepId[];
+              await updateData({ completedSteps: newSteps });
+              toast.success("Fibra detectada com sinal adequado!");
+            }
+
+            if (isFullyAutomatic) {
+              const serial = (data.serial || "").trim().toUpperCase();
+              const skipTl1 = serial.startsWith("FHTT") || serial.startsWith("NBEL");
+
+              if (skipTl1) {
+                console.log("[Sidebar] ONU FHTT/NBEL detectada – TL1 não necessário, avançando...");
+                const newSteps = Array.from(new Set([...(data.completedSteps || []), "tl1"])) as StepId[];
+                updateData({ completedSteps: newSteps });
+              } else if (!isProcessing.current) {
+                // DISPARA TL1 AGORA (Apenas automático – Alcatel/outros)
+                const tl1Btn = document.querySelector('a[href*="/tl1/cmd/"]') as HTMLElement;
+                if (tl1Btn) {
+                  console.log("[Sidebar] Potência favorável encontrada! Disparando Comando TL1...");
+                  isProcessing.current = true;
+                  tl1Btn.setAttribute('target', '_self');
+                  tl1Btn.click();
+                }
+              }
+            }
+          } else if (isEnabled && isMasterEnabled && isFullyAutomatic && activeScreen === "destino_fttx" && !isProcessing.current) {
+            // SEM POTÊNCIA: FICA DE VIGIA (Refresh 15s) - APENAS SE FOR ALCATEL (Pois FHTT/NBEL pula direto)
+            const serial = (data.serial || "").trim().toUpperCase();
+            const isAlcatel = serial.startsWith("ALCL");
+
+            if (isAlcatel) {
+              console.log(`[Sidebar] Vigia: Aguardando sinal na tela ${activeScreen}... Atualizando em 15s.`);
+              isProcessing.current = true;
+              vigiaTimer.current = setTimeout(async () => {
+                if (window.location.href.includes("53")) {
+                  const newRetry = (data.retryCount || 0) + 1;
+                  console.log(`[Sidebar] Trava de segurança: incrementando retry para ${newRetry}/10`);
+                  await updateData({ retryCount: newRetry });
+                  window.location.reload();
+                } else {
+                  isProcessing.current = false;
+                  vigiaTimer.current = null;
+                }
+              }, 15000);
+            } else {
+              console.log("[Sidebar] ONU FHTT/NBEL – Pula vigia de potência e segue fluxo.");
+              const newSteps = Array.from(new Set([...(data.completedSteps || []), "tl1"])) as StepId[];
+              updateData({ completedSteps: newSteps });
+            }
+          }
+        }
+
+        // Lógica de Vigia do Terminal (TL1)
+        if (isEnabled && isMasterEnabled && activeScreen === "destino_onu_tl1" && isFullyAutomatic && !isProcessing.current) {
+          // No terminal, lida com erros ou falta de dados
+          if (hasTerminalError) {
+            const isNokiaAlto = data.oltNome === "OLT NOKIA ALTO - 192.168.140.10";
+            const retryTime = isNokiaAlto ? 30000 : 10000;
+            const retryLabel = isNokiaAlto ? "30s" : "10s";
+
+            console.log(`[Sidebar] Erro detectado no terminal (${lowText.includes("deny") ? "DENY" : "Erro"}). Reiniciando em ${retryLabel}...`);
+            isProcessing.current = true;
+            setTimeout(async () => {
+              const newRetry = (data.retryCount || 0) + 1;
+              console.log(`[Sidebar] Trava de segurança: incrementando retry para ${newRetry}/10`);
+              await updateData({ retryCount: newRetry });
+              window.location.reload();
+            }, retryTime);
+          } else if (!hasOpticsData) {
+            // Se não tem NADA de dado em 30s, recarrega
+            if (!window.hasOwnProperty('_tl1_wait_started')) {
+              (window as any)._tl1_wait_started = Date.now();
+            } else if (Date.now() - (window as any)._tl1_wait_started > 30000) {
+              console.log(`[Sidebar] Terminal travado/sem resposta em 30s. Recarregando...`);
+              isProcessing.current = true;
+              window.location.reload();
+            }
+          } else {
+            // Se tem dados, limpa o timer de espera
+            delete (window as any)._tl1_wait_started;
+          }
+        }
+      }
+
+      // 2. VERIFICAÇÃO DE STATUS ONLINE (.53 - TAB 1)
+      const isOnuAuthDone = (data.completedSteps || []).includes("auth_onu");
+      const serialNorm = (data.serial || "").trim().toUpperCase();
+      const isAlcatel = serialNorm.startsWith("ALCL");
+      const isTl1Concluded = !isAlcatel || (data.completedSteps || []).includes("tl1");
+
+      // Só podemos vigiar o online se a ONU já foi autorizada 
+      // E o TL1 já foi feito (ou pulado p/ FHTT/NBEL)
+      if ((activeScreen === "destino_servico" || activeScreen === "destino_servico_info" || activeScreen === "destino_fttx") &&
+        isOnuAuthDone && isTl1Concluded &&
+        !(data.completedSteps || []).includes("check_online")) {
+
+        const statusConn = document.getElementById('statusconn');
+        const onlineH1 = statusConn?.querySelector('h1');
+
+        if (onlineH1 && onlineH1.innerText.toLowerCase().includes("online")) {
+          console.log("[Sidebar] Checkmate! Cliente ONLINE. Finalizando migração.");
+          const newSteps = Array.from(new Set([...(data.completedSteps || []), "check_online"])) as StepId[];
+          updateData({ completedSteps: newSteps });
+          toast.success("✨ CLIENTE ONLINE! Migração 100% concluída.", 10000);
+
+          if (vigiaTimer.current) {
+            clearTimeout(vigiaTimer.current);
+            vigiaTimer.current = null;
+          }
+        } else if (isEnabled && isMasterEnabled && activeScreen === "destino_servico_info") {
+          // Já está na aba 1 mas não deu online: MONITORAR (Refresh 15s)
+          if (!data.checkOnlineStartTime) {
+            updateData({ checkOnlineStartTime: Date.now() });
+          }
+          if (!isProcessing.current && !vigiaTimer.current) {
+            console.log("[Sidebar] Aguardando conexão PPPoE subir... Refresh em 15s.");
+            isProcessing.current = true;
+            vigiaTimer.current = setTimeout(async () => {
+              const newSteps = (await storage.getMigrationData())?.completedSteps || [];
+              if (newSteps.includes("check_online")) {
+                console.log("[Sidebar] Refresh cancelado: Cliente já está online.");
+                vigiaTimer.current = null;
+                isProcessing.current = false;
+                return;
+              }
+              const newRetry = (data.retryCount || 0) + 1;
+              console.log(`[Sidebar] Trava de segurança: incrementando retry para ${newRetry}/10`);
+              await updateData({ retryCount: newRetry });
+              window.location.reload();
+            }, 15000);
+          }
+        } else if (isEnabled && isMasterEnabled && !isProcessing.current && (activeScreen === "destino_servico" || activeScreen === "destino_fttx")) {
+          // Vai para a aba 1 (Informações Técnicas) via URL automaticamente se TL1 foi concluído ou ignorado (não Alcatel)
+
+          let targetUrl = "";
+          if (data.servicoIdDestino) {
+            targetUrl = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=1`;
+          } else {
+            const currentUrl = window.location.href;
+            const baseUrl = currentUrl.split('?')[0];
+            targetUrl = baseUrl + (baseUrl.endsWith('/') ? '?tab=1' : '/?tab=1');
+          }
+
+          // Anti-loop: Só redireciona se a URL for diferente da última tentada OU se passou mais de 5s
+          if (targetUrl && (lastRedirect.current.url !== targetUrl || Date.now() - lastRedirect.current.time > 5000)) {
+            console.log("[Sidebar] TL1 Concluído/Desnecessário. Indo para aba 1 verificar conexao...");
+            isProcessing.current = true;
+            lastRedirect.current = { url: targetUrl, time: Date.now() };
+            updateData({ checkOnlineStartTime: Date.now() });
+            window.location.href = targetUrl;
+          }
+        }
+      }
+
+      // Auto-retornar ao contrato na origem (.35) logo após cancelar se cairmos na página do cliente
+      if (isEnabled && isMasterEnabled && activeScreen === "origem_cliente" && (data.completedSteps || []).includes("cancel_contract") && !(data.completedSteps || []).includes("change_login") && data.loginOriginal) {
+        const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
+        const targetLink = findContractLink(links, data);
+
+        if (targetLink) {
+          const href = targetLink.getAttribute("href");
+          if (href) {
+            console.log("[SGP] Redirecionando automaticamente para alterar login...");
+            window.location.href = href + (href.endsWith("/") ? "login/change/" : "/login/change/");
+            clearInterval(interval);
+          }
+        }
+      }
+
+      // Auto-retornar ao contrato se cairmos na página do cliente mas já alteramos login (!deauth)
+      if (isEnabled && isMasterEnabled && activeScreen === "origem_cliente" && (data.completedSteps || []).includes("change_login") && !(data.completedSteps || []).includes("deauth_onu") && data.loginOriginal) {
+        const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
+        const targetLink = findContractLink(links, data);
+
+        if (targetLink) {
+          const href = targetLink.getAttribute("href");
+          if (href) {
+            console.log("[SGP] Voltando para o contrato automaticamente...");
+            window.location.href = href;
+            clearInterval(interval);
+          }
+        }
+      }
+
+      // Auto-deteção de conclusão na volta para a tela de serviço
+      if (isEnabled && isMasterEnabled && activeScreen === "destino_status_add" && data.status === "destino_ativando") {
+        handleActivate();
+        clearInterval(interval);
+      }
+
+      // Lógica de Título Dinâmico (Ajuda no controle visual das abas)
+      if (data.status !== "idle") {
+        const isDone = (data.completedSteps || []).includes("check_online");
+        const isBlocked = (data.retryCount || 0) >= 10;
+        let prefix = isDone ? "✅ CONCLUÍDO" : (isBlocked ? "❌ BLOQUEADO" : "⏳ MIGRANDO");
+
+        // NOVO: Verifica se está demorando muito no online (3 min)
+        if (!isDone && data.checkOnlineStartTime) {
+          const elapsedSeconds = (Date.now() - data.checkOnlineStartTime) / 1000;
+          if (elapsedSeconds > 180) {
+            prefix = "⚠️ ALERTA (3min+)";
+          }
+        }
+
+        const targetTitle = `${prefix}: ${data.loginOriginal || data.nomeCliente || "..."}`;
+        if (document.title !== targetTitle) {
+          document.title = targetTitle;
+        }
+      }
+      if (data.status?.startsWith("destino_") &&
+        activeScreen === "destino_servico" &&
+        !(data.completedSteps || []).includes("activate_client")) {
+        const statusEl = document.querySelector(SELECTORS.origem.serviceStatus);
+        const statusText = statusEl?.textContent?.trim().toLowerCase() || "";
+
+        // Verificação de status flexível (ativo ou em uso)
+        if (statusText.includes("ativo") || statusText.includes("uso")) {
+          console.log("[SGP] Serviço detectado como ATIVO/EM USO no destino. Preparando conclusão...");
+
+          const newSteps = Array.from(new Set([...data.completedSteps, "activate_client"])) as StepId[];
+          updateData({
+            status: "destino_ready",
+            completedSteps: newSteps,
+          });
+
+          if (isFullyAutomatic) {
+            toast.success("Cliente ONLINE! Clique em FINALIZAR para encerrar.", 8000);
+          }
+        }
+      }
+
+      // Unificação de telas que representam "estamos dentro do serviço no destino"
+      const isDentroDoServico = activeScreen === "destino_servico" ||
+        activeScreen === "destino_servico_info" ||
+        activeScreen === "destino_fttx";
+
+      if (isDentroDoServico) {
+        const pathSegments = window.location.pathname.split("/");
+        const internetIdx = pathSegments.indexOf("internet");
+        const serviceIdDestino = internetIdx !== -1 ? pathSegments[internetIdx + 1] : "";
+
+        // SÓ ATUALIZA SE O NOME OU LOGIN BATER (Validação de Identidade)
+        // Isso evita que uma aba de outro cliente aberta "sequestre" a migração atual
+        const pageText = document.body.innerText.toLowerCase();
+        const searchOrig = (data.loginOriginal || "").toLowerCase();
+        const searchName = (data.nomeCliente || "").toLowerCase();
+
+        const isCorrectClient = (searchOrig && pageText.includes(searchOrig)) ||
+          (searchName && searchName.length > 5 && pageText.includes(searchName));
+
+        if (isCorrectClient) {
+          // Se o ID na URL for diferente do guardado, mas o NOME bate, atualizamos o ID (Correção dinâmica)
+          if (serviceIdDestino && data.servicoIdDestino !== serviceIdDestino) {
+            console.log(`[Sidebar] ID de destino atualizado para o cliente atual: ${serviceIdDestino}`);
+            updateData({ servicoIdDestino: serviceIdDestino });
+          }
+
+          // Se estamos no serviço e o nome bate, o passo de encontrar cliente está definitivamente OK
+          if (!(data.completedSteps || []).includes("find_client_destino")) {
+            console.log("[Sidebar] Cliente identificado com sucesso no destino. Marcando passo...");
+            const newSteps = Array.from(new Set([...(data.completedSteps || []), "find_client_destino"])) as StepId[];
+            updateData({ completedSteps: newSteps, servicoIdDestino: serviceIdDestino });
+          }
+        }
+      }
+
+      if ((activeScreen === "destino_cliente_list" || activeScreen === "destino_cliente") && data.loginOriginal) {
+        // Soft Lock: Não entrar no contrato se já terminamos tudo (auth_onu feito)
+        if (!isProcessing.current && !(data.completedSteps || []).includes("auth_onu")) {
+          console.log("[Sidebar] Tentando entrar no contrato no destino (Necessário para ativação ou provisionamento)...");
+          // Busca primeiro por links de contrato (internet), depois por links de cliente (para entrar no dashboard)
+          let linkSelectors = [
+            'a[href*="/admin/servicos/internet/"]',
+            'a[href*="/admin/servicos/internet/detail/"]',
+            'a[href*="/admin/contrato/"]',
+            'a[href*="/admin/cadastro/contrato/"]',
+            'a[href*="/admin/cliente/"]',
+            'a[href*="/admin/cadastro/cliente/"]'
+          ];
+
+          let allLinks: HTMLElement[] = [];
+          for (const selector of linkSelectors) {
+            const found = Array.from(document.querySelectorAll(selector)) as HTMLElement[];
+            if (found.length > 0) {
+              allLinks = [...allLinks, ...found];
+            }
+          }
+
+          // Filtrar links duplicados por href
+          const seenHrefs = new Set();
+          const links = allLinks.filter(link => {
+            const href = link.getAttribute('href');
+            if (!href || seenHrefs.has(href)) return false;
+            // Evitar links de ação direta (como ativar/cancelar) para garantir que entramos na ficha técnica primeiro
+            if (href.includes("/status/add/") || href.includes("/change/") || href.includes("/delete/") || href.includes("/deauth/")) return false;
+            seenHrefs.add(href);
+            return true;
+          });
+
+          console.log(`[Sidebar] Encontrados ${links.length} links potenciais.`);
+          const targetLink = findContractLink(links, data);
+
+          if (targetLink) {
+            console.log("[SGP] Alvo encontrado para redirecionamento automático!");
+            isProcessing.current = true;
+
+            const href = targetLink.getAttribute("href");
+            if (href && !href.startsWith("javascript:")) {
+              console.log("[SGP] Redirecionando automaticamente para:", href);
+              window.location.href = href;
+            } else {
+              console.log("[SGP] Alvo possui link javascript ou requer clique. Usando ponte...");
+              const selector = targetLink.id ? `#${targetLink.id}` : 'a[href*="/admin/servicos/internet/"]';
+              sgp.clickInMainWorld(targetLink, selector);
+            }
+          } else if (links.length > 0) {
+            // Log opcional removido a pedido do usuário para manter console limpo
+          }
+        } else if (isProcessing.current) {
+          // Log discreto opcional para saber que está travado
+          // console.log("[Sidebar] Bloqueado por isProcessing.current");
+        }
+      }
+
+      // Automatizar provisionamento no destino (Seleção de OLT -> Busca de ONU)
+      // Soft Lock: Só provisiona se já tiver ativado o cliente
+      if ((activeScreen === "destino_servico" || activeScreen === "destino_servico_info") &&
+        (data.completedSteps || []).includes("activate_client") &&
+        !(data.completedSteps || []).includes("auth_onu")) {
+        const select = document.querySelector(SELECTORS.destino.oltSelect) as HTMLSelectElement;
+        const ajaxIndicator = document.querySelector("#ajax-indicator");
+        const isAjaxLoading = ajaxIndicator && (ajaxIndicator as HTMLElement).style.display !== "none";
+
+        if (select && data.oltNome && !isAjaxLoading && !isProcessing.current) {
+          // Verifica se a OLT selecionada no momento já bate com o nome coletado
+          const selectedText = (select.options[select.selectedIndex]?.text || "").toUpperCase();
+          const targetText = (data.oltNome || "").toUpperCase().trim();
+          const isOltCorrect = selectedText.includes(targetText);
+
+          if (!isOltCorrect) {
+            if (isFullyAutomatic) {
+              console.log("[Sidebar] Automação (Full): Nome da OLT não bate. Selecionando OLT correta...");
+              isProcessing.current = true;
+              sgp.autoSelectUnauthOnu(data).then(() => {
+                isProcessing.current = false;
+              });
+            }
+          } else {
+            // OLT já está certa e o AJAX parou. Tenta buscar a ONU na tabela automaticamente no Modo Putaria.
+            const table = document.querySelector(SELECTORS.destino.unauthTable);
+            if (table && isFullyAutomatic) {
+              console.log("[Sidebar] Automação (Full): OLT Correta. Buscando ONU na tabela...");
+              isProcessing.current = true;
+              sgp.searchAndClickOnu(data.serial).then(() => {
+                // Se clicou, a página vai mudar. Senão, liberamos a trava em 4s para novo check.
+                setTimeout(() => { isProcessing.current = false; }, 4000);
+              });
+            }
+          }
+        }
+      }
+
+      // Preenchimento automático no provisionamento (.53) - REMOVIDO DUPLICIDADE (Lógica agora unificada no bloco acima)
+
+      // Detectar status "Pendente" na origem e dar um "empurrão" (refresh)
+      if (activeScreen === "origem_servico" && (data.completedSteps || []).includes("change_login") && !(data.completedSteps || []).includes("deauth_onu")) {
+        const statusEl = document.querySelector(SELECTORS.origem.serviceStatus);
+        const statusText = statusEl?.textContent?.trim().toLowerCase();
+
+        if (statusText === "pendente") {
+          console.log("[Sidebar] Status detectado como PENDENTE. Aguardando atualização do SGP...");
+          // Se estiver pendente por mais de 5 segundos nesta tela, dá um refresh para forçar atualização
+          if (!window.hasOwnProperty('_pending_refresh_set')) {
+            (window as any)._pending_refresh_set = true;
+            toast.info("Serviço está PENDENTE. Atualizando página em 4s para sincronizar...", 4000);
+            setTimeout(() => {
+              window.location.reload();
+            }, 4000);
+          }
+        }
+      }
+
+      // AUTO-PRÓXIMO DA FILA: Redirecionamento da fila para o servidor .35
+      // Se estivermos no .35 e o descadastro (último passo da origem) foi concluído, 
+      // e o lock estiver livre (pós-reload), pula para o próximo cliente.
+      if (autoNextInQueue && window.location.host.includes("35") && (data.completedSteps || []).includes("deauth_onu" as StepId) && !isProcessing.current && queue && queue.length > 0 && queueIndex < queue.length - 1) {
+        handleNextInQueue();
+      }
+
+      // AUTO-CONFIRMAÇÃO: Se o modo estiver ativo e estivermos em uma tela de confirmação
+      if (autoConfirm && !isProcessing.current && data.status !== 'idle') {
+        if (screen === "origem_servico" && data.status === "collecting") {
+          if (!window.hasOwnProperty('_auto_confirm_timer')) {
+            (window as any)._auto_confirm_timer = true;
+            toast.info("Auto-Confirmando dados em 3s...", 3000);
+            setTimeout(() => {
+              delete (window as any)._auto_confirm_timer;
+              handleConfirmGathered();
+            }, 3000);
+          }
+        } else if (screen === "destino_auth_onu" && provisionCountdown === 0 && !(data.completedSteps || []).includes("auth_onu")) {
+          const btn = document.querySelector(SELECTORS.destinoAuth.btnCadastrar) as HTMLElement;
+          if (btn) {
+            console.log("[AutoConfirm] Clicando em Confirmar Cadastro...");
+            const completed = Array.from(new Set([...(data.completedSteps || []), "auth_onu"])) as StepId[];
+            updateData({
+              completedSteps: completed,
+              status: "destino_provisionando"
+            });
+          await clickOrSimulate(btn, "Confirmar Descadastro", "button.confirm, .swal2-confirm");
+          }
+        } else if (screen === "destino_ip_add" && data.ip && (data.completedSteps || []).includes("activate_client") && !(data.completedSteps || []).includes("set_fixed_ip")) {
+          // Auto-preenchimento de IP se estiver no modo auto-confirm
+          console.log("[AutoConfirm] Preenchendo IP Fixo...");
+          handleSetFixedIp();
+        } else if ((screen === "destino_servico" || screen === "destino_ip_add" || screen === "destino_servico_info") && autoConfirm && !isProcessing.current && (data.completedSteps || []).includes("activate_client") && (!data.ip || (data.completedSteps || []).includes("set_fixed_ip")) && !(data.completedSteps || []).includes("auth_onu")) {
+          // Após Ativar (e Setar IP se houver), inicia busca da OLT/Serial automaticamente
+          console.log("[AutoConfirm] Iniciando busca de OLT/Serial automaticamente...");
+          handleSearchOnu();
+        } else if ((screen === "destino_servico" || screen === "destino_ip_add" || screen === "destino_servico_info") && autoConfirm && !isProcessing.current && !(data.completedSteps || []).includes("activate_client")) {
+          // Auto-navegar para tela de Ativação no .53
+          const btn = document.querySelector('a[href*="/status/add/"]') as HTMLElement;
+          if (btn) {
+            console.log("[AutoConfirm] Navegando para Ativação...");
+          await clickOrSimulate(btn, "Confirmar Descadastro (OK)", "button.confirm, .swal2-confirm");
+          }
+        } else if (screen === "destino_status_add" && autoConfirm && !isProcessing.current && !(data.completedSteps || []).includes("activate_client")) {
+          // Auto-confirmar Ativação no .53
+          console.log("[AutoConfirm] Executando Ativação automática...");
+          handleActivate();
+        }
+      }
+
+
+    }, 500);
+
+    return () => clearInterval(interval);
+  }, [
+    isEnabled,
+    screen,
+    data.status,
+    data.loginOriginal,
+    data.completedSteps,
+    hasSignal,
+    provisionCountdown,
+    refreshCountdown,
+    isFullyAutomatic,
+    isSimulationMode,
+    isSgpLoadingPower,
+    handleCollectOnu,
+    handleCancel,
+    handleChangeLogin,
+    handleActivate,
+    handleOpenDestinoSearch,
+    updateData
+  ]);
+
+
+
+  const handleConfirmGathered = useCallback(async () => {
+    const serial = (data.serial || "").trim().toUpperCase();
+    const isFiberhome = serial.startsWith("FHTT") || serial.startsWith("NBEL");
+
+    const newSteps = Array.from(new Set([...data.completedSteps, "collect"])) as StepId[];
+
+    // Se for Fiberhome/NBEL, já marca o TL1 como concluído agora para evitar loops no destino
+    if (isFiberhome) {
+      newSteps.push("tl1");
+    }
+
+    await updateData({
+      status: "confirming",
+      completedSteps: Array.from(new Set(newSteps)) as StepId[],
+      timestamp: Date.now()
+    });
+  }, [data.serial, data.completedSteps, data.timestamp, updateData]);
+

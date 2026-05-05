@@ -40,13 +40,13 @@ export async function waitForText(selector: string, text: string, timeout = 5000
 /**
  * Clica em um elemento ou simula o clique se o modo simulação estiver ativo
  */
-async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null, actionName: string, selector?: string) {
+export async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null, actionName: string, selector?: string) {
   if (!el) return;
   const settings = await storage.getUiSettings();
-  
-  // Bloqueio Global: Se a extensão ou a automação estiverem desligadas, não clica em nada automaticamente
-  if (settings.isMasterEnabled === false || settings.isEnabled === false) {
-    console.log(`[SGP] Clique ignorado (Extensão/Automação OFF): ${actionName}`);
+
+  // Bloqueio Global: Apenas se a extensão estiver totalmente desligada (Master OFF)
+  if (settings.isMasterEnabled === false) {
+    console.log(`[SGP] Clique ignorado (Extensão MASTER OFF): ${actionName}`);
     return;
   }
 
@@ -302,13 +302,13 @@ export const sgp = {
       const currentData = await storage.getMigrationData();
       const serial = (currentData?.serial || "").toUpperCase();
       const isSensitiveModel = serial.startsWith("FHTT") || serial.startsWith("NBEL");
-      
-      const delay = isSensitiveModel ? 2500 : 800;
+
+      const delay = isSensitiveModel ? 1500 : 1000;
       console.log(`[SGP] Modelo detectado: ${isSensitiveModel ? "Sensível (FHTT/NBEL)" : "Normal"}. Delay de segurança: ${delay}ms`);
-      
+
       await new Promise((r) => setTimeout(r, delay));
       console.log("[SGP] Clicando em Descadastrar ONU...");
-      
+
       // Força o target para _self para evitar popups/abas novas que o SGP tenta abrir
       if (btn.tagName === 'A') (btn as HTMLAnchorElement).target = "_self";
 
@@ -554,21 +554,27 @@ export const sgp = {
 
       const serial = (data.serial || "").toUpperCase();
 
-      // 2. Seleção de Template
+      // 2. Seleção de Template (Prioridade p/ IDs conhecidos)
       let templateId = "";
       if (serial.startsWith("ALCL")) templateId = "1";
       else if (serial.startsWith("NBEL")) templateId = "100014";
       else if (serial.startsWith("FHTT")) templateId = "3";
 
       if (templateId) {
+        console.log("[SGP] Selecionando template por ID:", templateId);
         select2SetValue(SELECTORS.destinoAuth.template, templateId);
       } else if (data.templateNome) {
+        console.log("[SGP] Tentando selecionar template por nome:", data.templateNome);
         select2SetByText(SELECTORS.destinoAuth.template, data.templateNome);
       }
 
-      // 3. Modo de Acesso
-      let accessMode = (serial.startsWith("FHTT") || serial.startsWith("NBEL")) ? "1" : "2";
-      select2SetValue(SELECTORS.destinoAuth.mode, accessMode);
+      // 3. Modo de Acesso (2 = PPPoE/Router, 1 = Bridge para Fiberhome/NBEL)
+      // Pequeno delay pois a troca de template pode disparar AJAX que reseta o modo
+      await new Promise(r => setTimeout(r, 600));
+      const isFiberhome = serial.startsWith("FHTT") || serial.startsWith("NBEL");
+      const targetMode = isFiberhome ? "1" : "2";
+      console.log(`[SGP] Definindo Modo de Acesso como ${isFiberhome ? "Bridge (1)" : "Router/PPPoE (2)"}`);
+      select2SetValue(SELECTORS.destinoAuth.mode, targetMode);
 
       // 4. Autocomplete do Serviço (Login)
       const autocomplete = document.querySelector(SELECTORS.destinoAuth.serviceAutocomplete) as HTMLInputElement;
@@ -608,34 +614,42 @@ export const sgp = {
       for (const [selector, value] of Object.entries(fieldsMap)) {
         const el = document.querySelector(selector) as HTMLInputElement | HTMLSelectElement;
         if (el && value) {
-          el.value = (el instanceof HTMLInputElement && el.type === 'number' && (value.toLowerCase() === 'auto' || isNaN(Number(value)))) ? "0" : value;
-          el.dispatchEvent(new Event("input", { bubbles: true }));
-          el.dispatchEvent(new Event("change", { bubbles: true }));
-          if (selector.includes("channel") || el instanceof HTMLSelectElement) select2SetValue(selector, value);
+          const finalValue = (el instanceof HTMLInputElement && el.type === 'number' && (value.toLowerCase() === 'auto' || isNaN(Number(value)))) ? "0" : value;
+          
+          // Usar ponte para Select2 ou seletor de canal
+          if (selector.includes("channel") || el instanceof HTMLSelectElement || selector === SELECTORS.destinoAuth.ip) {
+            window.dispatchEvent(new CustomEvent('SGP_SELECT2_SET_VALUE', { 
+              detail: { selector, value: finalValue } 
+            }));
+          } else {
+            el.value = finalValue;
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
         }
       }
 
       // 6. Finalização e Clique
       setTimeout(async () => {
+        // Verifica se há algum erro visível antes de clicar
+        const errorMsg = document.querySelector(".alert-error, .alert-danger, .errorlist")?.textContent;
+        if (errorMsg) {
+          console.error("[SGP] Erro detectado no formulário:", errorMsg);
+          delete (window as any)._sgp_auth_filling;
+          return;
+        }
+
         const btn = document.querySelector(SELECTORS.destinoAuth.btnCadastrar) as HTMLElement;
         if (btn) {
           btn.style.display = "inline-block";
           btn.style.visibility = "visible";
-          btn.style.opacity = "1";
-
-          const wrapper = btn.closest(".form-actions, .submit-row, .add_content_buttons");
-          if (wrapper) (wrapper as HTMLElement).style.display = "block";
-
-          const settings = await storage.getUiSettings();
-          if (settings.isFullyAutomatic) {
-            console.log("[SGP] Clicando em Salvar...");
-            const selector = btn.id ? `#${btn.id}` : SELECTORS.destinoAuth.btnCadastrar;
-            sgp.clickInMainWorld(btn, selector);
-          }
+          btn.classList.remove("disabled", "hidden");
+          console.log("[SGP] Tentando Cadastrar/Salvar...");
+          await clickOrSimulate(btn, "Provisionar ONU", SELECTORS.destinoAuth.btnCadastrar);
         }
-        (window as any)._sgp_auth_filling = false;
+        delete (window as any)._sgp_auth_filling;
         resolve();
-      }, 1500);
+      }, 1200);
     });
   },
 
@@ -685,7 +699,7 @@ export const sgp = {
   autoSearchContract: (contractId: string, retry = 0) => {
     const input = document.querySelector("#id_clientebusca") as HTMLInputElement;
     const select = document.querySelector("#id_clientebuscatipo") as HTMLSelectElement;
-    
+
     // Se estiver no .35 e não achou os campos, tenta de novo algumas vezes (pode estar carregando via AJAX)
     if (!input && retry < 8 && window.location.host.includes("35")) {
       console.log(`[SGP] Buscador não encontrado. Tentando novamente em 400ms... (${retry + 1}/8)`);
@@ -699,7 +713,7 @@ export const sgp = {
       let targetValue = "login";
       if (options.includes("id")) targetValue = "id";
       else if (options.includes("contrato")) targetValue = "contrato";
-      
+
       select.value = targetValue;
       select.dispatchEvent(new Event("change", { bubbles: true }));
       // Tenta forçar via Select2 se estiver ativo
@@ -716,13 +730,13 @@ export const sgp = {
         // 3. Tenta encontrar e clicar no botão de busca OU selecionar no autocomplete (Polling)
         let foundAutocomplete = false;
         const maxAttempts = 15; // 15 * 200ms = 3 segundos
-        
+
         for (let i = 0; i < maxAttempts; i++) {
           await new Promise(r => setTimeout(r, 200));
-          
+
           const autocompleteItems = document.querySelectorAll(".ui-menu-item");
           if (autocompleteItems.length > 0) {
-            console.log(`[SGP] Autocomplete detectado na tentativa ${i+1}. Selecionando...`);
+            console.log(`[SGP] Autocomplete detectado na tentativa ${i + 1}. Selecionando...`);
             const firstItem = autocompleteItems[0].querySelector("div") || autocompleteItems[0];
             (firstItem as HTMLElement).click();
             foundAutocomplete = true;
