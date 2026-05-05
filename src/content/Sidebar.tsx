@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import "./sidebar.css";
 import { detectScreen } from "../lib/detect";
 import { storage, type UiSettings, type MigrationStats, type MigrationHistoryItem, type WorkMode } from "../lib/storage";
-import { sgp } from "../lib/sgp";
+import { sgp, clickOrSimulate } from "../lib/sgp";
 import { toast } from "../lib/toast";
 import { SELECTORS } from "../lib/selectors";
 import type { MigrationData, StepId } from "../types/migration";
