@@ -18,7 +18,9 @@ function App() {
     showWorkPace: false,
     disableAutoStartTimer: false,
     autoNextInQueue: false,
-    autoConfirm: false
+    autoConfirm: false,
+    currentMode: 'menu',
+    comodatoOption: null
   })
   const [clickCount, setClickCount] = useState(0)
 

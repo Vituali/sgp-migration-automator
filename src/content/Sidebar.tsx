@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import "./sidebar.css";
 import { detectScreen } from "../lib/detect";
-import { storage, type UiSettings, type MigrationStats, type MigrationHistoryItem } from "../lib/storage";
-import { sgp, clickOrSimulate } from "../lib/sgp";
+import { storage, type UiSettings, type MigrationStats, type MigrationHistoryItem, type WorkMode } from "../lib/storage";
+import { sgp } from "../lib/sgp";
 import { toast } from "../lib/toast";
 import { SELECTORS } from "../lib/selectors";
 import type { MigrationData, StepId } from "../types/migration";
@@ -12,6 +12,7 @@ import WorkPace from "./components/WorkPace";
 import { SidebarSettings } from "./components/SidebarSettings";
 import { SidebarHistory } from "./components/SidebarHistory";
 import { SidebarQueue } from "./components/SidebarQueue";
+import ComodatoModule from "../modules/comodato/ComodatoModule";
 
 const INITIAL_DATA: MigrationData = {
   loginOriginal: "",
@@ -89,11 +90,19 @@ const Sidebar: React.FC = () => {
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [isLinkedContractDetected, setIsLinkedContractDetected] = useState(false);
   const [currentServiceStatus, setCurrentServiceStatus] = useState("");
+  const [workMode, setWorkMode] = useState<WorkMode>('menu');
 
   const lastHref = React.useRef(window.location.href);
   const lastFinishedUrl = React.useRef<string | null>(null);
   const cachedTabId = React.useRef<number | null>(null);
   const lastRedirect = React.useRef({ url: '', time: 0 });
+
+  // Auto-minimizar no servidor .35 quando estiver no modo comodato
+  useEffect(() => {
+    if (workMode === 'comodato' && window.location.host.includes("35")) {
+      setIsMinimized(true);
+    }
+  }, [workMode]);
 
   const screen = detectScreen();
   const tl1Done = (data.completedSteps || []).includes("tl1");
@@ -128,6 +137,7 @@ const Sidebar: React.FC = () => {
       setAutoNextInQueue(!!uiSettings.autoNextInQueue);
       setAutoConfirm(!!uiSettings.autoConfirm);
       setShowDataPreview(!!uiSettings.showDataPreview);
+      setWorkMode(uiSettings.currentMode || 'menu');
 
       if (saved) {
         let baseData = { ...saved };
@@ -193,6 +203,7 @@ const Sidebar: React.FC = () => {
           setAutoNextInQueue(!!nextUi.autoNextInQueue);
           setAutoConfirm(!!nextUi.autoConfirm);
           setShowDataPreview(!!nextUi.showDataPreview);
+          setWorkMode(nextUi.currentMode || 'menu');
         }
       }
 
@@ -411,11 +422,21 @@ const Sidebar: React.FC = () => {
 
   const handleCancel = useCallback(async () => {
     if (isProcessing.current) return;
-    if (!(data.completedSteps || []).includes("cancel_contract")) {
+
+    const isAlreadyCancelled = (data.completedSteps || []).includes("cancel_contract");
+    const hasFidelidadeWarning = document.body.innerText.toLowerCase().includes("fidelidade") ||
+      document.body.innerText.toLowerCase().includes("plano de conta") ||
+      document.body.innerText.toLowerCase().includes("multa");
+
+    if (!isAlreadyCancelled || hasFidelidadeWarning) {
       isProcessing.current = true;
       console.log("[Sidebar] Preenchendo formulário de cancelamento...");
-      const newSteps = Array.from(new Set([...data.completedSteps, "cancel_contract"])) as StepId[];
-      await updateData({ completedSteps: newSteps });
+
+      const newSteps = Array.from(new Set([...(data.completedSteps || []), "cancel_contract"])) as StepId[];
+      if (!isAlreadyCancelled) {
+        await updateData({ completedSteps: newSteps });
+      }
+
       await sgp.cancelContract();
       // Não resetamos o lock pois a página deve recarregar
     }
@@ -630,7 +651,7 @@ const Sidebar: React.FC = () => {
 
         // 3. Bloqueia re-automação imediata se continuarmos na mesma página
         lastFinishedUrl.current = window.location.href;
-        
+
         // SÓ desativa se NÃO for automação total (no modo total queremos que continue pronto)
         if (!isFullyAutomatic) {
           setIsEnabled(false);
@@ -706,14 +727,14 @@ const Sidebar: React.FC = () => {
     const interval = setInterval(async () => {
       // 1. Lógica Global: Rodar apenas se habilitado
       if (!isMasterEnabled || !isEnabled) return;
-      
+
       const activeScreen = detectScreen();
 
       // NOVO: Bloqueio Global p/ Idle - Se não houver migração ativa, ignora toda a lógica de automação de passos
-      if (data.status === 'idle' && 
-          activeScreen !== "origem_servico" && 
-          activeScreen !== "origem_servico_list" &&
-          activeScreen !== "origem_cliente") {
+      if (data.status === 'idle' &&
+        activeScreen !== "origem_servico" &&
+        activeScreen !== "origem_servico_list" &&
+        activeScreen !== "origem_cliente") {
         return;
       }
       const path = window.location.pathname;
@@ -813,7 +834,7 @@ const Sidebar: React.FC = () => {
       }
 
       // NOVO: Auto-entrar no contrato após busca por ID/Contrato (.35)
-      if (activeScreen === "origem_servico_list" && !isProcessing.current) {
+      if (activeScreen === "origem_servico_list" && !isProcessing.current && workMode === "migration") {
         const urlParams = new URLSearchParams(window.location.search);
         const shouldAutoEnter = urlParams.get("ext_auto_enter") === "true";
         const searchId = urlParams.get("id") || urlParams.get("contrato");
@@ -825,7 +846,7 @@ const Sidebar: React.FC = () => {
           if (detailLinks.length === 1) {
             const targetLink = detailLinks[0];
             const row = targetLink.closest('tr');
-            
+
             // Verifica se este item específico na lista está offline
             const isOffline = isOfflineElement(row);
 
@@ -862,7 +883,7 @@ const Sidebar: React.FC = () => {
       }
 
       // NOVO: Auto-clicar na aba Contratos e entrar no contrato correto (.35)
-      if (activeScreen === "origem_cliente" && !isProcessing.current) {
+      if (activeScreen === "origem_cliente" && !isProcessing.current && workMode === "migration") {
         const urlParams = new URLSearchParams(window.location.search);
         const searchId = urlParams.get("id") || urlParams.get("contrato") || (data as any).searchContractId;
 
@@ -1027,10 +1048,18 @@ const Sidebar: React.FC = () => {
         clearInterval(interval);
       }
 
-      if (activeScreen === "origem_contrato_cancel" && data.status === "confirming" && !(data.completedSteps || []).includes("cancel_contract")) {
-        console.log("[Sidebar] Tela de cancelamento detectada. Disparando handleCancel...");
-        handleCancel();
-        clearInterval(interval);
+      if (activeScreen === "origem_contrato_cancel" && data.status === "confirming") {
+        const isAlreadyCancelled = (data.completedSteps || []).includes("cancel_contract");
+        const bodyTextLow = document.body.innerText.toLowerCase();
+        const hasFidelidadeWarning = bodyTextLow.includes("fidelidade") ||
+          bodyTextLow.includes("plano de conta") ||
+          bodyTextLow.includes("multa");
+
+        if (!isAlreadyCancelled || hasFidelidadeWarning) {
+          console.log("[Sidebar] Tela de cancelamento detectada (ou aviso de fidelidade). Disparando handleCancel...");
+          handleCancel();
+          clearInterval(interval);
+        }
       }
 
       if (activeScreen === "origem_login_change" && data.status === "confirming" && !(data.completedSteps || []).includes("change_login")) {
@@ -1926,7 +1955,7 @@ const Sidebar: React.FC = () => {
 
   const handleSetFixedIp = useCallback(async () => {
     if (isProcessing.current) return;
-    
+
     // Segurança: Garantir que o cliente já foi ativado antes de setar IP
     if (!(data.completedSteps || []).includes("activate_client")) {
       console.warn("[SGP] Tentativa de setar IP antes de ativar o cliente. Ignorado.");
@@ -2018,6 +2047,26 @@ const Sidebar: React.FC = () => {
   ];
 
   const isDestino = window.location.host.includes("53");
+
+  // Sincronização inteligente: Se chegamos em um passo avançado no destino, marca os anteriores como concluídos
+  if (isDestino && (data.completedSteps || []).length > 0) {
+    const lastDestinoStep = (data.completedSteps || []).reverse().find(id =>
+      id === "find_client_destino" || id === "activate_client" || id === "auth_onu" || id === "tl1" || id === "set_fixed_ip"
+    );
+
+    if (lastDestinoStep) {
+      const stepIndex = steps.findIndex(s => s.id === lastDestinoStep);
+      const prevStepsToMark = steps.slice(0, stepIndex).filter(s =>
+        (s.id === "find_client_destino" || s.id === "activate_client" || s.id === "auth_onu") &&
+        !(data.completedSteps || []).includes(s.id)
+      );
+
+      if (prevStepsToMark.length > 0) {
+        const updatedSteps = Array.from(new Set([...(data.completedSteps || []), ...prevStepsToMark.map(s => s.id)])) as StepId[];
+        updateData({ completedSteps: updatedSteps });
+      }
+    }
+  }
 
   // Cálculo inteligente da etapa atual (Andamento ⏳)
   let currentStepId = steps.find((s) => !(data.completedSteps || []).includes(s.id))?.id;
@@ -2226,6 +2275,93 @@ const Sidebar: React.FC = () => {
         )}
 
         <div className="sgp-sidebar-content">
+          {workMode === 'menu' && (
+            <div className="sgp-menu animate-fade" style={{ padding: '20px 12px' }}>
+              <div style={{ textAlign: 'center', marginBottom: 24 }}>
+                <h3 style={{ margin: 0, color: 'var(--sgp-accent)', fontSize: '1.2rem', fontWeight: '800' }}>NEXUS SGP</h3>
+                <p style={{ margin: '4px 0 0 0', opacity: 0.6, fontSize: '0.75rem' }}>Selecione o módulo de trabalho</p>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <button
+                  className="sgp-btn sgp-btn-primary"
+                  style={{
+                    height: 80,
+                    fontSize: '0.95rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    background: 'linear-gradient(135deg, var(--sgp-accent), #74c7ec)',
+                    color: '#11111b',
+                    fontWeight: 'bold',
+                    boxShadow: '0 4px 15px rgba(137, 180, 250, 0.2)'
+                  }}
+                  onClick={async () => {
+                    setWorkMode('migration');
+                    await storage.setUiSettings({ currentMode: 'migration' });
+                  }}
+                >
+                  <span style={{ fontSize: '1.5rem' }}>🚀</span>
+                  Migração de Login (.35 ➔ .53)
+                </button>
+
+                <button
+                  className="sgp-btn sgp-btn-secondary"
+                  style={{
+                    height: 80,
+                    fontSize: '0.95rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    background: 'rgba(255,255,255,0.05)',
+                    border: '1px solid rgba(255,255,255,0.1)'
+                  }}
+                  onClick={async () => {
+                    setWorkMode('comodato');
+                    await storage.setUiSettings({ currentMode: 'comodato' });
+                  }}
+                >
+                  <span style={{ fontSize: '1.5rem' }}>📦</span>
+                  Cadastrador de Comodato
+                </button>
+              </div>
+
+              <div style={{ marginTop: 32, padding: 12, borderRadius: 8, background: 'rgba(0,0,0,0.2)', fontSize: '0.75rem', opacity: 0.8, textAlign: 'center' }}>
+                💡 Você pode alternar entre os módulos a qualquer momento através do menu.
+              </div>
+            </div>
+          )}
+
+          {workMode === 'comodato' && (
+            <ComodatoModule setWorkMode={setWorkMode} screen={screen} />
+          )}
+
+          {workMode === 'migration' && (
+            <>
+              <div className="sgp-migration-module animate-fade">
+              {/* Cabeçalho do Módulo de Migração */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 12px 16px 12px' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: 'bold', color: 'var(--sgp-accent)', opacity: 0.8, textTransform: 'uppercase', letterSpacing: '1px' }}>
+                  🚀 Módulo: Migração
+                </span>
+                {data.status === 'idle' && (
+                  <button 
+                    className="sgp-btn sgp-btn-secondary" 
+                    style={{ padding: '4px 8px', fontSize: '0.65rem', width: 'auto', background: 'rgba(255,255,255,0.05)', opacity: 0.6 }}
+                    onClick={async () => {
+                      setWorkMode('menu');
+                      await storage.setUiSettings({ currentMode: 'menu' });
+                    }}
+                  >
+                    Mudar Módulo
+                  </button>
+                )}
+              </div>
+
           {screen !== 'destino_auth_onu' && (
             <div className="sgp-counter-card animate-fade">
               <div className="sgp-counter-title">Migrações Concluídas</div>
@@ -2430,6 +2566,7 @@ const Sidebar: React.FC = () => {
           {isStepsVisible && (
             <StepList steps={steps} completedSteps={data.completedSteps} currentStepId={currentStep} onToggleStep={handleToggleStep} />
           )}
+          </div>
 
           <div style={{ marginTop: 24 }} className="animate-fade">
             {screen === "origem_cliente" && data.status !== "idle" && (
@@ -2600,32 +2737,34 @@ const Sidebar: React.FC = () => {
             )}
 
             {screen === "origem_onu_edit" && (
-              <div className="sgp-card animate-fade" style={{ border: '1px solid var(--sgp-accent)', background: 'rgba(255, 255, 255, 0.05)' }}>
-                <div className="sgp-card-title" style={{ fontSize: '0.8rem', opacity: 0.8 }}>⚡ PROCESSANDO EDIÇÃO</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '8px 0' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem' }}>
-                    <span className="sgp-spin">📡</span> Pegando informações...
+              <>
+                <div className="sgp-card animate-fade" style={{ border: '1px solid var(--sgp-accent)', background: 'rgba(255, 255, 255, 0.05)' }}>
+                  <div className="sgp-card-title" style={{ fontSize: '0.8rem', opacity: 0.8 }}>⚡ PROCESSANDO EDIÇÃO</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '8px 0' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem' }}>
+                      <span className="sgp-spin">📡</span> Pegando informações...
+                    </div>
+                    {(data.completedSteps || []).includes("edit_onu") && (
+                      <>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem', color: '#a6e3a1' }}>
+                          <span>✅</span> Informações salvas!
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem', opacity: 0.7 }}>
+                          <span className="sgp-spin">⏳</span> Fechando e voltando...
+                        </div>
+                      </>
+                    )}
                   </div>
-                  {(data.completedSteps || []).includes("edit_onu") && (
-                    <>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem', color: '#a6e3a1' }}>
-                        <span>✅</span> Informações salvas!
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem', opacity: 0.7 }}>
-                        <span className="sgp-spin">⏳</span> Fechando e voltando...
-                      </div>
-                    </>
-                  )}
-                </div>
 
-                <button
-                  className="sgp-btn sgp-btn-secondary"
-                  style={{ marginTop: 8, fontSize: '0.8rem', padding: '8px' }}
-                  onClick={() => (window.location.href = `http://201.158.20.35:8000/admin/servicos/internet/${data.servicoIdOrigem}/`)}
-                >
-                  ⬅ Cancelar e Voltar
-                </button>
-              </div>
+                  <button
+                    className="sgp-btn sgp-btn-secondary"
+                    style={{ marginTop: 8, fontSize: '0.8rem', padding: '8px' }}
+                    onClick={() => (window.location.href = `http://201.158.20.35:8000/admin/servicos/internet/${data.servicoIdOrigem}/`)}
+                  >
+                    ⬅ Cancelar e Voltar
+                  </button>
+                </div>
+              </>
             )}
 
             {screen === "origem_login_change" && (
@@ -3010,7 +3149,7 @@ const Sidebar: React.FC = () => {
             )}
 
             {/* Link de emergência para limpar dados (sempre visível no rodapé mas discreto se não estiver online) */}
-            {!(data.completedSteps || []).includes("check_online") && data.status !== 'idle' && !window.location.host.includes("53") && (
+            {workMode === 'migration' && !(data.completedSteps || []).includes("check_online") && data.status !== 'idle' && !window.location.host.includes("53") && (
               <button
                 className="sgp-btn sgp-btn-secondary"
                 style={{ marginTop: 32, opacity: 0.5, fontSize: '0.7rem' }}
@@ -3020,7 +3159,9 @@ const Sidebar: React.FC = () => {
               </button>
             )}
 
-          </div>
+                </div>
+              </>
+            )}
         </div>
 
         <div

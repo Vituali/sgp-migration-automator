@@ -15,6 +15,7 @@ export type SGPScreen =
   | "destino_cliente" // .53 /admin/cadastro/cliente/ ou /admin/cliente/
   | "destino_ip_add" // .53 /admin/servicos/internet/<ID>/ip/add/
   | "origem_cliente" // .35 /admin/cadastro/cliente/<ID>/
+  | "comodato_add"
   | "unknown";
 
 export function detectScreen(): SGPScreen {
@@ -38,6 +39,8 @@ export function detectScreen(): SGPScreen {
   }
 
   if (isDestino) {
+    if (path.includes("/djadmin/") && window.location.search.includes("extra=estoque/comodato/add")) return "comodato_add";
+    
     if (path.includes("/status/add/")) return "destino_status_add";
     if (path.includes("/tl1/cmd/")) return "destino_onu_tl1";
     if (path.includes("/auth/onu/")) return "destino_auth_onu";

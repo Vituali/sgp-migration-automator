@@ -4,6 +4,8 @@ const getTabKey = (tabId: number) => `sgp_migration_${tabId}`;
 const MIGRATION_COUNT = 'sgp_migration_count';
 const UI_SETTINGS = 'sgp_ui_settings';
 
+export type WorkMode = 'migration' | 'comodato' | 'menu';
+
 export interface UiSettings {
   isStepsVisible: boolean;
   isStatusVisible: boolean;
@@ -13,12 +15,14 @@ export interface UiSettings {
   isFullyAutomatic: boolean;
   isDeveloperMode: boolean;
   isSimulationMode: boolean;
-  showDataPreview: boolean; // NOVO
-  disableOltAltoAlert: boolean; // NOVO
-  showWorkPace: boolean; // NOVO
-  disableAutoStartTimer: boolean; // NOVO
-  autoNextInQueue: boolean; // NOVO
-  autoConfirm: boolean; // NOVO
+  showDataPreview: boolean; 
+  disableOltAltoAlert: boolean; 
+  showWorkPace: boolean; 
+  disableAutoStartTimer: boolean; 
+  autoNextInQueue: boolean; 
+  autoConfirm: boolean; 
+  currentMode: WorkMode;
+  comodatoOption: string | null;
 }
 
 export interface MigrationStats {
@@ -122,7 +126,9 @@ export const storage = {
       showWorkPace: false,
       disableAutoStartTimer: false,
       autoNextInQueue: false,
-      autoConfirm: false
+      autoConfirm: false,
+      currentMode: 'menu' as WorkMode,
+      comodatoOption: null
     };
     return { ...defaults, ...(result[UI_SETTINGS] as UiSettings | undefined) };
   },
