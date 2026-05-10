@@ -42,6 +42,12 @@ export interface MigrationData {
   searchContractId?: string; // ID temporário usado para busca e navegação automática
   migrationQueue?: string[]; // Lista de contratos para migração em lote
   currentQueueIndex?: number; // Índice atual na fila
+  contratoInfoOrigem?: {
+    plano: string;
+    login: string;
+    valor: string;
+    id: string;
+  };
 }
 
 export type MigrationStatus = 

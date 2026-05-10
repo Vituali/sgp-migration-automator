@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { storage } from '../../lib/storage';
 import { toast } from '../../lib/toast';
+import { sgp } from '../../lib/sgp';
 
 interface ComodatoModuleProps {
   setWorkMode: (mode: 'menu' | 'migration' | 'comodato') => void;
@@ -10,13 +11,81 @@ interface ComodatoModuleProps {
 export const ComodatoModule: React.FC<ComodatoModuleProps> = ({ setWorkMode, screen }) => {
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
 
+  const [isAutomating, setIsAutomating] = useState(false);
+  const [uiSettings, setUiSettings] = useState<any>(null);
+  const [collectedData, setCollectedData] = useState<any>(null);
+
   useEffect(() => {
+    storage.getMigrationData().then(data => {
+      if (data) setCollectedData(data);
+    });
+    
     storage.getUiSettings().then(settings => {
+      setUiSettings(settings);
       if (settings.comodatoOption) {
         setSelectedOption(settings.comodatoOption);
       }
     });
   }, []);
+
+  // Monitor de Automação Full
+  useEffect(() => {
+    if (!uiSettings?.isFullyAutomatic || !uiSettings?.isEnabled || !uiSettings?.isMasterEnabled || isAutomating) return;
+
+    const runAutomation = async () => {
+      // SÓ EXECUTA NO .53
+      if (!window.location.host.includes("53")) return;
+
+      // 1. Se estiver na lista de clientes (resultado da busca)
+      if (screen === 'unknown' && window.location.pathname.includes('/admin/cliente/list/')) {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('cpf') || urlParams.get('documento')) {
+          const links = Array.from(document.querySelectorAll('a[href*="/contratos/"]')) as HTMLAnchorElement[];
+          if (links.length === 1) {
+            console.log("[Comodato] Apenas um cliente encontrado. Entrando...");
+            setIsAutomating(true);
+            links[0].click();
+          }
+        }
+      }
+
+      // 2. Se estiver na aba de contratos do cliente
+      if (screen === 'unknown' && (window.location.pathname.includes('/contratos/') || window.location.pathname.includes('/edit/'))) {
+        const btnVendas = document.getElementById('vendasdo');
+        if (btnVendas && !window.location.pathname.includes('/vendas/')) {
+          console.log("[Comodato] Entrando na aba Comodato/Venda...");
+          setIsAutomating(true);
+          btnVendas.click();
+        }
+      }
+
+      // 3. Se estiver na aba de vendas (/vendas/)
+      if (window.location.pathname.includes('/vendas/')) {
+        const btnCadastrar = document.querySelector('a.button.green.kitinstalacao_choice') as HTMLElement;
+        if (btnCadastrar) {
+          console.log("[Comodato] Iniciando novo cadastro...");
+          setIsAutomating(true);
+          btnCadastrar.click();
+        }
+      }
+
+      // 4. Se estiver na tela de ADD Comodato
+      if (screen === 'comodato_add') {
+        if ((window as any)._comodato_filled) return;
+        (window as any)._comodato_filled = true;
+
+        console.log("[Comodato] Tela de cadastro detectada. Aguardando carregamento dos scripts...");
+        setIsAutomating(true);
+        
+        // Aguarda 1.5s para garantir que Select2 e outros scripts do Django carreguem
+        setTimeout(() => {
+          handleFillComodato();
+        }, 1500);
+      }
+    };
+
+    runAutomation();
+  }, [screen, uiSettings, isAutomating]);
 
   const handleSelectOption = async (id: string) => {
     setSelectedOption(id);
@@ -43,29 +112,99 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({ setWorkMode, scr
   };
 
   const handleStartComodato = async () => {
-    const tabVendas = document.getElementById('vendasdo') as HTMLAnchorElement;
-    if (tabVendas) {
-      tabVendas.click();
-    } else {
-      toast.error('Aba "Comodato / Venda" não encontrada na página.');
+    const isOrigem = window.location.host.includes("35");
+    if (!isOrigem) {
+      toast.error('Este botão deve ser usado no SGP .35');
       return;
     }
 
+    toast.info('Coletando dados do cliente...');
+    const collected = await sgp.collectServiceData();
+    
+    // Se estivermos na aba vendas, o collected.contratoInfoOrigem pode estar incompleto, 
+    // mas temos login e contratoIdOrigem básicos.
+    if (!collected.contratoInfoOrigem && collected.loginOriginal) {
+      collected.contratoInfoOrigem = {
+        plano: "Vindo da Aba Vendas (.35)",
+        login: collected.loginOriginal,
+        valor: "---",
+        id: collected.contratoIdOrigem || "---"
+      };
+    }
+
+    // Se o nome não foi coletado ou veio sujo (ex: Inviabilizados), tenta pegar de elementos mais específicos
+    if (!collected.nomeCliente || collected.nomeCliente.toLowerCase().includes('inviabilizados')) {
+       const selectors = ['.box-title', 'h1.page-header', '#id_cliente_descr', '.nome_cliente b'];
+       for (const sel of selectors) {
+         const el = document.querySelector(sel) as HTMLElement;
+         if (el) {
+           let val = el.innerText.trim();
+           val = val.split('-').pop()?.trim() || val;
+           if (val && val.length > 3 && !val.toLowerCase().includes('inviabilizados')) {
+             collected.nomeCliente = val;
+             break;
+           }
+         }
+       }
+    }
+
+    // Salva no storage, mas força status IDLE para o módulo de migração não ativar por engano
+    const comodatoData = {
+      ...collected,
+      status: 'idle' as const, 
+    };
+    await storage.setMigrationData(comodatoData as any);
+
+    if (!collected.documentoCliente && !collected.loginOriginal) {
+      toast.error('Não foi possível identificar o documento ou login do cliente.');
+      return;
+    }
+
+    // Lógica idêntica à migração: Prioriza Documento -> Login
+    let search = "";
+    const rawDoc = (collected.documentoCliente || "").trim();
+    const rawLogin = (collected.loginOriginal || "").trim();
+
+    // Regex rigoroso para CPF/CNPJ
+    const cpfMatch = rawDoc.match(/(\d{3}[.\-\s]?\d{3}[.\-\s]?\d{3}[.\-\s]?\d{2})|(\d{2}[.\-\s]?\d{3}[.\-\s]?\d{3}[.\-\s]?\d{4}[.\-\s]?\d{2})/);
+    
+    if (cpfMatch) {
+      search = cpfMatch[0].replace(/\D/g, "");
+    } else if (rawDoc.length >= 11 && /^\d+$/.test(rawDoc)) {
+      search = rawDoc;
+    } else if (rawLogin) {
+      search = rawLogin.split(/\s+/)[0].replace(/[:]/g, "").trim();
+    }
+
+    if (!search) {
+      toast.error('Não foi possível identificar documento ou login para busca.');
+      return;
+    }
+
+    const baseUrlDestino = "http://201.158.20.53:8000";
+    toast.info(`Buscando cliente "${search}" no .53...`);
+    
     try {
-      const btnCadastrar = await waitForElement('a.button.green.kitinstalacao_choice', 5000);
-      
-      // Em vez de clicar, vamos extrair o cliente_id e ir direto para a página de adição de comodato
-      const onclickAttr = btnCadastrar.getAttribute('onclick');
-      const match = onclickAttr?.match(/cliente_id=(\d+)/);
-      
-      if (match && match[1]) {
-        toast.success('Redirecionando para a página de Comodato...');
-        window.location.href = `http://201.158.20.53:8000/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${match[1]}`;
+      const clientIdDestino = await sgp.findClientViaAutocomplete(
+        search, 
+        baseUrlDestino, 
+        collected.nomeCliente, 
+        collected.documentoCliente
+      );
+
+      if (clientIdDestino) {
+        toast.success('Cliente encontrado no .53!');
+        const urlDestino = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${clientIdDestino}`;
+        chrome.runtime.sendMessage({ type: "OPEN_TAB", url: urlDestino, active: true });
       } else {
-        toast.error('Não foi possível extrair o ID do cliente.');
+        toast.info('Abrindo busca direta no .53...');
+        // Fallback: Busca por CPF/CNPJ no campo correto (cpf) para garantir que o SGP filtre
+        const urlFallback = `${baseUrlDestino}/admin/cliente/list/?cpf=${search}&botao_consulta=Consultar`;
+        chrome.runtime.sendMessage({ type: "OPEN_TAB", url: urlFallback, active: true });
       }
-    } catch (e) {
-      toast.error('O carregamento demorou muito. Verifique a tela.');
+    } catch (err) {
+      console.error("Erro na busca de comodato:", err);
+      toast.error('Erro ao tentar buscar cliente no .53');
     }
   };
 
@@ -180,8 +319,39 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({ setWorkMode, scr
       }
     }
 
+    // --- LÓGICA DE FINALIZAÇÃO (PÓS-PREENCHIMENTO) ---
     if (!hasErrors) {
-      toast.success('Campos preenchidos! Escolha o contrato (se necessário) e clique em Salvar.');
+      toast.success('Campos preenchidos! Escolha o contrato e clique em Salvar.');
+      
+      // Se for Full Auto, tenta selecionar o contrato e salvar sozinho
+      if (uiSettings?.isFullyAutomatic) {
+        // Delay maior para garantir que todas as linhas (se houver mais de uma) foram processadas
+        setTimeout(() => {
+          const contratoSelect = doc.getElementById('id_contrato') as HTMLSelectElement;
+          if (contratoSelect) {
+            const opts = Array.from(contratoSelect.options).filter(o => o.value !== "");
+            
+            if (opts.length === 1) {
+              console.log("[Comodato] Apenas 1 contrato encontrado. Selecionando e Salvando...");
+              contratoSelect.value = opts[0].value;
+              contratoSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+              // Sincroniza visual do Select2 se existir
+              const container = doc.getElementById('select2-id_contrato-container');
+              if (container) {
+                container.textContent = opts[0].text;
+                container.title = opts[0].text;
+              }
+
+              setTimeout(() => {
+                handleSaveComodato();
+              }, 1000);
+            } else if (opts.length > 1) {
+              toast.info('Selecione o contrato manualmente (múltiplos encontrados).');
+            }
+          }
+        }, 1000);
+      }
     }
   };
 
@@ -244,24 +414,110 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({ setWorkMode, scr
         </div>
 
         <div style={{ marginTop: '24px' }}>
-          <h4 style={{ margin: '0 0 12px 0', fontSize: '0.85rem', color: 'var(--sgp-text-muted)' }}>2. Iniciar Processo</h4>
-          <button 
-            className={`sgp-btn ${selectedOption ? 'sgp-btn-success' : 'sgp-btn-secondary'}`}
-            disabled={!selectedOption}
-            onClick={handleStartComodato}
-            style={{ 
-              width: '100%', 
-              padding: '12px', 
-              fontSize: '0.95rem', 
-              fontWeight: 'bold',
-              opacity: selectedOption ? 1 : 0.5
-            }}
-          >
-            {selectedOption ? '🚀 Acessar Tela de Cadastro' : 'Selecione um equipamento primeiro'}
-          </button>
+          <h4 style={{ margin: '0 0 12px 0', fontSize: '0.85rem', color: 'var(--sgp-text-muted)' }}>2. Processo de Cadastro</h4>
+          
+          {/* Botão para QUEM ESTÁ NO .35 (Origem) */}
+          {window.location.host.includes("35") && (
+            <button 
+              className={`sgp-btn ${selectedOption ? 'sgp-btn-success' : 'sgp-btn-secondary'}`}
+              disabled={!selectedOption}
+              onClick={handleStartComodato}
+              style={{ 
+                width: '100%', 
+                padding: '12px', 
+                fontSize: '0.95rem', 
+                fontWeight: 'bold',
+                opacity: selectedOption ? 1 : 0.5
+              }}
+            >
+              {selectedOption ? '🚀 Abrir Cadastro no .53' : 'Selecione um equipamento primeiro'}
+            </button>
+          )}
+
+          {/* Botões para QUEM ESTÁ NO .53 (Destino) */}
+          {window.location.host.includes("53") && (
+            <>
+              {/* Caso 1: Está na lista de clientes (resultado da busca) */}
+              {window.location.pathname.includes("/admin/cliente/list/") && (
+                <button 
+                  className="sgp-btn sgp-btn-success"
+                  onClick={() => {
+                    const firstClient = document.querySelector('a[href*="/contratos/"]') as HTMLAnchorElement;
+                    if (firstClient) firstClient.click();
+                    else toast.error('Nenhum cliente encontrado na lista.');
+                  }}
+                  style={{ width: '100%', padding: '12px', fontWeight: 'bold' }}
+                >
+                  🚀 Entrar no Cliente Encontrado
+                </button>
+              )}
+
+              {/* Caso 2: Está na tela do cliente (/edit/ ou /contratos/) mas não na aba de vendas */}
+              {(window.location.pathname.includes("/edit/") || window.location.pathname.includes("/contratos/")) && !window.location.pathname.includes("/vendas/") && (
+                <button 
+                  className="sgp-btn sgp-btn-success"
+                  onClick={async () => {
+                    const btnVendas = document.getElementById('vendasdo');
+                    if (btnVendas) btnVendas.click();
+                    else toast.error('Aba Comodato/Venda não encontrada.');
+                  }}
+                  style={{ width: '100%', padding: '12px', fontWeight: 'bold' }}
+                >
+                  🚀 Abrir Aba Comodato/Venda
+                </button>
+              )}
+
+              {/* Caso 3: Já está na aba de vendas (/vendas/) e precisa abrir o cadastro novo */}
+              {window.location.pathname.includes("/vendas/") && (
+                <button 
+                  className="sgp-btn sgp-btn-success"
+                  onClick={async () => {
+                    const btnCadastrar = await waitForElement('a.button.green.kitinstalacao_choice', 3000);
+                    if (btnCadastrar) {
+                      const onclickAttr = btnCadastrar.getAttribute('onclick');
+                      const match = onclickAttr?.match(/cliente_id=(\d+)/);
+                      if (match && match[1]) {
+                        window.location.href = `http://201.158.20.53:8000/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${match[1]}`;
+                      } else {
+                        btnCadastrar.click();
+                      }
+                    } else {
+                      toast.error('Botão de Novo Cadastro não encontrado.');
+                    }
+                  }}
+                  style={{ width: '100%', padding: '12px', fontWeight: 'bold' }}
+                >
+                  🚀 Iniciar Novo Cadastro
+                </button>
+              )}
+            </>
+          )}
         </div>
 
-        {screen !== 'comodato_add' && (
+        {/* --- TRADUTOR DE CONTRATO (COMPARAÇÃO .35 vs .53) --- */}
+        {window.location.host.includes("53") && window.location.pathname.includes("/admin/cliente/list/") && collectedData?.contratoInfoOrigem && (
+          <div style={{ marginTop: '24px', padding: '12px', background: 'rgba(137, 180, 250, 0.1)', borderRadius: '8px', border: '1px solid rgba(137, 180, 250, 0.3)' }}>
+            <h4 style={{ margin: '0 0 10px 0', fontSize: '0.85rem', color: 'var(--sgp-accent)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              🔍 Tradutor de Contrato (.35)
+            </h4>
+            <div style={{ fontSize: '0.8rem', color: 'var(--sgp-text-muted)', lineHeight: '1.4' }}>
+              <div style={{ marginBottom: '4px' }}>
+                <b style={{ color: '#fff' }}>Plano:</b> {collectedData.contratoInfoOrigem.plano}
+              </div>
+              <div style={{ marginBottom: '4px' }}>
+                <b style={{ color: '#fff' }}>Login:</b> <span style={{ color: 'var(--sgp-accent)' }}>{collectedData.contratoInfoOrigem.login}</span>
+              </div>
+              <div>
+                <b style={{ color: '#fff' }}>Valor:</b> R$ {collectedData.contratoInfoOrigem.valor}
+              </div>
+            </div>
+            <div style={{ marginTop: '10px', fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', fontStyle: 'italic', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '8px' }}>
+              Dica: Compare o <b>Login</b> acima com o que aparece na lista ao lado para entrar no contrato correto.
+            </div>
+          </div>
+        )}
+
+        {(window.location.pathname.includes("/contratos/") || window.location.pathname.includes("/vendas/")) && (
           <div style={{ marginTop: '24px' }}>
             <h4 style={{ margin: '0 0 12px 0', fontSize: '0.85rem', color: 'var(--sgp-text-muted)' }}>3. Finalizar (Após Salvar)</h4>
             <button 

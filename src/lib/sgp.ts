@@ -81,11 +81,25 @@ const cleanName = (raw: string): string => {
   name = name.replace(/Cliente\s*(ID)?[:]?\s*\d+\s*[:]?\s*/i, "");
   // Remove quebras de linha e excesso de espaços
   name = name.replace(/\r?\n|\r/g, " ").replace(/\s+/g, " ");
-  // Captura apenas o que vem antes de CPF/CNPJ, Contratos, etc
-  name = name.split(/CPF\/CNPJ|Documento:|Contratos|Endereço|Contatos|Ativos:/i)[0];
+  // Remove labels que costumam aparecer ANTES do nome
+  name = name.replace(/Nome\/Razão\s*Social|Serviço\s*[:|-]?|Servico\s*[:|-]?/i, "");
+  
+  // Captura apenas o que vem antes de labels que costumam aparecer DEPOIS do nome
+  name = name.split(/CPF\/CNPJ|Documento:|Contratos|Endereço|Contatos|Ativos:|Inviabilizados|Cancelados|Opções|IDContrato|IDCliente/i)[0];
+
   // Remove prefixos e colons soltos
-  name = name.replace(/Nome\/Razão\s*Social/i, "");
-  name = name.replace(/^[\s:]+/, "");
+  name = name.replace(/^[\s:-]+/, "");
+  
+  // Se o resultado contiver palavras de sistema sozinhas ou termos de busca do SGP, limpa
+  const systemWords = [
+    'inviabilizados', 'ativos', 'serviço', 'servico', 'contratos', 'opções', 
+    'internet', 'venda', 'vendas', 'tipo', 'idcontrato', 'idcliente', 'nome', 
+    'razãosocial', 'telefone', 'email', 'observação', 'login'
+  ];
+  if (systemWords.some(word => name.toLowerCase().trim() === word) || name.length < 2) {
+    return "";
+  }
+
   return name.trim();
 };
 
@@ -105,32 +119,96 @@ export const sgp = {
       nomeCliente: "",
     };
 
-    // Tentar capturar o nome de forma mais precisa
-    const allLabels = Array.from(document.querySelectorAll('td, span, b, label'));
-    const nameLabel = allLabels.find(el => el.textContent?.includes("Nome/Razão Social"));
+    // Tentar capturar o nome via label direta (mais seguro para evitar dashboards)
+    const allLabels = Array.from(document.querySelectorAll('td, span, b, label, div'));
+    const nameLabel = allLabels.find(el => {
+      const text = el.textContent || "";
+      // Evita elementos que contém muitos labels de busca juntos (comum em formulários de busca)
+      return text.includes("Nome/Razão Social") && !text.includes("IDContrato") && !text.includes("IDCliente");
+    });
     if (nameLabel) {
       const parent = nameLabel.closest('tr') || nameLabel.parentElement;
-      const raw = parent?.querySelector('td:last-child, span, b')?.textContent || "";
-      data.nomeCliente = cleanName(raw);
+      if (parent) {
+        // Pega todo o texto do elemento pai e extrai o que vem depois do label
+        const fullText = parent.textContent || "";
+        const match = fullText.match(/Nome\/Razão\s*Social\s*:\s*([^|]+)/i);
+        if (match && match[1]) {
+          data.nomeCliente = cleanName(match[1]);
+        }
+      }
+    }
+    
+    // --- COLETA ADICIONAL PARA COMODATO (Aba Vendas) ---
+    if (window.location.pathname.includes('/vendas/')) {
+      const salesRow = Array.from(document.querySelectorAll('tr')).find(r => r.textContent?.includes("Opções") && r.textContent?.includes("Ativo"));
+      if (salesRow) {
+        // O login do cliente no SGP costuma estar dentro de um link que leva ao serviço
+        const loginLink = salesRow.querySelector('a[href*="/servicos/internet/"]') as HTMLAnchorElement;
+        if (loginLink) {
+          data.loginOriginal = loginLink.textContent?.trim() || "";
+        }
+        
+        const cells = Array.from(salesRow.querySelectorAll('td'));
+        if (cells.length > 5) {
+          // Se não achou pelo link, tenta pegar da célula, mas evitamos a última que é o funcionário
+          if (!data.loginOriginal) {
+             // Geralmente o login é uma das células centrais, vamos tentar ser mais conservador
+             const possibleLogin = cells[4]?.textContent?.trim();
+             if (possibleLogin && possibleLogin.length > 3) data.loginOriginal = possibleLogin;
+          }
+          if (!data.contratoIdOrigem) data.contratoIdOrigem = cells[3].textContent?.trim() || "";
+        }
+      }
     }
     if (!data.nomeCliente) {
-      const raw = (document.querySelector('.nome_cliente, .box-title, h1, h2, #id_cliente_descr') as HTMLElement)?.innerText || "";
-      data.nomeCliente = cleanName(raw);
+      // Tenta seletores específicos na ordem de probabilidade de acerto
+      const selectors = [
+        '.box-title', 
+        'h1.page-header', 
+        '.nome_cliente b',
+        '#id_cliente_descr',
+        '.breadcrumb-item.active'
+      ];
+
+      for (const sel of selectors) {
+        const el = document.querySelector(sel) as HTMLElement;
+        if (el) {
+          const cleaned = cleanName(el.innerText);
+          if (cleaned && cleaned.length > 3) {
+            data.nomeCliente = cleaned;
+            break;
+          }
+        }
+      }
     }
 
     // Tentar capturar o CPF/CNPJ de forma limpa
-    const documentoLabel = allLabels.find(el => el.textContent?.includes("CPF/CNPJ") || el.textContent?.includes("Documento:"));
+    const documentoLabel = allLabels.find(el => {
+      const text = el.textContent || "";
+      return (text.includes("CPF/CNPJ") || text.includes("Documento:")) && !text.includes("IDContrato");
+    });
     if (documentoLabel) {
       const parent = documentoLabel.closest('tr') || documentoLabel.parentElement;
-      const rawDoc = parent?.textContent || "";
-      // Regex para encontrar CPF (XXX.XXX.XXX-XX) ou CNPJ (XX.XXX.XXX/XXXX-XX)
-      const docMatch = rawDoc.match(/(\d{2,3}[.\-/\s]?\d{3}[.\-/\s]?\d{3}[.\-/\s]?\d{1,4}[.\-/\s]?\d{2})/);
-      if (docMatch) {
-        data.documentoCliente = docMatch[1].trim();
+      const rowText = (parent?.textContent || "").trim();
+      
+      // 1. Tenta CPF/CNPJ formatado
+      const formattedMatch = rowText.match(/(\d{3}\.\d{3}\.\d{3}-\d{2})|(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/);
+      if (formattedMatch) {
+        data.documentoCliente = formattedMatch[0].replace(/[^\d]/g, "");
       } else {
-        // Fallback se o regex falhar mas houver texto após o label
-        const val = parent?.querySelector('td:last-child, span, b')?.textContent?.trim() || "";
-        if (val && val.length > 5) data.documentoCliente = val.split('|')[0].trim();
+        // 2. Tenta sequência limpa de 11 ou 14 dígitos
+        const cleanMatch = rowText.match(/\b\d{11}\b|\b\d{14}\b/);
+        if (cleanMatch) {
+          data.documentoCliente = cleanMatch[0];
+        } else {
+          // Fallback final: apenas limpa o texto ao redor do label se tudo falhar, mas sem sujar
+          const cleanedText = rowText.replace(/CPF\/CNPJ|Documento:/i, "").replace(/[^\w\s]/g, "").trim();
+          const words = cleanedText.split(/\s+/).filter(w => w.length > 5);
+          const firstNumeric = words.find(w => /^\d+$/.test(w));
+          if (firstNumeric) {
+            data.documentoCliente = firstNumeric;
+          }
+        }
       }
     }
 
@@ -539,7 +617,7 @@ export const sgp = {
     return false;
   },
 
-  fillAuthOnu: async (data: MigrationData) => {
+  fillAuthOnu: async (data: MigrationData, autoSubmit = true) => {
     if ((window as any)._sgp_auth_filling) return;
     (window as any)._sgp_auth_filling = true;
 
@@ -644,8 +722,13 @@ export const sgp = {
           btn.style.display = "inline-block";
           btn.style.visibility = "visible";
           btn.classList.remove("disabled", "hidden");
-          console.log("[SGP] Tentando Cadastrar/Salvar...");
-          await clickOrSimulate(btn, "Provisionar ONU", SELECTORS.destinoAuth.btnCadastrar);
+          
+          if (autoSubmit) {
+            console.log("[SGP] Tentando Cadastrar/Salvar...");
+            await clickOrSimulate(btn, "Provisionar ONU", SELECTORS.destinoAuth.btnCadastrar);
+          } else {
+            console.log("[SGP] Modo manual: Formulário preenchido, aguardando clique do usuário.");
+          }
         }
         delete (window as any)._sgp_auth_filling;
         resolve();
@@ -787,7 +870,21 @@ export const sgp = {
       const data = result.data;
       if (Array.isArray(data) && data.length > 0) {
         // PRIORIDADE NA BUSCA (REGRAS ESTRITAS):
+        
         // 1. Match de Documento (CPF/CNPJ) - CONFIANÇA TOTAL
+        const isNumericSearch = /^\d+$/.test(term);
+        if (isNumericSearch && term.length >= 11) {
+          const matchDoc = data.find(item => {
+            const labelNumbers = (item.label || "").replace(/\D/g, "");
+            return labelNumbers.includes(term);
+          });
+          if (matchDoc) {
+            console.log(`[SGP] Cliente encontrado via Documento no Match: ${matchDoc.label}`);
+            return String(matchDoc.id || matchDoc.value);
+          }
+        }
+
+        // 2. Fallback de Documento (se clientDoc foi passado mas term é login)
         if (clientDoc && clientDoc.length > 5) {
           const docClean = clientDoc.replace(/[.\-/]/g, "").trim();
           const matchDoc = data.find(item => {
@@ -795,12 +892,12 @@ export const sgp = {
             return labelClean.includes(docClean);
           });
           if (matchDoc) {
-            console.log(`[SGP] Cliente encontrado via Documento (CPF/CNPJ): ${matchDoc.label}`);
+            console.log(`[SGP] Cliente encontrado via Documento (clientDoc): ${matchDoc.label}`);
             return String(matchDoc.id || matchDoc.value);
           }
         }
 
-        // 2. Match exato no campo "Login: term"
+        // 3. Match exato no campo "Login: term"
         const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const regexLogin = new RegExp(`Login:\\s*${escapedTerm}($|\\s|-)`, 'i');
         const regexWord = new RegExp(`\\b${escapedTerm}\\b`, 'i');
@@ -808,7 +905,7 @@ export const sgp = {
         let match = data.find(item => regexLogin.test(item.label || "")) ||
           data.find(item => regexWord.test(item.label || ""));
 
-        // 3. Se não achou pelo login mas temos o nome, tenta pelo nome
+        // 4. Se não achou pelo login mas temos o nome, tenta pelo nome
         if (!match && clientName && clientName.length > 3) {
           const normalizedTarget = clientName.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
           match = data.find(item => {
@@ -817,9 +914,8 @@ export const sgp = {
           });
         }
 
-        // 4. Fallback: Se for o único resultado e o nome bater (pelo menos parte relevante)
+        // 5. Fallback Final: Se for o único resultado e for numérico, confia no ID se bater com o nome
         if (!match && data.length === 1) {
-          console.log("[SGP] Apenas 1 resultado. Verificando se é seguro...");
           const singleLabel = (data[0].label || "").toLowerCase();
           if (clientName && singleLabel.includes(clientName.split(' ')[0].toLowerCase())) {
             match = data[0];

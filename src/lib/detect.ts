@@ -53,15 +53,17 @@ export function detectScreen(): SGPScreen {
 
     // NOVO: Detecção por elementos na página (para abas carregadas via AJAX sem mudar URL)
     if (path.includes("/admin/servicos/internet/")) {
+      if (path.includes("/list/")) return "unknown"; // Deixa cair nos seletores de lista abaixo
+
       const activeTab = document.querySelector('.ui-tabs-active a, li.active a, .nav-tabs li.active a');
       const tabText = activeTab?.textContent?.trim() || "";
       if (tabText.includes("FTTx Detalhes")) return "destino_fttx";
       if (tabText.includes("Informações Técnicas")) return "destino_servico_info";
       
       // Se estiver na aba principal (tab=0 ou sem tab)
-      if (tab === "0" || !tab) return "destino_servico";
+      if (path.match(/\/internet\/\d+\//) && (tab === "0" || !tab)) return "destino_servico";
       
-      return "destino_servico";
+      if (path.match(/\/internet\/\d+\//)) return "destino_servico";
     }
     
     if (path.includes("/admin/network/onu/list/")) return "destino_onu_list";
