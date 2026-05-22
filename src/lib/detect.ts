@@ -42,7 +42,7 @@ export function detectScreen(): SGPScreen {
     if (path.includes("/djadmin/") && window.location.search.includes("extra=estoque/comodato/add")) return "comodato_add";
     
     if (path.includes("/status/add/")) return "destino_status_add";
-    if (path.includes("/tl1/cmd/")) return "destino_onu_tl1";
+    if (path.includes("/tl1/cmd/") || path.includes("/reset/")) return "destino_onu_tl1";
     if (path.includes("/auth/onu/")) return "destino_auth_onu";
     if (path.includes("/ip/add/")) return "destino_ip_add";
     

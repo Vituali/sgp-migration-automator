@@ -29,7 +29,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         // Se os dados foram passados na mensagem, usa eles (mais seguro contra race condition)
         if (message.data) {
           chrome.storage.local.set({ [newKey]: message.data });
-          console.log(`[Background] Cloned state from message to tab ${newTab.id}`);
+          console.log(`[Background] Cloned state from message to tab ${newTab.id}. Contract ID: ${message.data.searchContractId || "NENHUM"}`);
         } else {
           // Fallback para buscar do storage da aba antiga
           const oldKey = `sgp_migration_${oldTabId}`;
@@ -63,22 +63,34 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       });
   } else if (message.type === 'COUNT_ACTIVE_TABS') {
     chrome.tabs.query({ url: ["http://201.158.20.53:8000/*", "http://201.158.20.35:8000/*"] }, (tabs) => {
-        // Para cada aba, precisamos saber se está "running" ou "finished"
-        const promises = tabs.map(tab => {
-            return new Promise((resolve) => {
-                if (!tab.id) return resolve({ status: 'idle' });
-                chrome.tabs.sendMessage(tab.id, { type: 'GET_AUTOMATION_STATUS' }, (response) => {
-                    if (chrome.runtime.lastError) return resolve({ status: 'idle' });
-                    resolve(response || { status: 'idle' });
-                });
-            });
+      const keys = tabs.map(tab => `sgp_migration_${tab.id}`).filter(Boolean) as string[];
+      chrome.storage.local.get(keys, (storageResult) => {
+        let activeCount = 0;
+        let finishedCount = 0;
+
+        tabs.forEach(tab => {
+          if (!tab.id) return;
+          const data = storageResult[`sgp_migration_${tab.id}`] as {
+            completedSteps?: string[];
+            status?: string;
+            loginOriginal?: string;
+            loginAlterado?: string;
+          } | undefined;
+          if (data) {
+            const steps = data.completedSteps || [];
+            const isFinished = steps.includes("check_online");
+            const isActive = data.status !== 'idle' && (data.loginOriginal || data.loginAlterado) && !isFinished;
+
+            if (isFinished) {
+              finishedCount++;
+            } else if (isActive) {
+              activeCount++;
+            }
+          }
         });
 
-        Promise.all(promises).then(results => {
-            const activeCount = results.filter((r: any) => r.status === 'running').length;
-            const finishedCount = results.filter((r: any) => r.status === 'finished').length;
-            sendResponse({ count: activeCount, finished: finishedCount, totalTabs: tabs.length });
-        });
+        sendResponse({ count: activeCount, finished: finishedCount, totalTabs: tabs.length });
+      });
     });
     return true;
   }
@@ -88,4 +100,71 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 // Listener para limpeza de storage ao fechar aba
 chrome.tabs.onRemoved.addListener((tabId) => {
     chrome.storage.local.remove(`sgp_migration_${tabId}`);
+});
+
+// Listener global para atualizar a fila quando a aba .53 conclui a migração
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local') return;
+
+  Object.keys(changes).forEach(async (key) => {
+    if (key.startsWith("sgp_migration_") && key !== "sgp_migration_history" && key !== "sgp_migration_queue" && key !== "sgp_migration_stats") {
+      const newVal = changes[key].newValue as {
+        status?: string;
+        searchContractId?: string;
+      } | undefined;
+      const oldVal = changes[key].oldValue as {
+        status?: string;
+        searchContractId?: string;
+      } | undefined;
+      
+      if (newVal?.status === "done" && oldVal?.status !== "done") {
+        const targetContractId = newVal?.searchContractId;
+        
+        // Função auxiliar para injetar logs nos consoles das abas ativas
+        const broadcastLog = (msg: string) => {
+          console.log(msg);
+          chrome.tabs.query({ url: ["*://*.158.20.53:*/*", "*://*.158.20.35:*/*"] }, (tabs) => {
+            tabs.forEach(t => {
+              if (t.id) {
+                chrome.scripting.executeScript({
+                  target: { tabId: t.id },
+                  func: (logMsg) => console.log(logMsg),
+                  args: [msg]
+                }).catch(() => {});
+              }
+            });
+          });
+        };
+
+        broadcastLog(`[Cérebro Central] Detectada conclusão na aba destino: ${key}`);
+        broadcastLog(`[Cérebro Central] ID do contrato associado: ${targetContractId || "NENHUM"}`);
+        
+        if (targetContractId) {
+          // Atualiza a fila global
+          chrome.storage.local.get('sgp_migration_queue', (result) => {
+            const globalQ = result['sgp_migration_queue'] as {
+              statuses?: Record<string, string>;
+              [key: string]: unknown;
+            } | undefined;
+            broadcastLog(`[Cérebro Central] Fila Global Atual Encontrada: ${!!globalQ}`);
+            
+            if (globalQ) {
+              const currentStatus = (globalQ.statuses || {})[targetContractId];
+              broadcastLog(`[Cérebro Central] Status atual na fila para ${targetContractId}: ${currentStatus || "vazio"}`);
+              
+              const newStatuses = { ...(globalQ.statuses || {}), [targetContractId]: "concluido full" };
+              chrome.storage.local.set({ 
+                'sgp_migration_queue': {
+                  ...globalQ,
+                  statuses: newStatuses
+                }
+              }, () => {
+                broadcastLog(`✅ [Cérebro Central] Queue atualizada com SUCESSO para 'concluido full' no contrato: ${targetContractId}`);
+              });
+            }
+          });
+        }
+      }
+    }
+  });
 });

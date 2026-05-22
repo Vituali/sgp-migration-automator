@@ -21,6 +21,8 @@ interface SidebarSettingsProps {
   setAutoNextInQueue: (val: boolean) => void;
   autoConfirm: boolean;
   setAutoConfirm: (val: boolean) => void;
+  autoSkipOfflineAndMigrated: boolean;
+  setAutoSkipOfflineAndMigrated: (val: boolean) => void;
 }
 
 export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
@@ -42,31 +44,26 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
   autoNextInQueue,
   setAutoNextInQueue,
   autoConfirm,
-  setAutoConfirm
+  setAutoConfirm,
+  autoSkipOfflineAndMigrated,
+  setAutoSkipOfflineAndMigrated
 }) => {
   if (!showSettings) return null;
 
   return (
-    <div className="animate-fade" style={{
-      background: "rgba(30, 30, 46, 0.95)",
-      borderBottom: "1px solid var(--sgp-border)",
-      padding: "12px 16px",
-      display: "flex",
-      flexDirection: "column",
-      gap: 10
-    }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontSize: "0.75rem", fontWeight: "bold", color: "var(--sgp-text-muted)" }}>CONFIGURAÇÕES EXTRAS</span>
+    <div className="animate-fade sgp-settings-panel">
+      <div className="sgp-flex-row">
+        <span className="sgp-settings-header-label">CONFIGURAÇÕES EXTRAS</span>
         <button
           onClick={() => setShowSettings(false)}
-          style={{ background: "transparent", border: "none", color: "var(--sgp-error)", cursor: "pointer", fontSize: "0.8rem" }}
+          className="sgp-settings-close-btn"
         >
           Fechar
         </button>
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <label style={{ fontSize: "0.85rem", cursor: "pointer", fontWeight: "bold", color: isSimulationMode ? "var(--sgp-warning)" : "inherit" }} htmlFor="chk-simulation">
+      <div className="sgp-flex-row">
+        <label className={`sgp-settings-label ${isSimulationMode ? "simulation-active" : ""}`} htmlFor="chk-simulation">
           Modo Simulação (SAFE)
         </label>
         <input
@@ -77,8 +74,8 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
         />
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <label style={{ fontSize: "0.85rem", cursor: "pointer" }} htmlFor="chk-olt-alto">
+      <div className="sgp-flex-row">
+        <label className="sgp-settings-label" htmlFor="chk-olt-alto">
           Desativar Alerta OLT Nokia Alto
         </label>
         <input
@@ -93,8 +90,8 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
         />
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <label style={{ fontSize: "0.85rem", cursor: "pointer" }} htmlFor="chk-data-preview">
+      <div className="sgp-flex-row">
+        <label className="sgp-settings-label" htmlFor="chk-data-preview">
           Sempre mostrar Prévia de Dados
         </label>
         <input
@@ -111,8 +108,8 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
 
       {isDeveloperMode && (
         <>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-            <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-show-meta">
+          <div className="sgp-flex-row sgp-settings-divider-accent">
+            <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-show-meta">
               Mostrar Meta Diária
             </label>
             <input
@@ -127,8 +124,8 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
             />
           </div>
 
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(243, 139, 168, 0.3)", paddingTop: 8 }}>
-            <label style={{ fontSize: "0.85rem", cursor: "pointer", fontWeight: "bold", color: "var(--sgp-error)" }} htmlFor="chk-full-auto">
+          <div className="sgp-flex-row sgp-settings-divider-error">
+            <label className="sgp-settings-label sgp-settings-label-error" htmlFor="chk-full-auto">
               Automação Total (Mãos Livres) 🚀
             </label>
             <input
@@ -143,8 +140,8 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
             />
           </div>
 
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-            <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-auto-timer">
+          <div className="sgp-flex-row sgp-settings-divider-accent">
+            <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-auto-timer">
               Desativar Timer de 2s (Auto-Start)
             </label>
             <input
@@ -158,8 +155,8 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
               }}
             />
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-            <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-auto-next">
+          <div className="sgp-flex-row sgp-settings-divider-accent">
+            <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-auto-next">
               Próximo da Fila Automático 🤖
             </label>
             <input
@@ -173,8 +170,8 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
               }}
             />
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(137, 180, 250, 0.3)", paddingTop: 8 }}>
-            <label style={{ fontSize: "0.85rem", cursor: "pointer", color: "var(--sgp-accent)" }} htmlFor="chk-auto-confirm">
+          <div className="sgp-flex-row sgp-settings-divider-accent">
+            <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-auto-confirm">
               Confirmação Automática (Auto Alt+Enter) ⚡
             </label>
             <input
@@ -185,6 +182,21 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
                 const val = e.target.checked;
                 setAutoConfirm(val);
                 await storage.setUiSettings({ autoConfirm: val });
+              }}
+            />
+          </div>
+          <div className="sgp-flex-row sgp-settings-divider-accent">
+            <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-auto-skip">
+              Pular Offline/Já Migrado ⏭️
+            </label>
+            <input
+              id="chk-auto-skip"
+              type="checkbox"
+              checked={autoSkipOfflineAndMigrated}
+              onChange={async (e) => {
+                const val = e.target.checked;
+                setAutoSkipOfflineAndMigrated(val);
+                await storage.setUiSettings({ autoSkipOfflineAndMigrated: val });
               }}
             />
           </div>

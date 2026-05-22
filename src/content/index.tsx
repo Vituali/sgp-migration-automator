@@ -20,6 +20,27 @@ async function init() {
   const isEnabled = result.sgp_ui_settings?.isMasterEnabled !== false;
 
   if (isEnabled) {
+    // Prefixar timestamps nos logs do content script para facilitar debug
+    // Evita prefixar se a primeira string já começa com um timestamp ISO (para não duplicar)
+    (function() {
+      const origLog = console.log.bind(console);
+      const origWarn = console.warn.bind(console);
+      const origError = console.error.bind(console);
+      const looksLikeIso = (s: any) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s);
+      console.log = (...args: any[]) => {
+        if (args.length > 0 && looksLikeIso(args[0])) return origLog(...args);
+        return origLog(new Date().toISOString(), ...args);
+      };
+      console.warn = (...args: any[]) => {
+        if (args.length > 0 && looksLikeIso(args[0])) return origWarn(...args);
+        return origWarn(new Date().toISOString(), ...args);
+      };
+      console.error = (...args: any[]) => {
+        if (args.length > 0 && looksLikeIso(args[0])) return origError(...args);
+        return origError(new Date().toISOString(), ...args);
+      };
+    })();
+
     injectMainScript();
   }
 

@@ -27,7 +27,6 @@ const StepList: React.FC<StepListProps> = ({ steps, completedSteps, currentStepI
             key={step.id} 
             className={`sgp-step-item ${status === 'running' ? 'active' : ''} ${status === 'done' ? 'completed' : ''}`}
             onClick={() => onToggleStep?.(step.id)}
-            style={{ cursor: 'pointer' }}
             title="Clique para alternar status manualmente"
           >
             <StatusBadge status={status} />

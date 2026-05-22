@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import './App.css'
 import { storage } from './lib/storage'
 import type { UiSettings } from './lib/storage'
+import { useDeveloperMode } from './content/hooks/useDeveloperMode'
 
 function App() {
+  const { isDeveloperMode, handleVersionClick } = useDeveloperMode()
   const [settings, setSettings] = useState<UiSettings>({
     isStepsVisible: true,
     isStatusVisible: true,
@@ -19,10 +21,10 @@ function App() {
     disableAutoStartTimer: false,
     autoNextInQueue: false,
     autoConfirm: false,
+    autoSkipOfflineAndMigrated: true,
     currentMode: 'menu',
     comodatoOption: null
   })
-  const [clickCount, setClickCount] = useState(0)
 
   useEffect(() => {
     async function loadSettings() {
@@ -96,18 +98,14 @@ function App() {
     setSettings(prev => ({ ...prev, autoConfirm: next }))
     storage.setUiSettings({ autoConfirm: next })
   }
-
-  const handleVersionClick = () => {
-    const nextCount = clickCount + 1
-    if (nextCount >= 10) {
-      const nextDevMode = !settings.isDeveloperMode
-      setSettings(prev => ({ ...prev, isDeveloperMode: nextDevMode }))
-      storage.setUiSettings({ isDeveloperMode: nextDevMode })
-      setClickCount(0)
-    } else {
-      setClickCount(nextCount)
-    }
+ 
+  const toggleAutoSkip = () => {
+    const next = !settings.autoSkipOfflineAndMigrated
+    setSettings(prev => ({ ...prev, autoSkipOfflineAndMigrated: next }))
+    storage.setUiSettings({ autoSkipOfflineAndMigrated: next })
   }
+
+
 
   return (
     <div className="popup-container">
@@ -117,13 +115,13 @@ function App() {
 
       <div className="setting-group">
         <span className="setting-label">Geral</span>
-        <div className={`setting-control master-control ${!settings.isMasterEnabled ? 'disabled' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '1rem', fontWeight: 'bold', color: settings.isMasterEnabled ? 'var(--sgp-accent)' : 'var(--sgp-text-muted)' }}>
+        <div className={`setting-control master-control ${!settings.isMasterEnabled ? 'disabled' : ''} popup-settings-list`}>
+          <div className="popup-settings-row">
+            <div className="popup-settings-info-col">
+              <span className={`popup-title-text ${settings.isMasterEnabled ? 'active' : 'inactive'}`}>
                 {settings.isMasterEnabled ? 'Extensão Ativa' : 'Extensão Desativada'}
               </span>
-              <span style={{ fontSize: '0.7rem', color: 'var(--sgp-text-muted)' }}>
+              <span className="popup-subtitle-text">
                 {settings.isMasterEnabled ? 'Sidebar e Automação disponíveis' : '100% oculto'}
               </span>
             </div>
@@ -133,12 +131,12 @@ function App() {
             </label>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '0.9rem', fontWeight: 'bold', color: settings.isEnabled ? 'var(--sgp-success)' : 'var(--sgp-error)' }}>
+          <div className="popup-settings-row-divider">
+            <div className="popup-settings-info-col">
+              <span className={`popup-status-text ${settings.isEnabled ? 'enabled' : 'disabled'}`}>
                 {settings.isEnabled ? 'Automação Rodando' : 'Automação Parada'}
               </span>
-              <span style={{ fontSize: '0.65rem', color: 'var(--sgp-text-muted)' }}>Cliques e preenchimento</span>
+              <span className="popup-desc-text">Cliques e preenchimento</span>
             </div>
             <label className="switch">
               <input type="checkbox" checked={settings.isEnabled} onChange={toggleEnabled} />
@@ -150,48 +148,48 @@ function App() {
 
       <div className={`setting-group ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
         <span className="setting-label">Interface</span>
-        <div className="setting-control" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.9rem' }}>Mostrar Etapas</span>
+        <div className="setting-control popup-settings-list">
+          <div className="popup-settings-row">
+            <span className="popup-item-label">Mostrar Etapas</span>
             <input
               type="checkbox"
               checked={settings.isStepsVisible}
               onChange={toggleSteps}
-              style={{ width: 20, height: 20, cursor: 'pointer' }}
+              className="popup-checkbox"
             />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
-            <span style={{ fontSize: '0.9rem' }}>Mostrar Status/Tela</span>
+          <div className="popup-settings-row-divider">
+            <span className="popup-item-label">Mostrar Status/Tela</span>
             <input
               type="checkbox"
               checked={settings.isStatusVisible}
               onChange={toggleStatus}
-              style={{ width: 20, height: 20, cursor: 'pointer' }}
+              className="popup-checkbox"
             />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
-            <span style={{ fontSize: '0.9rem' }}>Mostrar Dados Coletados</span>
+          <div className="popup-settings-row-divider">
+            <span className="popup-item-label">Mostrar Dados Coletados</span>
             <input
               type="checkbox"
               checked={settings.showDataPreview}
               onChange={toggleDataPreview}
-              style={{ width: 20, height: 20, cursor: 'pointer' }}
+              className="popup-checkbox"
             />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
-            <span style={{ fontSize: '0.9rem' }}>Desativar Alerta OLT Alto</span>
+          <div className="popup-settings-row-divider">
+            <span className="popup-item-label">Desativar Alerta OLT Alto</span>
             <input
               type="checkbox"
               checked={settings.disableOltAltoAlert}
               onChange={toggleOltAltoAlert}
-              style={{ width: 20, height: 20, cursor: 'pointer' }}
+              className="popup-checkbox"
             />
           </div>
 
-          {settings.isDeveloperMode && (
+          {isDeveloperMode && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
-                <span style={{ fontSize: '0.9rem', color: 'var(--sgp-accent)' }}>Mostrar Meta Diária</span>
+              <div className="popup-settings-row-divider">
+                <span className="popup-item-label-advanced">Mostrar Meta Diária</span>
                 <input
                   type="checkbox"
                   checked={settings.showWorkPace}
@@ -200,34 +198,43 @@ function App() {
                      setSettings(prev => ({ ...prev, showWorkPace: next }));
                      await storage.setUiSettings({ showWorkPace: next });
                   }}
-                  style={{ width: 20, height: 20, cursor: 'pointer' }}
+                  className="popup-checkbox"
                 />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
-                <span style={{ fontSize: '0.9rem', color: 'var(--sgp-accent)' }}>Desativar Timer 2s (Auto)</span>
+              <div className="popup-settings-row-divider">
+                <span className="popup-item-label-advanced">Desativar Timer 2s (Auto)</span>
                 <input
                   type="checkbox"
                   checked={settings.disableAutoStartTimer}
                   onChange={toggleAutoTimer}
-                  style={{ width: 20, height: 20, cursor: 'pointer' }}
+                  className="popup-checkbox"
                 />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
-                <span style={{ fontSize: '0.9rem', color: 'var(--sgp-accent)' }}>Próximo da Fila Auto</span>
+              <div className="popup-settings-row-divider">
+                <span className="popup-item-label-advanced">Próximo da Fila Auto</span>
                 <input
                   type="checkbox"
                   checked={settings.autoNextInQueue}
                   onChange={toggleAutoNext}
-                  style={{ width: 20, height: 20, cursor: 'pointer' }}
+                  className="popup-checkbox"
                 />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--sgp-border)', paddingTop: 12 }}>
-                <span style={{ fontSize: '0.9rem', color: 'var(--sgp-accent)' }}>Confirmação Automática</span>
+              <div className="popup-settings-row-divider">
+                <span className="popup-item-label-advanced">Pular Offline/Migrado Auto</span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoSkipOfflineAndMigrated}
+                  onChange={toggleAutoSkip}
+                  className="popup-checkbox"
+                />
+              </div>
+              <div className="popup-settings-row-divider">
+                <span className="popup-item-label-advanced">Confirmação Automática</span>
                 <input
                   type="checkbox"
                   checked={settings.autoConfirm}
                   onChange={toggleAutoConfirm}
-                  style={{ width: 20, height: 20, cursor: 'pointer' }}
+                  className="popup-checkbox"
                 />
               </div>
             </>
@@ -254,10 +261,10 @@ function App() {
         </div>
       </div>
 
-      {settings.isDeveloperMode && (
+      {isDeveloperMode && (
         <div className={`setting-group advanced-only ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
-          <div className="setting-control" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', color: settings.isFullyAutomatic ? 'var(--sgp-error)' : 'var(--sgp-text-muted)' }}>
+          <div className="setting-control popup-settings-row">
+            <span className={`popup-auto-text ${settings.isFullyAutomatic ? 'active' : 'inactive'}`}>
               Automação Total {settings.isFullyAutomatic ? '(ATIVADO)' : ''}
             </span>
             <label className="switch small">
@@ -272,7 +279,7 @@ function App() {
         onClick={handleVersionClick}
         className="version-footer"
       >
-        Nexus SGP v1.0.0 {settings.isDeveloperMode && "🛠️"}
+        Nexus SGP v1.0.0 {isDeveloperMode && "🛠️"}
       </div>
     </div>
   )

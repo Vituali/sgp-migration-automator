@@ -1,11 +1,37 @@
 import type { MigrationData } from "../types/migration";
 
-export const isOfflineElement = (root: Element | Document | null): boolean => {
-  if (!root) return false;
-  return Array.from(root.querySelectorAll('.badge.red, .badge, .label-danger, .label-important, .ss_bold_red')).some(el => {
+export type ServiceIssue = 'offline' | 'migrated' | null;
+
+export const getServiceIssue = (root: Element | Document | null): ServiceIssue => {
+  if (!root) return null;
+  
+  const text = (root as any).innerText?.toLowerCase() || root.textContent?.toLowerCase() || "";
+  
+  // Check for indicators of already migrated
+  if (text.includes("migracao sgp") || text.includes("migração sgp")) {
+    return 'migrated';
+  }
+
+  // Check for login ending in '1' which is our migration pattern
+  const loginEl = root.querySelector('#id_servicoi-login, span.blue_bold');
+  if (loginEl) {
+    const loginText = loginEl.textContent?.trim().toLowerCase() || "";
+    if (loginText.endsWith("1")) return 'migrated';
+  }
+
+  // Check for badges
+  const badges = Array.from(root.querySelectorAll('.badge.red, .badge, .label-danger, .label-important, .ss_bold_red, .label-warning'));
+  for (const el of badges) {
     const t = el.textContent?.trim().toLowerCase() || "";
-    return t.includes("offline") || t.includes("desconectado") || t.includes("down");
-  });
+    if (t.includes("offline") || t.includes("desconectado") || t.includes("down")) return 'offline';
+    if (t.includes("cancelado") && (text.includes("migracao sgp") || text.includes("migração sgp"))) return 'migrated';
+  }
+
+  return null;
+};
+
+export const isOfflineElement = (root: Element | Document | null): boolean => {
+  return getServiceIssue(root) !== null;
 };
 
 export const normalizeStr = (s: string) =>
@@ -34,41 +60,41 @@ const doesRowMatchLogin = (tr: HTMLElement, login: string, name: string, altLogi
   const loginClean = login.trim().toLowerCase();
   const altClean = altLogin ? altLogin.trim().toLowerCase() : "";
   const nameClean = name.trim().toLowerCase();
-  
+
   const cells = Array.from(tr.querySelectorAll('td'));
   if (cells.length === 0) {
     const text = tr.textContent?.toLowerCase() || "";
-    return new RegExp(`\\b${loginClean}\\b`, 'i').test(text) || 
-           (altClean ? new RegExp(`\\b${altClean}\\b`, 'i').test(text) : false);
+    return new RegExp(`\\b${loginClean}\\b`, 'i').test(text) ||
+      (altClean ? new RegExp(`\\b${altClean}\\b`, 'i').test(text) : false);
   }
-  
+
   return cells.some(cell => {
     const cellText = cell.textContent?.trim().toLowerCase() || "";
     if (!cellText) return false;
-    
+
     const checkLogin = (log: string) => {
       if (!log) return false;
-      
+
       // Normaliza espaços para evitar problemas com formatação/tags do SGP
       const normalizedCell = cellText.replace(/\s+/g, " ").replace(/login\s*:\s*/g, "login:");
-      
+
       // 1. Se o login está explicitamente etiquetado na célula ("login:kelvinmotta")
       if (normalizedCell.includes(`login:${log}`)) {
         return true;
       }
-      
+
       // 2. Se a célula contém exatamente o login (coluna de login pura)
       if (cellText === log) {
         return true;
       }
-      
+
       const hasWord = new RegExp(`\\b${log}\\b`, 'i').test(cellText);
       if (hasWord) {
         const words = cellText.split(/\s+/).filter(w => w.length > 0);
-        
+
         // Se a célula só tem uma palavra (ex: o próprio login na coluna de login), é match de login!
         if (words.length === 1) return true;
-        
+
         // Se a célula tem múltiplas palavras (espaços), ela representa um Nome/Razão Social.
         // Só aceitamos se ela bater com o nome do cliente que estamos migrando!
         if (nameClean) {
@@ -86,7 +112,7 @@ const doesRowMatchLogin = (tr: HTMLElement, login: string, name: string, altLogi
       }
       return false;
     };
-    
+
     return checkLogin(loginClean) || (altClean && checkLogin(altClean));
   });
 };
@@ -137,7 +163,18 @@ export const findContractLink = (links: HTMLElement[], data: MigrationData): HTM
     return target;
   }
 
-  // 4. FALLBACK POR ID (Se já conhecemos o ID)
+  // 4. FALLBACK POR ID (Se já conhecemos o ID ou calculamos por offset +121896)
+  if (!target && data.contratoIdOrigem && window.location.host.includes("53")) {
+    const calculatedContractId = Number(data.contratoIdOrigem) + 121896;
+    console.log(`[SGP] Buscando link por ID de contrato calculado: ${calculatedContractId}`);
+    target = links.find(link => {
+      const href = link.getAttribute("href") || "";
+      return href.includes(`/contrato/${calculatedContractId}/`) ||
+        href.includes(`/internet/${calculatedContractId}/`) ||
+        href.includes(`/${calculatedContractId}/`);
+    });
+  }
+
   if (!target && data.servicoIdDestino && window.location.host.includes("53")) {
     target = links.find(link => link.getAttribute("href")?.includes(`/${data.servicoIdDestino}/`));
   }
@@ -193,10 +230,15 @@ export const isCorrectTab = (data: MigrationData): boolean => {
     path.match(/\/contrato\/(\d+)/)?.[1];
 
   if (idInUrl) {
+    const calculatedContractId1 = data.contratoIdOrigem ? String(Number(data.contratoIdOrigem) + 121896) : "";
+    const calculatedClientId = data.clienteIdOrigem ? String(Number(data.clienteIdOrigem) + 119899) : "";
+
     const isKnownId = data.servicoIdOrigem === idInUrl ||
       data.servicoIdDestino === idInUrl ||
       data.contratoIdOrigem === idInUrl ||
       data.contratoIdDestino === idInUrl ||
+      calculatedContractId1 === idInUrl ||
+      calculatedClientId === idInUrl ||
       (data as any).onuIdOrigem === idInUrl;
 
     if (isKnownId) return true;

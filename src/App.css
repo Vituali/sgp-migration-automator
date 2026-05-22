@@ -3,6 +3,7 @@
   --sgp-surface: #181825;
   --sgp-surface-bright: #1e1e2e;
   --sgp-accent: #89b4fa;
+  --sgp-success: #a6e3a1;
   --sgp-error: #f38ba8;
   --sgp-text: #cdd6f4;
   --sgp-text-muted: #a6adc8;
@@ -206,4 +207,93 @@ input:checked + .switch.small .slider {
   opacity: 0.4;
   pointer-events: none;
   filter: grayscale(1);
+}
+
+/* Extracted CSS classes */
+.popup-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.popup-settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.popup-settings-row-divider {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--sgp-border);
+  padding-top: 12px;
+}
+
+.popup-settings-info-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.popup-title-text {
+  font-size: 1rem;
+  font-weight: bold;
+}
+
+.popup-title-text.active {
+  color: var(--sgp-accent);
+}
+
+.popup-title-text.inactive {
+  color: var(--sgp-text-muted);
+}
+
+.popup-subtitle-text {
+  font-size: 0.7rem;
+  color: var(--sgp-text-muted);
+}
+
+.popup-status-text {
+  font-size: 0.9rem;
+  font-weight: bold;
+}
+
+.popup-status-text.enabled {
+  color: var(--sgp-success);
+}
+
+.popup-status-text.disabled {
+  color: var(--sgp-error);
+}
+
+.popup-desc-text {
+  font-size: 0.65rem;
+  color: var(--sgp-text-muted);
+}
+
+.popup-item-label {
+  font-size: 0.9rem;
+}
+
+.popup-checkbox {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.popup-item-label-advanced {
+  font-size: 0.9rem;
+  color: var(--sgp-accent);
+}
+
+.popup-auto-text {
+  font-size: 0.8rem;
+}
+
+.popup-auto-text.active {
+  color: var(--sgp-error);
+}
+
+.popup-auto-text.inactive {
+  color: var(--sgp-text-muted);
 }

@@ -89,5 +89,10 @@ export const SELECTORS = {
   destinoIp: {
     ip: '#id_servicoi-ip',
     btnSave: '.add_content_buttons input[type="submit"], input[type="submit"].button.green, input[type="submit"][value*="Salvar"]',
+  },
+
+  // Reset ONU
+  resetOnu: {
+    btnReset: 'a[href*="/reset/"].button.orange',
   }
 };

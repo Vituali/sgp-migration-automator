@@ -31,11 +31,13 @@ export interface MigrationData {
   completedSteps: StepId[];
   timestamp: number;
   servicoIdDestino: string;    // ID numérico do serviço no .53
+  session_disconnected?: boolean; // Se a sessão duplicada foi desconectada antes de descadastrar
   checkOnlineStartTime?: number; // Timestamp de quando começou a vigia online
   retryCount?: number;         // Contador de tentativas de uma etapa
   lastAttemptStep?: string;    // Nome da última etapa tentada
   contratoIdOrigem?: string;
   contratoIdDestino?: string;
+  clienteIdOrigem?: string;
   nomeCliente?: string;
   documentoCliente?: string;
   ip?: string;
@@ -48,6 +50,7 @@ export interface MigrationData {
     valor: string;
     id: string;
   };
+  isSaidaClicked?: boolean;
 }
 
 export type MigrationStatus = 

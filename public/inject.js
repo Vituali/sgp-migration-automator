@@ -86,17 +86,36 @@ window.addEventListener("SGP_CLICK_ELEMENT", function(e) {
     if (el) {
         console.log("[SGP Inject] Executando clique forçado em:", selector);
         
-        // Bypass temporário de confirm apenas para este clique
+        // Bypass temporário de confirm e alert apenas para este clique
         var originalConfirm = window.confirm;
+        var originalAlert = window.alert;
+        
+        // Se for o botão de encerrar sessão, mantemos o bypass por mais tempo (ex: 10 segundos)
+        // para suprimir os alertas assíncronos de "Sem resposta" do SGP.
+        var isDisconnect = selector.indexOf("disconnect") !== -1 || selector.indexOf("session_only") !== -1 || selector.indexOf("white") !== -1 || selector.indexOf("Remo") !== -1;
+        var bypassDuration = isDisconnect ? 10000 : 50;
+        
         window.confirm = function() { return true; };
+        window.alert = function(msg) {
+          if (msg) {
+            var alertMsg = msg.toLowerCase();
+            if (alertMsg.indexOf("desconectado") !== -1) {
+              console.log("[SGP Inject] Alerta de desconexão detectado:", msg);
+              window.dispatchEvent(new CustomEvent("SGP_SESSION_DISCONNECTED_CONFIRMED"));
+            }
+          }
+          return true;
+        };
         
         try {
           attemptClick(el);
         } finally {
-          // Restaura após um curtíssimo delay para garantir que o evento síncrono passou
+          // Restaura os métodos nativos após a duração especificada
           setTimeout(function() {
             window.confirm = originalConfirm;
-          }, 50);
+            window.alert = originalAlert;
+            console.log("[SGP Inject] Restaurados confirm e alert originais.");
+          }, bypassDuration);
         }
     }
   }

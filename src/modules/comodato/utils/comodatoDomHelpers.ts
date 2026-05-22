@@ -1,0 +1,220 @@
+import { toast } from '../../../lib/toast';
+
+export const waitForElement = (selector: string, timeout = 5000): Promise<HTMLElement> => {
+  return new Promise((resolve, reject) => {
+    const el = document.querySelector(selector) as HTMLElement;
+    if (el) return resolve(el);
+
+    const start = Date.now();
+    const interval = setInterval(() => {
+      const found = document.querySelector(selector) as HTMLElement;
+      if (found) {
+        clearInterval(interval);
+        resolve(found);
+      } else if (Date.now() - start > timeout) {
+        clearInterval(interval);
+        reject(new Error(`Timeout`));
+      }
+    }, 250);
+  });
+};
+
+export const getDocument = (): Document => {
+  const iframe = document.querySelector('iframe') as HTMLIFrameElement;
+  if (iframe && iframe.contentDocument) {
+    return iframe.contentDocument;
+  }
+  return document;
+};
+
+export const saveComodatoForm = () => {
+  const doc = getDocument();
+  const btnSalvar = doc.querySelector('.submit-row input[name="_save"]') as HTMLInputElement;
+  if (btnSalvar) {
+    btnSalvar.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    toast.success('Salvando...');
+  } else {
+    toast.error('Botão de Salvar não encontrado.');
+  }
+};
+
+export const finalizeComodatoForm = (
+  collectedData: any,
+  uiSettings: any,
+  hasErrors: boolean
+) => {
+  const doc = getDocument();
+  if (!hasErrors) {
+    toast.success('Campos preenchidos! Escolha o contrato e clique em Salvar.');
+    
+    const contratoIdOrigem = collectedData?.searchContractId || collectedData?.contratoIdOrigem || collectedData?.contratoInfoOrigem?.id;
+    let selectedContractAutomatically = false;
+
+    if (contratoIdOrigem && !isNaN(Number(contratoIdOrigem))) {
+      const origId = Number(contratoIdOrigem);
+      const possibleOffsets = [121896, 122479]; // Suporta ambos os offsets de lote de migração!
+      const contratoSelect = doc.getElementById('id_contrato') as HTMLSelectElement;
+      
+      if (contratoSelect) {
+        const opts = Array.from(contratoSelect.options).filter(o => o.value !== "");
+        let targetOpt = null;
+
+        // Tenta encontrar usando os offsets conhecidos
+        for (const offset of possibleOffsets) {
+          const calculatedId = origId + offset;
+          targetOpt = opts.find(o => o.value === String(calculatedId));
+          if (targetOpt) {
+            console.log(`[Comodato] Contrato correspondente encontrado usando offset +${offset}: ${calculatedId}`);
+            break;
+          }
+        }
+
+        // Fallback: Se não encontrou por offset exato, mas há apenas 1 contrato disponível para o cliente, seleciona ele!
+        if (!targetOpt && opts.length === 1) {
+          targetOpt = opts[0];
+          console.log(`[Comodato] Selecionando o único contrato do cliente na lista: ${targetOpt.value}`);
+        }
+
+        if (targetOpt) {
+          contratoSelect.value = targetOpt.value;
+          contratoSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+          // Sincroniza visual do Select2 se existir
+          const container = doc.getElementById('select2-id_contrato-container');
+          if (container) {
+            container.textContent = targetOpt.text;
+            container.title = targetOpt.text;
+          }
+          toast.success(`Contrato selecionado automaticamente: ${targetOpt.text}`);
+          selectedContractAutomatically = true;
+        } else {
+          console.warn(`[Comodato] Contrato correspondente para origem ${contratoIdOrigem} não encontrado no dropdown.`);
+        }
+      }
+    }
+    
+    // Se for Full Auto, tenta selecionar o contrato e salvar sozinho
+    if (uiSettings?.isFullyAutomatic) {
+      // Delay maior para garantir que todas as linhas (se houver mais de uma) foram processadas
+      setTimeout(() => {
+        const contratoSelect = doc.getElementById('id_contrato') as HTMLSelectElement;
+        if (contratoSelect) {
+          const opts = Array.from(contratoSelect.options).filter(o => o.value !== "");
+          
+          if (selectedContractAutomatically || contratoSelect.value) {
+            console.log("[Comodato] Contrato já selecionado. Salvando...");
+            setTimeout(() => {
+              saveComodatoForm();
+            }, 1000);
+          } else if (opts.length === 1) {
+            console.log("[Comodato] Apenas 1 contrato encontrado. Selecionando e Salvando...");
+            contratoSelect.value = opts[0].value;
+            contratoSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+            // Sincroniza visual do Select2 se existir
+            const container = doc.getElementById('select2-id_contrato-container');
+            if (container) {
+              container.textContent = opts[0].text;
+              container.title = opts[0].text;
+            }
+
+            setTimeout(() => {
+              saveComodatoForm();
+            }, 1000);
+          } else if (opts.length > 1) {
+            toast.info('Selecione o contrato manualmente (múltiplos encontrados).');
+          }
+        }
+      }, 1000);
+    }
+  }
+};
+
+export const fillComodatoForm = (
+  selectedOption: string | null,
+  collectedData: any,
+  uiSettings: any
+) => {
+  // Abordagem puramente DOM para evitar bloqueios de CSP (Content Security Policy)
+  // e isolamento de mundos do Chrome Extension. Em vez de injetar script,
+  // atualizamos o <select> nativo e forçamos a atualização visual do Select2 manualmente.
+
+  const setSelect2Value = (selectId: string, searchText: string) => {
+    const doc = getDocument();
+    const select = doc.getElementById(selectId) as HTMLSelectElement;
+    if (!select) return false;
+
+    const options = Array.from(select.options);
+    const targetOption = options.find(o => o.text.toUpperCase().includes(searchText.toUpperCase()));
+    
+    if (targetOption) {
+      select.value = targetOption.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+
+      const container = doc.getElementById(`select2-${selectId}-container`);
+      if (container) {
+        container.textContent = targetOption.text;
+        container.title = targetOption.text;
+      }
+      return true;
+    }
+    return false;
+  };
+
+  let hasErrors = false;
+  const doc = getDocument();
+
+  const fillItem = (index: number, produtoText: string) => {
+    let ok = true;
+    if (!setSelect2Value(`id_comodatoitens_set-${index}-local_estoque`, 'ESCRITORIO')) {
+      toast.error(`Local de estoque "ESCRITORIO" não encontrado para o item ${index + 1}.`);
+      ok = false;
+    }
+    if (!setSelect2Value(`id_comodatoitens_set-${index}-produto`, produtoText)) {
+      toast.error(`Produto "${produtoText}" não encontrado para o item ${index + 1}.`);
+      ok = false;
+    }
+    const qtd = doc.getElementById(`id_comodatoitens_set-${index}-quantidade`) as HTMLInputElement;
+    if (qtd) {
+      qtd.value = '1';
+      qtd.dispatchEvent(new Event('input', { bubbles: true }));
+      qtd.dispatchEvent(new Event('change', { bubbles: true }));
+    } else {
+      ok = false;
+    }
+    if (!ok) hasErrors = true;
+    return ok;
+  };
+
+  if (selectedOption === 'alcl_5') {
+    fillItem(0, 'ONU NOKIA ORIG.');
+  } else if (selectedOption === 'alcl_6') {
+    fillItem(0, 'NOKIA WI-FI 6');
+  } else if (selectedOption === 'nbel') {
+    fillItem(0, 'NOKIA IMP');
+  } else if (selectedOption === 'fiberhome_roteador') {
+    fillItem(0, 'ONU FIBERHOME');
+  } else if (selectedOption === 'fiberhome_tplink' || selectedOption === 'fiberhome_huawei') {
+    fillItem(0, 'ONU FIBERHOME');
+    
+    const addRowBtn = doc.querySelector('.add-row a') as HTMLAnchorElement;
+    if (addRowBtn) {
+      addRowBtn.click();
+      
+      setTimeout(() => {
+        const produtoSecundario = selectedOption === 'fiberhome_tplink'
+          ? 'ROTEADOR PREMIUM TP-LINK'
+          : 'ROTEADOR HUAWEI WIFI WS7001';
+        
+        fillItem(1, produtoSecundario);
+        finalizeComodatoForm(collectedData, uiSettings, hasErrors);
+      }, 300); // Dá um tempo para o script do Django clonar a linha
+      return; // Retorna para não executar a finalização síncrona duplicada
+    } else {
+      toast.error('Botão "Adicionar outro(a) Produto" não encontrado.');
+    }
+  }
+
+  // --- LÓGICA DE FINALIZAÇÃO (PÓS-PREENCHIMENTO SÍNCRONO) ---
+  finalizeComodatoForm(collectedData, uiSettings, hasErrors);
+};

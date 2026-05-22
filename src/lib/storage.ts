@@ -21,6 +21,7 @@ export interface UiSettings {
   disableAutoStartTimer: boolean; 
   autoNextInQueue: boolean; 
   autoConfirm: boolean; 
+  autoSkipOfflineAndMigrated: boolean; 
   currentMode: WorkMode;
   comodatoOption: string | null;
 }
@@ -110,6 +111,49 @@ export const storage = {
     await chrome.storage.local.remove('sgp_migration_history');
   },
 
+  isAlreadyMigratedOrActive: async (login: string, currentTabId?: number | null): Promise<{ migrated: boolean; active: boolean; otherTabId?: number }> => {
+    if (!login) return { migrated: false, active: false };
+    
+    const normLogin = login.trim().toLowerCase();
+    
+    // 1. Verificar histórico de migrações concluídas
+    const history = await storage.getMigrationHistory();
+    const isMigrated = history.some(item => {
+      const hLogin = (item.login || "").trim().toLowerCase();
+      return hLogin === normLogin || hLogin === normLogin + "1" || (normLogin.endsWith("1") && hLogin === normLogin.slice(0, -1));
+    });
+    
+    if (isMigrated) {
+      return { migrated: true, active: false };
+    }
+    
+    // 2. Verificar se está ativa em outra aba
+    const all = await chrome.storage.local.get(null);
+    const selfTabId = currentTabId || await getCurrentTabId();
+    
+    for (const key of Object.keys(all)) {
+      if (key.startsWith('sgp_migration_')) {
+        const tabIdStr = key.replace('sgp_migration_', '');
+        const tabId = parseInt(tabIdStr, 10);
+        
+        if (isNaN(tabId)) continue;
+        if (selfTabId && tabId === selfTabId) continue;
+        
+        const otherData = all[key] as MigrationData;
+        if (otherData && otherData.status !== 'idle') {
+          const otherOrig = (otherData.loginOriginal || "").trim().toLowerCase();
+          const otherAlt = (otherData.loginAlterado || "").trim().toLowerCase();
+          
+          if (otherOrig === normLogin || otherAlt === normLogin || otherOrig + "1" === normLogin || otherOrig === normLogin + "1") {
+            return { migrated: false, active: true, otherTabId: tabId };
+          }
+        }
+      }
+    }
+    
+    return { migrated: false, active: false };
+  },
+
   getUiSettings: async (): Promise<UiSettings> => {
     const result = await chrome.storage.local.get(UI_SETTINGS);
     const defaults = { 
@@ -127,6 +171,7 @@ export const storage = {
       disableAutoStartTimer: false,
       autoNextInQueue: false,
       autoConfirm: false,
+      autoSkipOfflineAndMigrated: true,
       currentMode: 'menu' as WorkMode,
       comodatoOption: null
     };
@@ -160,13 +205,33 @@ export const storage = {
     return getCurrentTabId();
   },
 
-  getGlobalQueue: async (): Promise<{ queue: string[], index: number } | null> => {
+  getGlobalQueue: async (): Promise<{ 
+    queue: string[], 
+    index: number, 
+    statuses?: Record<string, string>, 
+    tabAssignments?: Record<number, string>,
+    contractToTaskMap?: Record<string, string> // Novo: Mapeia ID de contrato para um ID único de tarefa
+  } | null> => {
     const result = await chrome.storage.local.get('sgp_migration_queue');
-    return (result['sgp_migration_queue'] as { queue: string[], index: number } | undefined) || null;
+    return (result['sgp_migration_queue'] as any) || null;
   },
 
-  setGlobalQueue: async (queue: string[], index: number): Promise<void> => {
-    await chrome.storage.local.set({ 'sgp_migration_queue': { queue, index } });
+  setGlobalQueue: async (
+    queue: string[], 
+    index: number, 
+    statuses?: Record<string, string>, 
+    tabAssignments?: Record<number, string>,
+    contractToTaskMap?: Record<string, string>
+  ): Promise<void> => {
+    await chrome.storage.local.set({ 
+      'sgp_migration_queue': { 
+        queue, 
+        index, 
+        statuses: statuses || {}, 
+        tabAssignments: tabAssignments || {},
+        contractToTaskMap: contractToTaskMap || {}
+      } 
+    });
   },
 
   clearGlobalQueue: async (): Promise<void> => {
@@ -174,7 +239,11 @@ export const storage = {
   }
 };
 
+let cachedTabId: number | null = null;
+
 async function getCurrentTabId(): Promise<number | null> {
+  if (cachedTabId !== null) return cachedTabId;
+  
   return new Promise((resolve) => {
     try {
       chrome.runtime.sendMessage({ type: 'GET_TAB_ID' }, (response) => {
@@ -182,7 +251,11 @@ async function getCurrentTabId(): Promise<number | null> {
           resolve(null);
           return;
         }
-        resolve(response?.tabId ?? null);
+        const tabId = response?.tabId ?? null;
+        if (tabId !== null) {
+          cachedTabId = tabId;
+        }
+        resolve(tabId);
       });
     } catch (e) {
       resolve(null);

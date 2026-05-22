@@ -164,14 +164,14 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
 
   return (
     <div className="sgp-card sgp-work-pace-card animate-fade">
-      <div className="sgp-card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span onClick={() => setShowMilestones(!showMilestones)} style={{ cursor: 'pointer' }}>
+      <div className="sgp-card-title sgp-flex-row">
+        <span onClick={() => setShowMilestones(!showMilestones)} className="sgp-cursor-pointer">
             📊 {showMilestones ? 'Tabela' : 'Meta Diária'} {showMilestones ? '◀' : '▶'}
         </span>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+        <div className="sgp-flex-gap-8-center">
           <button 
             onClick={() => setIsEditing(!isEditing)} 
-            style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '0.8rem', opacity: 0.7 }}
+            className="sgp-pace-edit-btn"
           >
             {isEditing ? '✖' : '⚙️'}
           </button>
@@ -182,59 +182,37 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
         <div className="sgp-work-pace-content">
           {!showMilestones ? (
             <>
-              <div className="sgp-pace-summary" style={{ 
-                background: metrics.isCloseToLunch ? 'rgba(137, 180, 250, 0.15)' : (currentCount >= metrics.shouldHaveNow ? 'rgba(166, 227, 161, 0.1)' : 'rgba(243, 139, 168, 0.1)'),
-                padding: '8px',
-                borderRadius: '8px',
-                marginBottom: '10px',
-                border: `1px solid ${metrics.isCloseToLunch ? 'rgba(137, 180, 250, 0.3)' : (currentCount >= metrics.shouldHaveNow ? 'rgba(166, 227, 161, 0.2)' : 'rgba(243, 139, 168, 0.2)')}`
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'base-line' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--sgp-text-muted)' }}>
+              <div className={`sgp-pace-summary-box ${metrics.isCloseToLunch ? 'sprint' : (currentCount >= metrics.shouldHaveNow ? 'ok' : 'slow')}`}>
+                <div className="sgp-flex-row-baseline">
+                  <span className="sgp-pace-mini-label">
                     {metrics.isCloseToLunch ? '🏃 SPRINT P/ ALMOÇO' : 'Métricas Agora:'}
                   </span>
-                  <span style={{ 
-                    fontSize: '0.8rem', 
-                    fontWeight: 'bold', 
-                    color: metrics.isCloseToLunch ? '#89b4fa' : (currentCount >= metrics.shouldHaveNow ? '#a6e3a1' : '#f38ba8') 
-                  }}>
+                  <span className={`sgp-pace-status-indicator ${metrics.isCloseToLunch ? 'sprint' : (currentCount >= metrics.shouldHaveNow ? 'ok' : 'slow')}`}>
                     {metrics.isCloseToLunch ? 'MISSÃO' : (currentCount >= metrics.shouldHaveNow ? '📈 OK' : '📉 LENTO')}
                   </span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px', alignItems: 'center' }}>
-                  <div style={{ textAlign: 'center', flex: 1 }}>
-                    <div style={{ fontSize: '0.6rem', opacity: 0.7 }}>Feito</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: '900' }}>{currentCount}</div>
+                <div className="sgp-flex-row sgp-mt-4">
+                  <div className="sgp-pace-count-box">
+                    <div className="label">Feito</div>
+                    <div className="val">{currentCount}</div>
                   </div>
                   
-                  <div style={{ 
-                    flex: 1, 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    alignItems: 'center',
-                    background: 'rgba(0,0,0,0.2)',
-                    borderRadius: '6px',
-                    padding: '4px 0'
-                  }}>
-                    <div style={{ fontSize: '0.5rem', opacity: 0.6 }}>SALDO</div>
-                    <div style={{ 
-                        fontSize: '1rem', 
-                        fontWeight: '900', 
-                        color: currentCount - metrics.shouldHaveNow >= 0 ? '#a6e3a1' : '#f38ba8' 
-                    }}>
+                  <div className="sgp-pace-saldo-box">
+                    <div className="label">SALDO</div>
+                    <div className={`val ${currentCount - metrics.shouldHaveNow >= 0 ? 'positive' : 'negative'}`}>
                       {currentCount - metrics.shouldHaveNow >= 0 ? '+' : ''}{currentCount - metrics.shouldHaveNow}
                     </div>
                   </div>
 
-                  <div style={{ textAlign: 'center', flex: 1 }}>
-                    <div style={{ fontSize: '0.6rem', opacity: 0.7 }}>Esperado</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: '900', opacity: 0.8 }}>{metrics.shouldHaveNow}</div>
+                  <div className="sgp-pace-count-box">
+                    <div className="label">Esperado</div>
+                    <div className="val muted">{metrics.shouldHaveNow}</div>
                   </div>
                 </div>
               </div>
 
-              <div style={{ marginBottom: '12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.65rem', marginBottom: '4px', opacity: 0.8 }}>
+              <div className="sgp-mb-12">
+                <div className="sgp-flex-row sgp-pace-progress-header">
                     <span>🎯 Meta Migrações</span>
                     <span>{Math.round(metrics.percentage)}%</span>
                 </div>
@@ -243,17 +221,17 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
                 </div>
               </div>
 
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.65rem', marginBottom: '4px', opacity: 0.8 }}>
+              <div className="sgp-mb-16">
+                <div className="sgp-flex-row sgp-pace-progress-header">
                     <span>⏱️ Jornada de Trabalho</span>
                     <span>{Math.round(metrics.timePercentage)}%</span>
                 </div>
-                <div className="sgp-pace-progress-bar" style={{ height: '4px', opacity: 0.6 }}>
-                    <div className="sgp-pace-progress-fill" style={{ width: `${metrics.timePercentage}%`, background: '#94e2d5' }}></div>
+                <div className="sgp-pace-progress-bar thin-dim">
+                    <div className="sgp-pace-progress-fill teal" style={{ width: `${metrics.timePercentage}%` }}></div>
                 </div>
               </div>
               
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' }}>
+              <div className="sgp-grid-2-col">
                 {metricsDisplayMode === 0 ? (
                   <>
                     <div className="sgp-pace-stat animate-fade">
@@ -262,7 +240,7 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
                     </div>
                     <div className="sgp-pace-stat animate-fade">
                       <span className="sgp-pace-label">Tempo Ativo</span>
-                      <span className="sgp-pace-value" style={{ fontSize: '0.9rem' }}>{metrics.timeRemainingStr}</span>
+                      <span className="sgp-pace-value sgp-pace-value.small">{metrics.timeRemainingStr}</span>
                     </div>
                   </>
                 ) : metricsDisplayMode === 1 ? (
@@ -291,8 +269,8 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
               </div>
             </>
           ) : (
-            <div className="sgp-milestones-list" style={{ maxHeight: '220px', overflowY: 'auto', fontSize: '0.75rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 8px', borderBottom: '1px solid rgba(255,255,255,0.1)', opacity: 0.6, fontSize: '0.65rem' }}>
+            <div className="sgp-milestones-list">
+                <div className="sgp-milestones-header-row">
                     <span>INTERVALO</span>
                     <span>META ACUMULADA</span>
                 </div>
@@ -339,23 +317,16 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
                     }
 
                     return rows.map((row, i) => (
-                        <div key={i} style={{ 
-                            display: 'flex', 
-                            justifyContent: 'space-between', 
-                            padding: '6px 8px', 
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
-                            background: row.isLunch ? 'rgba(255,255,255,0.02)' : 'transparent',
-                            opacity: row.isLunch && row.target === 'ALMOÇO ☕' ? 0.5 : 1
-                        }}>
-                            <span style={{ color: 'var(--sgp-text-muted)' }}>{row.label}</span>
-                            <span style={{ fontWeight: 'bold', color: row.target === 'ALMOÇO ☕' ? '#fab387' : 'var(--sgp-accent)' }}>{row.target}</span>
+                        <div key={i} className={`sgp-milestone-row ${row.isLunch ? 'lunch' : ''} ${row.isLunch && row.target === 'ALMOÇO ☕' ? 'lunch-full' : ''}`}>
+                            <span className="label">{row.label}</span>
+                            <span className={`val ${row.target === 'ALMOÇO ☕' ? 'lunch-accent' : ''}`}>{row.target}</span>
                         </div>
                     ));
                 })()}
             </div>
           )}
           
-          <div style={{ fontSize: '0.6rem', color: 'var(--sgp-text-muted)', marginTop: '8px', textAlign: 'center', opacity: 0.8 }}>
+          <div className="sgp-pace-footer-text">
             Meta: <b>{settings.dailyGoal}</b> | Almoço: <b>{settings.lunchStart}-{settings.lunchEnd}</b>
           </div>
         </div>
@@ -369,12 +340,12 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
             <label>Saída:</label>
             <input type="time" value={settings.endTime} onChange={e => setSettings({...settings, endTime: e.target.value})} />
           </div>
-          <div className="sgp-pace-field" style={{ background: 'rgba(255,255,255,0.03)', padding: '4px', borderRadius: '4px' }}>
+          <div className="sgp-pace-field lunch-range">
             <label>Almoço:</label>
-            <div style={{ display: 'flex', gap: '4px' }}>
-                <input type="time" value={settings.lunchStart} onChange={e => setSettings({...settings, lunchStart: e.target.value})} style={{ width: '65px' }} />
+            <div className="sgp-btn-row">
+                <input type="time" value={settings.lunchStart} onChange={e => setSettings({...settings, lunchStart: e.target.value})} className="sgp-pace-input-short" />
                 <span>-</span>
-                <input type="time" value={settings.lunchEnd} onChange={e => setSettings({...settings, lunchEnd: e.target.value})} style={{ width: '65px' }} />
+                <input type="time" value={settings.lunchEnd} onChange={e => setSettings({...settings, lunchEnd: e.target.value})} className="sgp-pace-input-short" />
             </div>
           </div>
           <div className="sgp-pace-field">
@@ -387,10 +358,10 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
               type="checkbox" 
               checked={settings.isLunchTaken} 
               onChange={e => setSettings({...settings, isLunchTaken: e.target.checked})} 
-              style={{ width: '18px', height: '18px' }}
+              className="sgp-pace-checkbox"
             />
           </div>
-          <button type="submit" className="sgp-btn sgp-btn-primary" style={{ marginTop: '8px', padding: '4px' }}>Salvar</button>
+          <button type="submit" className="sgp-btn sgp-btn-primary sgp-pace-submit-btn">Salvar</button>
         </form>
       )}
     </div>

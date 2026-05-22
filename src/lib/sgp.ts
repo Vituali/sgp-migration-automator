@@ -39,17 +39,31 @@ export async function waitForText(selector: string, text: string, timeout = 5000
 
 /**
  * Clica em um elemento ou simula o clique se o modo simulação estiver ativo
+ * @param el Elemento a clicar
+ * @param actionName Nome da ação para logging
+ * @param selector Seletor CSS para cliques via Main World
+ * @param isMasterEnabled Opcional: já-checado isMasterEnabled para evitar async call
  */
-export async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null, actionName: string, selector?: string) {
+export async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null, actionName: string, selector?: string, isMasterEnabled?: boolean) {
   if (!el) return;
-  const settings = await storage.getUiSettings();
+  
+  // Se isMasterEnabled foi passado, usa direto (evita async call)
+  let masterOff = isMasterEnabled === false;
+  
+  // Caso contrário, faz a chamada assíncrona (compatibilidade com código antigo)
+  if (isMasterEnabled === undefined) {
+    const settings = await storage.getUiSettings();
+    masterOff = settings.isMasterEnabled === false;
+  }
 
   // Bloqueio Global: Apenas se a extensão estiver totalmente desligada (Master OFF)
-  if (settings.isMasterEnabled === false) {
+  if (masterOff) {
     console.log(`[SGP] Clique ignorado (Extensão MASTER OFF): ${actionName}`);
     return;
   }
 
+  // Verificar modo simulação (sempre precisa fetch)
+  const settings = await storage.getUiSettings();
   if (settings.isSimulationMode) {
     console.log(`[SIMULAÇÃO] Clique bloqueado: ${actionName}`);
     toast.info(`[MODO SIMULAÇÃO] Clique evitado: ${actionName}`, 4000);
@@ -64,13 +78,23 @@ export async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null,
   const href = (el as any).href || "";
   const hasOnclick = el.hasAttribute('onclick');
 
+  // Medição de latência do clique para diagnóstico
+  const t0 = Date.now();
+  let usedMainWorld = false;
+
   // Se for um link javascript ou tiver onclick, usamos a ponte do Main World para evitar erro de CSP
   if (selector && (href.startsWith("javascript:") || hasOnclick)) {
+    usedMainWorld = true;
     console.log(`[SGP] Ignorando CSP: Clicando via Main World em: ${actionName}`);
     window.dispatchEvent(new CustomEvent('SGP_CLICK_ELEMENT', { detail: { selector } }));
   } else {
+    console.log(`[SGP] Executando click direto: ${actionName}`);
     el.click();
   }
+
+  // Logar duração observada até aqui (apenas para diagnóstico local)
+  const duration = Date.now() - t0;
+  console.log(`[SGP] Duração do método clickOrSimulate para '${actionName}': ${duration}ms (mainWorld: ${usedMainWorld})`);
 }
 
 
@@ -118,6 +142,25 @@ export const sgp = {
       contratoIdOrigem: (document.querySelector('a[href*="/admin/contrato/"]') as HTMLAnchorElement)?.href.match(/\/contrato\/(\d+)\//)?.[1] || "",
       nomeCliente: "",
     };
+
+    // Tenta coletar o ID do cliente na origem (.35)
+    let clienteIdOrigem = "";
+    const urlClientMatch = window.location.pathname.match(/\/cliente\/(\d+)/);
+    if (urlClientMatch) {
+      clienteIdOrigem = urlClientMatch[1];
+    } else {
+      const clientLinks = Array.from(document.querySelectorAll('a[href*="/cliente/"]')) as HTMLAnchorElement[];
+      for (const link of clientLinks) {
+        const match = link.href.match(/\/cliente\/(\d+)/);
+        if (match) {
+          clienteIdOrigem = match[1];
+          break;
+        }
+      }
+    }
+    if (clienteIdOrigem) {
+      data.clienteIdOrigem = clienteIdOrigem;
+    }
 
     // Tentar capturar o nome via label direta (mais seguro para evitar dashboards)
     const allLabels = Array.from(document.querySelectorAll('td, span, b, label, div'));
@@ -482,7 +525,7 @@ export const sgp = {
       loginEl.dispatchEvent(new Event("input", { bubbles: true }));
       loginEl.dispatchEvent(new Event("change", { bubbles: true }));
 
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, 1000));
       const btn = document.querySelector(SELECTORS.origemLogin.btnSave) as HTMLElement;
       if (btn) {
         await clickOrSimulate(btn, "Salvar Novo Login", SELECTORS.origemLogin.btnSave);
@@ -495,7 +538,7 @@ export const sgp = {
             } else {
               window.history.back();
             }
-          }, 500);
+          }, 2000);
         }
       }
 
@@ -750,13 +793,15 @@ export const sgp = {
       noteEl.dispatchEvent(new Event("input", { bubbles: true }));
     }
 
-    // Delay mínimo para o SGP processar os eventos do Select2 e Note
-    await new Promise((r) => setTimeout(r, 150));
+    // Reduzido para 250ms (de 500ms) - ainda suficiente para Select2 processar
+    await new Promise((r) => setTimeout(r, 250));
 
     const btn = document.querySelector(SELECTORS.destinoActivate.btnSave) as HTMLInputElement;
     if (btn) {
       console.log("[SGP] Salvando ativação...");
       await clickOrSimulate(btn, "Salvar Ativação", SELECTORS.destinoActivate.btnSave);
+    } else {
+      console.warn("[SGP] Botão de salvar não encontrado!");
     }
   },
 
