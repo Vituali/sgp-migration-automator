@@ -71,7 +71,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
             {isAlreadyConcluido
               ? '✓ Já Concluído na Fila'
               : selectedOption
-              ? '🚀 Abrir Cadastro no .53'
+              ? '🚀 2. Abrir Cadastro no .53'
               : 'Selecione um equipamento primeiro'}
           </button>
         )}
@@ -91,7 +91,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
                 }}
                 style={{ width: '100%', padding: '12px', fontWeight: 'bold', opacity: isAlreadyConcluido ? 0.5 : 1 }}
               >
-                {isAlreadyConcluido ? '✓ Entrada Bloqueada (Já Concluído)' : '🚀 Entrar no Cliente Encontrado'}
+                {isAlreadyConcluido ? '✓ Entrada Bloqueada (Já Concluído)' : '🚀 2. Entrar no Cliente Encontrado'}
               </button>
             )}
 
@@ -108,7 +108,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
                   }}
                   style={{ width: '100%', padding: '12px', fontWeight: 'bold', opacity: isAlreadyConcluido ? 0.5 : 1 }}
                 >
-                  {isAlreadyConcluido ? '✓ Aba Bloqueada (Já Concluído)' : '🚀 Abrir Aba Comodato/Venda'}
+                  {isAlreadyConcluido ? '✓ Aba Bloqueada (Já Concluído)' : '🚀 2. Abrir Aba Comodato/Venda'}
                 </button>
               )}
 
@@ -137,7 +137,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
                 }}
                 style={{ width: '100%', padding: '12px', fontWeight: 'bold', opacity: isAlreadyConcluido ? 0.5 : 1 }}
               >
-                {isAlreadyConcluido ? '✓ Cadastro Bloqueado (Já Concluído)' : '🚀 Iniciar Novo Cadastro'}
+                {isAlreadyConcluido ? '✓ Cadastro Bloqueado (Já Concluído)' : '🚀 2. Iniciar Novo Cadastro'}
               </button>
             )}
           </>
@@ -161,7 +161,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
               opacity: isAlreadyConcluido ? 0.5 : 1,
             }}
           >
-            {isAlreadyConcluido ? '✓ Lançamento Bloqueado (Já Concluído)' : '📤 Ir para Lançar Saída'}
+            {isAlreadyConcluido ? '✓ Lançamento Bloqueado (Já Concluído)' : '📤 3. Ir para Lançar Saída'}
           </button>
         </div>
       )}
@@ -182,7 +182,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
               fontWeight: 'bold',
             }}
           >
-            ✅ Concluir e fechar página
+            ✅ 4. Concluir e fechar página
           </button>
         </div>
       )}

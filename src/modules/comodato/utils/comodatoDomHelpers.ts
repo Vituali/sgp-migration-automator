@@ -20,17 +20,37 @@ export const waitForElement = (selector: string, timeout = 5000): Promise<HTMLEl
 };
 
 export const getDocument = (): Document => {
-  const iframe = document.querySelector('iframe') as HTMLIFrameElement;
+  const iframe = Array.from(document.querySelectorAll('iframe')).find(f => {
+    try {
+      if (!f.contentDocument) return false;
+      const src = f.getAttribute('src') || '';
+      const id = f.id || '';
+      const name = f.name || '';
+      return src.startsWith('/') || 
+             src.includes(window.location.host) || 
+             id.includes('content') || 
+             name.includes('content') ||
+             id.includes('django') ||
+             name.includes('django');
+    } catch (e) {
+      return false;
+    }
+  }) as HTMLIFrameElement;
+
   if (iframe && iframe.contentDocument) {
     return iframe.contentDocument;
   }
   return document;
 };
 
-export const saveComodatoForm = () => {
+export const saveComodatoForm = (contractId?: string) => {
   const doc = getDocument();
   const btnSalvar = doc.querySelector('.submit-row input[name="_save"]') as HTMLInputElement;
   if (btnSalvar) {
+    if (contractId) {
+      sessionStorage.setItem('comodato_saved_contract_id', String(contractId));
+      console.log(`[Comodato] Marcando contrato ${contractId} como salvo no sessionStorage.`);
+    }
     btnSalvar.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
     toast.success('Salvando...');
   } else {
@@ -56,6 +76,7 @@ export const finalizeComodatoForm = (
       const contratoSelect = doc.getElementById('id_contrato') as HTMLSelectElement;
       
       if (contratoSelect) {
+        contratoSelect.removeAttribute('aria-hidden'); // Previne erro de acessibilidade Select2
         const opts = Array.from(contratoSelect.options).filter(o => o.value !== "");
         let targetOpt = null;
 
@@ -89,7 +110,18 @@ export const finalizeComodatoForm = (
           selectedContractAutomatically = true;
         } else {
           console.warn(`[Comodato] Contrato correspondente para origem ${contratoIdOrigem} não encontrado no dropdown.`);
+          toast.error(`BLOQUEIO DE SEGURANÇA: Contrato de origem ${contratoIdOrigem} não foi localizado no destino!`, 15000);
+          if (uiSettings) {
+            uiSettings.isFullyAutomatic = false;
+          }
+          return;
         }
+      } else {
+        toast.error(`BLOQUEIO DE SEGURANÇA: Seletor de contrato não encontrado!`, 15000);
+        if (uiSettings) {
+          uiSettings.isFullyAutomatic = false;
+        }
+        return;
       }
     }
     
@@ -99,12 +131,14 @@ export const finalizeComodatoForm = (
       setTimeout(() => {
         const contratoSelect = doc.getElementById('id_contrato') as HTMLSelectElement;
         if (contratoSelect) {
+          contratoSelect.removeAttribute('aria-hidden'); // Previne erro de acessibilidade Select2
           const opts = Array.from(contratoSelect.options).filter(o => o.value !== "");
           
           if (selectedContractAutomatically || contratoSelect.value) {
             console.log("[Comodato] Contrato já selecionado. Salvando...");
             setTimeout(() => {
-              saveComodatoForm();
+              const activeContractId = collectedData?.searchContractId || collectedData?.contratoIdOrigem || collectedData?.contratoInfoOrigem?.id;
+              saveComodatoForm(activeContractId);
             }, 1000);
           } else if (opts.length === 1) {
             console.log("[Comodato] Apenas 1 contrato encontrado. Selecionando e Salvando...");
@@ -119,7 +153,8 @@ export const finalizeComodatoForm = (
             }
 
             setTimeout(() => {
-              saveComodatoForm();
+              const activeContractId = collectedData?.searchContractId || collectedData?.contratoIdOrigem || collectedData?.contratoInfoOrigem?.id;
+              saveComodatoForm(activeContractId);
             }, 1000);
           } else if (opts.length > 1) {
             toast.info('Selecione o contrato manualmente (múltiplos encontrados).');
@@ -144,6 +179,8 @@ export const fillComodatoForm = (
     const select = doc.getElementById(selectId) as HTMLSelectElement;
     if (!select) return false;
 
+    select.removeAttribute('aria-hidden'); // Previne erro de acessibilidade Select2
+
     const options = Array.from(select.options);
     const targetOption = options.find(o => o.text.toUpperCase().includes(searchText.toUpperCase()));
     
@@ -163,6 +200,11 @@ export const fillComodatoForm = (
 
   let hasErrors = false;
   const doc = getDocument();
+
+  // Limpar aria-hidden de todos os selects preventivamente
+  doc.querySelectorAll('select[aria-hidden="true"]').forEach(el => {
+    el.removeAttribute('aria-hidden');
+  });
 
   const fillItem = (index: number, produtoText: string) => {
     let ok = true;

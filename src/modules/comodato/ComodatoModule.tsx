@@ -18,6 +18,8 @@
 import React from 'react';
 import { storage } from '../../lib/storage';
 import { sgp } from '../../lib/sgp';
+import { toast } from '../../lib/toast';
+import type { MigrationData } from '../../types/migration';
 import { ContractSearch, SharedQueuePanel } from '../../content/components';
 import { useComodato } from './hooks/useComodato';
 import { CollectedClientCard } from './components/CollectedClientCard';
@@ -26,6 +28,7 @@ import { ComodatoProcessActions } from './components/ComodatoProcessActions';
 import { ComodatoActionOverlay } from './components/ComodatoActionOverlay';
 
 interface ComodatoModuleProps {
+  data: MigrationData;
   setWorkMode: (mode: 'menu' | 'migration' | 'comodato') => void;
   screen: string;
   queue: string[];
@@ -37,6 +40,7 @@ interface ComodatoModuleProps {
   setShowQueueModal: (show: boolean) => void;
   handleNextInQueue: () => void;
   handleClearQueue: () => void;
+  handleReset: () => void;
 }
 
 const options = [
@@ -49,6 +53,7 @@ const options = [
 ];
 
 export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
+  data,
   setWorkMode,
   screen,
   queue,
@@ -60,6 +65,7 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
   setShowQueueModal,
   handleNextInQueue,
   handleClearQueue,
+  handleReset,
 }) => {
   const {
     selectedOption,
@@ -70,13 +76,29 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
     handleFillComodato,
     handleSaveComodato,
     handleFinishComodato,
-  } = useComodato(screen, setWorkMode);
+    suggestedEquipment,
+    handleFindSuggestion,
+    isSearchingSuggestion,
+    uiSettings,
+  } = useComodato(data, screen, setWorkMode);
 
   const selectedLabel = options.find((o) => o.id === selectedOption)?.label || 'Equipamento';
   const isDestino = window.location.host.includes("53");
   const hasCollected = !!(collectedData?.contratoIdOrigem || collectedData?.loginOriginal);
   const activeContractId = collectedData?.searchContractId || collectedData?.contratoIdOrigem;
   const isAlreadyConcluido = activeContractId && queueStatuses ? queueStatuses[activeContractId] === 'concluido' : false;
+
+  // Auto-pular comodato já concluído se estiver na fila e habilitado nas opções
+  React.useEffect(() => {
+    const autoSkip = uiSettings?.autoSkipCompletedComodato !== false;
+    if (isAlreadyConcluido && queue && queue.length > 0 && queueIndex < queue.length - 1 && autoSkip) {
+      toast.warning("Comodato já concluído! Pulando para o próximo da fila em 2s...", 3000);
+      const timer = setTimeout(() => {
+        handleNextInQueue();
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [isAlreadyConcluido, queue, queueIndex, uiSettings?.autoSkipCompletedComodato, handleNextInQueue]);
 
   return (
     <div className="sgp-comodato animate-fade">
@@ -85,23 +107,21 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
         <span style={{ fontSize: '0.7rem', fontWeight: 'bold', color: 'var(--sgp-accent)', opacity: 0.8, textTransform: 'uppercase', letterSpacing: '1px' }}>
           📦 Módulo: Comodato
         </span>
-        {!hasCollected && (
-          <button
-            className="sgp-btn sgp-btn-secondary"
-            style={{ padding: '4px 8px', fontSize: '0.65rem', width: 'auto', background: 'rgba(255,255,255,0.05)', opacity: 0.6 }}
-            onClick={async () => {
-              setWorkMode('menu');
-              await storage.setUiSettings({ currentMode: 'menu' });
-            }}
-          >
-            Mudar Módulo
-          </button>
-        )}
+        <button
+          className="sgp-btn sgp-btn-secondary"
+          style={{ padding: '4px 8px', fontSize: '0.65rem', width: 'auto', background: 'rgba(255,255,255,0.05)', opacity: 0.6 }}
+          onClick={async () => {
+            setWorkMode('menu');
+            await storage.setUiSettings({ currentMode: 'menu' });
+          }}
+        >
+          Mudar Módulo
+        </button>
       </div>
 
       {/* PAINEL DE AGUARDANDO INÍCIO OU COOPERAÇÃO EM LOTE */}
-      {!hasCollected && (
-        isDestino ? (
+      {isDestino ? (
+        !hasCollected && (
           <div className="sgp-card sgp-card-waiting-start animate-fade" style={{ borderColor: 'var(--sgp-error, #f38ba8)' }}>
             <div className="sgp-card-title sgp-card-waiting-title" style={{ color: 'var(--sgp-error, #f38ba8)' }}>⚠️ MÓDULO DE COMODATO</div>
             <p className="sgp-card-waiting-desc" style={{ marginBottom: 0 }}>
@@ -109,7 +129,9 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
               Para iniciar o fluxo de um novo comodato, por favor acesse o servidor de origem <b>SGP .35</b>, entre no <b>contrato de internet</b> do cliente e inicie o comodato por lá.
             </p>
           </div>
-        ) : (
+        )
+      ) : (
+        (!hasCollected || (queue && queue.length > 0)) && (
           <div className="sgp-card sgp-card-waiting-start animate-fade">
             {(!queue || queue.length === 0) ? (
               <>
@@ -162,6 +184,9 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
           options={options}
           selectedOption={selectedOption}
           onSelectOption={handleSelectOption}
+          suggestedEquipment={suggestedEquipment}
+          onFindSuggestion={() => handleFindSuggestion(true, 0, activeContractId || (queue && queue.length > 0 ? queue[queueIndex] : undefined))}
+          isSearchingSuggestion={isSearchingSuggestion}
         />
 
         {/* Passo 2: Processo de Cadastro & Botão de Saída */}
@@ -175,6 +200,17 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
         />
       </div>
 
+      {/* Botão de Emergência / Resetar */}
+      {hasCollected && !window.location.host.includes("53") && (
+        <button
+          className="sgp-btn sgp-btn-secondary sgp-btn-emergency-reset"
+          style={{ marginTop: '16px', marginBottom: '16px' }}
+          onClick={handleReset}
+        >
+          Reiniciar / Limpar tudo
+        </button>
+      )}
+
       {/* Overlay de Ação Rápida (Disponível quando na tela de criação de comodato no SGP .53) */}
       <ComodatoActionOverlay
         screen={screen}
@@ -182,30 +218,6 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
         onFill={handleFillComodato}
         onSave={handleSaveComodato}
       />
-
-      {/* FILA DE COMODATO EM LOTE (Exibida no rodapé caso um cliente esteja coletado mas estejamos em fluxo de lote) */}
-      {hasCollected && queue && queue.length > 0 && (
-        <div style={{ marginTop: '16px', borderTop: '1px solid var(--sgp-border)', paddingTop: '16px' }}>
-          <SharedQueuePanel
-            titleLabel="FILA DE COMODATO EM LOTE"
-            queue={queue}
-            queueIndex={queueIndex}
-            queueStatuses={queueStatuses}
-            queueTabAssignments={queueTabAssignments}
-            showQueueStatus={showQueueStatus}
-            setShowQueueStatus={setShowQueueStatus}
-            setShowQueueModal={setShowQueueModal}
-            handleClearQueue={handleClearQueue}
-            handleNextInQueue={handleNextInQueue}
-            onPlayQueueItem={async (currentId) => {
-              await storage.clearMigrationData();
-              const baseData = { searchContractId: currentId, status: 'idle' as const, timestamp: Date.now() };
-              await storage.setMigrationData(baseData as any);
-              sgp.autoSearchContract(currentId);
-            }}
-          />
-        </div>
-      )}
     </div>
   );
 };

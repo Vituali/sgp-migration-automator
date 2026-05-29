@@ -46,10 +46,10 @@ export async function waitForText(selector: string, text: string, timeout = 5000
  */
 export async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null, actionName: string, selector?: string, isMasterEnabled?: boolean) {
   if (!el) return;
-  
+
   // Se isMasterEnabled foi passado, usa direto (evita async call)
   let masterOff = isMasterEnabled === false;
-  
+
   // Caso contrário, faz a chamada assíncrona (compatibilidade com código antigo)
   if (isMasterEnabled === undefined) {
     const settings = await storage.getUiSettings();
@@ -107,17 +107,17 @@ const cleanName = (raw: string): string => {
   name = name.replace(/\r?\n|\r/g, " ").replace(/\s+/g, " ");
   // Remove labels que costumam aparecer ANTES do nome
   name = name.replace(/Nome\/Razão\s*Social|Serviço\s*[:|-]?|Servico\s*[:|-]?/i, "");
-  
+
   // Captura apenas o que vem antes de labels que costumam aparecer DEPOIS do nome
   name = name.split(/CPF\/CNPJ|Documento:|Contratos|Endereço|Contatos|Ativos:|Inviabilizados|Cancelados|Opções|IDContrato|IDCliente/i)[0];
 
   // Remove prefixos e colons soltos
   name = name.replace(/^[\s:-]+/, "");
-  
+
   // Se o resultado contiver palavras de sistema sozinhas ou termos de busca do SGP, limpa
   const systemWords = [
-    'inviabilizados', 'ativos', 'serviço', 'servico', 'contratos', 'opções', 
-    'internet', 'venda', 'vendas', 'tipo', 'idcontrato', 'idcliente', 'nome', 
+    'inviabilizados', 'ativos', 'serviço', 'servico', 'contratos', 'opções',
+    'internet', 'venda', 'vendas', 'tipo', 'idcontrato', 'idcliente', 'nome',
     'razãosocial', 'telefone', 'email', 'observação', 'login'
   ];
   if (systemWords.some(word => name.toLowerCase().trim() === word) || name.length < 2) {
@@ -130,6 +130,11 @@ const cleanName = (raw: string): string => {
 export const sgp = {
   clickInMainWorld: async (el: HTMLElement | null, selector?: string) => {
     if (!el) return;
+    if (selector) {
+      console.log(`[SGP] Forçando clique via Main World em: ${selector}`);
+      window.dispatchEvent(new CustomEvent('SGP_CLICK_ELEMENT', { detail: { selector } }));
+      return;
+    }
     return clickOrSimulate(el as any, "Clique Manual/Automático", selector);
   },
 
@@ -180,7 +185,7 @@ export const sgp = {
         }
       }
     }
-    
+
     // --- COLETA ADICIONAL PARA COMODATO (Aba Vendas) ---
     if (window.location.pathname.includes('/vendas/')) {
       const salesRow = Array.from(document.querySelectorAll('tr')).find(r => r.textContent?.includes("Opções") && r.textContent?.includes("Ativo"));
@@ -190,14 +195,14 @@ export const sgp = {
         if (loginLink) {
           data.loginOriginal = loginLink.textContent?.trim() || "";
         }
-        
+
         const cells = Array.from(salesRow.querySelectorAll('td'));
         if (cells.length > 5) {
           // Se não achou pelo link, tenta pegar da célula, mas evitamos a última que é o funcionário
           if (!data.loginOriginal) {
-             // Geralmente o login é uma das células centrais, vamos tentar ser mais conservador
-             const possibleLogin = cells[4]?.textContent?.trim();
-             if (possibleLogin && possibleLogin.length > 3) data.loginOriginal = possibleLogin;
+            // Geralmente o login é uma das células centrais, vamos tentar ser mais conservador
+            const possibleLogin = cells[4]?.textContent?.trim();
+            if (possibleLogin && possibleLogin.length > 3) data.loginOriginal = possibleLogin;
           }
           if (!data.contratoIdOrigem) data.contratoIdOrigem = cells[3].textContent?.trim() || "";
         }
@@ -206,8 +211,8 @@ export const sgp = {
     if (!data.nomeCliente) {
       // Tenta seletores específicos na ordem de probabilidade de acerto
       const selectors = [
-        '.box-title', 
-        'h1.page-header', 
+        '.box-title',
+        'h1.page-header',
         '.nome_cliente b',
         '#id_cliente_descr',
         '.breadcrumb-item.active'
@@ -233,7 +238,7 @@ export const sgp = {
     if (documentoLabel) {
       const parent = documentoLabel.closest('tr') || documentoLabel.parentElement;
       const rowText = (parent?.textContent || "").trim();
-      
+
       // 1. Tenta CPF/CNPJ formatado
       const formattedMatch = rowText.match(/(\d{3}\.\d{3}\.\d{3}-\d{2})|(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/);
       if (formattedMatch) {
@@ -424,7 +429,7 @@ export const sgp = {
       const serial = (currentData?.serial || "").toUpperCase();
       const isSensitiveModel = serial.startsWith("FHTT") || serial.startsWith("NBEL");
 
-      const delay = isSensitiveModel ? 1500 : 1000;
+      const delay = isSensitiveModel ? 3000 : 1000;
       console.log(`[SGP] Modelo detectado: ${isSensitiveModel ? "Sensível (FHTT/NBEL)" : "Normal"}. Delay de segurança: ${delay}ms`);
 
       await new Promise((r) => setTimeout(r, delay));
@@ -441,7 +446,7 @@ export const sgp = {
     }
   },
 
-  cancelContract: async () => {
+  cancelContract: async (autoSubmit = true) => {
     if (document.querySelector(SELECTORS.origemCancel.status)) {
       select2SetByText(SELECTORS.origemCancel.status, "CANCELADO");
     }
@@ -469,54 +474,58 @@ export const sgp = {
       })) as HTMLInputElement;
 
     if (btn) {
-      console.log("[SGP] Clicando no botão de salvar cancelamento...");
-      
       // Se houver mensagem de fidelidade, dá um pequeno destaque ao botão
       if (document.body.innerText.toLowerCase().includes("fidelidade")) {
         btn.style.outline = "3px solid #ffcc00";
         btn.style.boxShadow = "0 0 10px #ffcc00";
       }
 
-      // Intercepta window.confirm temporariamente para lidar com o popup de fidelidade
-      // bugada (ex: fidelidade infinita sem plano de conta cadastrado).
-      // Nesses casos, o SGP exibe um confirm perguntando se deseja cancelar sem gerar
-      // o título de multa — aqui confirmamos automaticamente para prosseguir.
-      const originalConfirm = window.confirm;
-      const interceptTimeout = setTimeout(() => {
-        window.confirm = originalConfirm;
-        console.log("[SGP] Interceptação de confirm restaurada (timeout).");
-      }, 6000);
+      if (autoSubmit) {
+        console.log("[SGP] Clicando no botão de salvar cancelamento...");
 
-      window.confirm = (message?: string): boolean => {
-        const msg = (message || "").toLowerCase();
-        const isFidelidadePopup =
-          msg.includes("fidelidade") ||
-          msg.includes("plano de conta") ||
-          msg.includes("multa") ||
-          msg.includes("rescis") ||
-          msg.includes("cancelamento sem t");
+        // Intercepta window.confirm temporariamente para lidar com o popup de fidelidade
+        // bugada (ex: fidelidade infinita sem plano de conta cadastrado).
+        // Nesses casos, o SGP exibe um confirm perguntando se deseja cancelar sem gerar
+        // o título de multa — aqui confirmamos automaticamente para prosseguir.
+        const originalConfirm = window.confirm;
+        const interceptTimeout = setTimeout(() => {
+          window.confirm = originalConfirm;
+          console.log("[SGP] Interceptação de confirm restaurada (timeout).");
+        }, 6000);
 
-        if (isFidelidadePopup) {
-          console.log("[SGP] Popup de fidelidade detectado e confirmado automaticamente:", message);
-          toast.info("Fidelidade ativa ignorada: cancelamento sem título de multa.", 5000);
+        window.confirm = (message?: string): boolean => {
+          const msg = (message || "").toLowerCase();
+          const isFidelidadePopup =
+            msg.includes("fidelidade") ||
+            msg.includes("plano de conta") ||
+            msg.includes("multa") ||
+            msg.includes("rescis") ||
+            msg.includes("cancelamento sem t");
+
+          if (isFidelidadePopup) {
+            console.log("[SGP] Popup de fidelidade detectado e confirmado automaticamente:", message);
+            toast.info("Fidelidade ativa ignorada: cancelamento sem título de multa.", 5000);
+            clearTimeout(interceptTimeout);
+            window.confirm = originalConfirm;
+            return true; // Equivalente a clicar "Continuar sem plano de conta"
+          }
+
+          // Para qualquer outro confirm, restaura e executa o nativo
           clearTimeout(interceptTimeout);
           window.confirm = originalConfirm;
-          return true; // Equivalente a clicar "Continuar sem plano de conta"
-        }
+          return originalConfirm.call(window, message);
+        };
 
-        // Para qualquer outro confirm, restaura e executa o nativo
-        clearTimeout(interceptTimeout);
-        window.confirm = originalConfirm;
-        return originalConfirm.call(window, message);
-      };
-
-      await clickOrSimulate(btn, "Salvar Cancelamento", SELECTORS.origemCancel.btnSave);
+        await clickOrSimulate(btn, "Salvar Cancelamento", SELECTORS.origemCancel.btnSave);
+      } else {
+        console.log("[SGP] Modo manual: Formulário de cancelamento preenchido, aguardando clique do usuário.");
+      }
     } else {
       console.error("[SGP] Botão de salvar não encontrado no cancelamento.");
     }
   },
 
-  changeLogin: async (data: MigrationData) => {
+  changeLogin: async (data: MigrationData, autoSubmit = true) => {
     let loginEl = document.querySelector(SELECTORS.origemLogin.login) as HTMLInputElement;
     const novoLogin = data.loginAlterado || (data.loginOriginal ? data.loginOriginal + "1" : "");
 
@@ -528,17 +537,21 @@ export const sgp = {
       await new Promise((r) => setTimeout(r, 1000));
       const btn = document.querySelector(SELECTORS.origemLogin.btnSave) as HTMLElement;
       if (btn) {
-        await clickOrSimulate(btn, "Salvar Novo Login", SELECTORS.origemLogin.btnSave);
-        // Não volta se for simulação para o usuário ver o resultado do preenchimento
-        const settings = await storage.getUiSettings();
-        if (!settings.isSimulationMode) {
-          setTimeout(() => {
-            if (document.referrer) {
-              window.location.href = document.referrer;
-            } else {
-              window.history.back();
-            }
-          }, 2000);
+        if (autoSubmit) {
+          await clickOrSimulate(btn, "Salvar Novo Login", SELECTORS.origemLogin.btnSave);
+          // Não volta se for simulação para o usuário ver o resultado do preenchimento
+          const settings = await storage.getUiSettings();
+          if (!settings.isSimulationMode) {
+            setTimeout(() => {
+              if (document.referrer) {
+                window.location.href = document.referrer;
+              } else {
+                window.history.back();
+              }
+            }, 2000);
+          }
+        } else {
+          console.log("[SGP] Modo manual: Formulário de alteração de login preenchido, aguardando clique do usuário.");
         }
       }
 
@@ -736,11 +749,11 @@ export const sgp = {
         const el = document.querySelector(selector) as HTMLInputElement | HTMLSelectElement;
         if (el && value) {
           const finalValue = (el instanceof HTMLInputElement && el.type === 'number' && (value.toLowerCase() === 'auto' || isNaN(Number(value)))) ? "0" : value;
-          
+
           // Usar ponte para Select2 ou seletor de canal
           if (selector.includes("channel") || el instanceof HTMLSelectElement || selector === SELECTORS.destinoAuth.ip) {
-            window.dispatchEvent(new CustomEvent('SGP_SELECT2_SET_VALUE', { 
-              detail: { selector, value: finalValue } 
+            window.dispatchEvent(new CustomEvent('SGP_SELECT2_SET_VALUE', {
+              detail: { selector, value: finalValue }
             }));
           } else {
             el.value = finalValue;
@@ -751,6 +764,10 @@ export const sgp = {
       }
 
       // 6. Finalização e Clique
+      const isSensitive = serial.startsWith("FHTT") || serial.startsWith("NBEL");
+      const submitDelay = isSensitive ? 2500 : 2500;
+      console.log(`[SGP] Modelo ONU: ${isSensitive ? "Sensível (FHTT/NBEL)" : "Normal"}. Aguardando ${submitDelay}ms para estabilizar antes de cadastrar...`);
+
       setTimeout(async () => {
         // Verifica se há algum erro visível antes de clicar
         const errorMsg = document.querySelector(".alert-error, .alert-danger, .errorlist")?.textContent;
@@ -765,7 +782,7 @@ export const sgp = {
           btn.style.display = "inline-block";
           btn.style.visibility = "visible";
           btn.classList.remove("disabled", "hidden");
-          
+
           if (autoSubmit) {
             console.log("[SGP] Tentando Cadastrar/Salvar...");
             await clickOrSimulate(btn, "Provisionar ONU", SELECTORS.destinoAuth.btnCadastrar);
@@ -775,11 +792,11 @@ export const sgp = {
         }
         delete (window as any)._sgp_auth_filling;
         resolve();
-      }, 1200);
+      }, submitDelay);
     });
   },
 
-  activateClient: async () => {
+  activateClient: async (autoSubmit = true) => {
     console.log("[SGP] Iniciando ativação do cliente...");
 
     if (document.querySelector(SELECTORS.destinoActivate.status)) {
@@ -798,8 +815,12 @@ export const sgp = {
 
     const btn = document.querySelector(SELECTORS.destinoActivate.btnSave) as HTMLInputElement;
     if (btn) {
-      console.log("[SGP] Salvando ativação...");
-      await clickOrSimulate(btn, "Salvar Ativação", SELECTORS.destinoActivate.btnSave);
+      if (autoSubmit) {
+        console.log("[SGP] Salvando ativação...");
+        await clickOrSimulate(btn, "Salvar Ativação", SELECTORS.destinoActivate.btnSave);
+      } else {
+        console.log("[SGP] Modo manual: Formulário de ativação preenchido, aguardando clique do usuário.");
+      }
     } else {
       console.warn("[SGP] Botão de salvar não encontrado!");
     }
@@ -830,6 +851,12 @@ export const sgp = {
 
     // Se estiver no .35 e não achou os campos, tenta de novo algumas vezes (pode estar carregando via AJAX)
     if (!input && retry < 8 && window.location.host.includes("35")) {
+      // Se nem estamos na página de serviços e não encontramos o input, redireciona de primeira!
+      if (!window.location.pathname.includes("/admin/servicos/internet/")) {
+        console.log(`[SGP] Não estamos na página de serviços. Redirecionando para buscar contrato: ${contractId}`);
+        window.location.href = `/admin/servicos/internet/?ext_search_login=${contractId}`;
+        return;
+      }
       console.log(`[SGP] Buscador não encontrado. Tentando novamente em 400ms... (${retry + 1}/8)`);
       setTimeout(() => sgp.autoSearchContract(contractId, retry + 1), 400);
       return;
@@ -915,7 +942,7 @@ export const sgp = {
       const data = result.data;
       if (Array.isArray(data) && data.length > 0) {
         // PRIORIDADE NA BUSCA (REGRAS ESTRITAS):
-        
+
         // 1. Match de Documento (CPF/CNPJ) - CONFIANÇA TOTAL
         const isNumericSearch = /^\d+$/.test(term);
         if (isNumericSearch && term.length >= 11) {

@@ -127,7 +127,7 @@ export function useMigrationAutomation({
         await updateData({ completedSteps: newSteps, status: 'origem_cancelando' });
       }
 
-      await sgp.cancelContract();
+      await sgp.cancelContract(true);
 
       setTimeout(() => { isProcessing.current = false; }, 12000);
     }
@@ -156,7 +156,7 @@ export function useMigrationAutomation({
 
       console.log("[Sidebar] Enviando formulário no SGP...");
       try {
-        await sgp.changeLogin({ ...data, loginAlterado: newLogin, completedSteps: newSteps });
+        await sgp.changeLogin({ ...data, loginAlterado: newLogin, completedSteps: newSteps }, true);
       } catch (e) {
         console.error("[Sidebar] Erro ao trocar login:", e);
         isProcessing.current = false;
@@ -178,7 +178,7 @@ export function useMigrationAutomation({
       isProcessing.current = true;
       try {
         console.log("[Sidebar] Preenchendo formulário de ativação no destino...");
-        await sgp.activateClient();
+        await sgp.activateClient(true);
         // Marca como completo APÓS a ativação ser realizada com sucesso
         const newSteps = Array.from(new Set([...data.completedSteps, "activate_client"])) as StepId[];
         await updateData({ completedSteps: newSteps });
@@ -416,10 +416,8 @@ export function useMigrationAutomation({
       completedSteps: completedSteps,
     });
 
-    if (isFullyAutomatic) {
-      console.log("[Sidebar] Automação: Iniciando abertura do destino .53 em paralelo...");
-      handleOpenDestinoSearch(false, false, finalData);
-    }
+    console.log("[Sidebar] Iniciando abertura do destino .53 em paralelo...");
+    handleOpenDestinoSearch(!isFullyAutomatic, false, finalData);
 
     try {
       await sgp.deauthOnu();
@@ -432,10 +430,9 @@ export function useMigrationAutomation({
       }, 3000);
 
     } catch (e) {
-      console.error("[Sidebar] Erro no descadastro:", e);
+      console.warn("[Sidebar] Erro ou navegação interrompeu o descadastro:", e);
       isProcessing.current = false;
       (window as any)._isDeauthing = false;
-      toast.error("Erro ao tentar descadastrar. Verifique a aba FTTx.");
     }
   };
 

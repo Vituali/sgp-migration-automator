@@ -23,6 +23,8 @@ interface SidebarSettingsProps {
   setAutoConfirm: (val: boolean) => void;
   autoSkipOfflineAndMigrated: boolean;
   setAutoSkipOfflineAndMigrated: (val: boolean) => void;
+  autoSkipCompletedComodato: boolean;
+  setAutoSkipCompletedComodato: (val: boolean) => void;
 }
 
 export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
@@ -46,13 +48,15 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
   autoConfirm,
   setAutoConfirm,
   autoSkipOfflineAndMigrated,
-  setAutoSkipOfflineAndMigrated
+  setAutoSkipOfflineAndMigrated,
+  autoSkipCompletedComodato,
+  setAutoSkipCompletedComodato
 }) => {
   if (!showSettings) return null;
 
   return (
     <div className="animate-fade sgp-settings-panel">
-      <div className="sgp-flex-row">
+      <div className="sgp-flex-row" style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.15)", paddingBottom: "6px" }}>
         <span className="sgp-settings-header-label">CONFIGURAÇÕES EXTRAS</span>
         <button
           onClick={() => setShowSettings(false)}
@@ -61,6 +65,9 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
           Fechar
         </button>
       </div>
+
+      {/* CATEGORIA: GERAL */}
+      <div className="sgp-settings-category-title">⚙️ Geral</div>
 
       <div className="sgp-flex-row">
         <label className={`sgp-settings-label ${isSimulationMode ? "simulation-active" : ""}`} htmlFor="chk-simulation">
@@ -73,6 +80,9 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
           onChange={toggleSimulation}
         />
       </div>
+
+      {/* CATEGORIA: MIGRAÇÃO */}
+      <div className="sgp-settings-category-title">🚀 Migração</div>
 
       <div className="sgp-flex-row">
         <label className="sgp-settings-label" htmlFor="chk-olt-alto">
@@ -107,24 +117,26 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
       </div>
 
       {isDeveloperMode && (
-        <>
-          <div className="sgp-flex-row sgp-settings-divider-accent">
-            <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-show-meta">
-              Mostrar Meta Diária
-            </label>
-            <input
-              id="chk-show-meta"
-              type="checkbox"
-              checked={showWorkPace}
-              onChange={async (e) => {
-                const val = e.target.checked;
-                setShowWorkPace(val);
-                await storage.setUiSettings({ showWorkPace: val });
-              }}
-            />
-          </div>
+        <div className="sgp-flex-row">
+          <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-show-meta">
+            Mostrar Meta Diária
+          </label>
+          <input
+            id="chk-show-meta"
+            type="checkbox"
+            checked={showWorkPace}
+            onChange={async (e) => {
+              const val = e.target.checked;
+              setShowWorkPace(val);
+              await storage.setUiSettings({ showWorkPace: val });
+            }}
+          />
+        </div>
+      )}
 
-          <div className="sgp-flex-row sgp-settings-divider-error">
+      {isDeveloperMode && (
+        <>
+          <div className="sgp-flex-row sgp-settings-divider-error" style={{ borderTop: "none", paddingTop: 0 }}>
             <label className="sgp-settings-label sgp-settings-label-error" htmlFor="chk-full-auto">
               Automação Total (Mãos Livres) 🚀
             </label>
@@ -140,7 +152,7 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
             />
           </div>
 
-          <div className="sgp-flex-row sgp-settings-divider-accent">
+          <div className="sgp-flex-row">
             <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-auto-timer">
               Desativar Timer de 2s (Auto-Start)
             </label>
@@ -155,7 +167,8 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
               }}
             />
           </div>
-          <div className="sgp-flex-row sgp-settings-divider-accent">
+
+          <div className="sgp-flex-row">
             <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-auto-next">
               Próximo da Fila Automático 🤖
             </label>
@@ -170,7 +183,8 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
               }}
             />
           </div>
-          <div className="sgp-flex-row sgp-settings-divider-accent">
+
+          <div className="sgp-flex-row">
             <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-auto-confirm">
               Confirmação Automática (Auto Alt+Enter) ⚡
             </label>
@@ -185,7 +199,8 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
               }}
             />
           </div>
-          <div className="sgp-flex-row sgp-settings-divider-accent">
+
+          <div className="sgp-flex-row">
             <label className="sgp-settings-label sgp-settings-label-accent" htmlFor="chk-auto-skip">
               Pular Offline/Já Migrado ⏭️
             </label>
@@ -202,6 +217,31 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
           </div>
         </>
       )}
+
+      {/* CATEGORIA: COMODATO */}
+      <div className="sgp-settings-category-title">📦 Comodato</div>
+
+      <div className="sgp-flex-row">
+        <label className="sgp-settings-label" htmlFor="chk-auto-skip-completed-comodato">
+          Pular Comodato Concluído Auto ⏭️
+        </label>
+        <input
+          id="chk-auto-skip-completed-comodato"
+          type="checkbox"
+          checked={autoSkipCompletedComodato}
+          onChange={async (e) => {
+            const val = e.target.checked;
+            setAutoSkipCompletedComodato(val);
+            await storage.setUiSettings({ autoSkipCompletedComodato: val });
+          }}
+        />
+      </div>
+
+      {/* CATEGORIA: SERVIÇOS */}
+      <div className="sgp-settings-category-title">🛠️ Serviços</div>
+      <div style={{ fontSize: "0.75rem", color: "var(--sgp-text-muted)", fontStyle: "italic", padding: "4px 0" }}>
+        Sem opções disponíveis no momento.
+      </div>
     </div>
   );
 };

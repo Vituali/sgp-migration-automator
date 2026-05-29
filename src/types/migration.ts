@@ -51,6 +51,8 @@ export interface MigrationData {
     id: string;
   };
   isSaidaClicked?: boolean;
+  suggestedEquipment?: { id: string; label: string; serial?: string } | null;
+  hasSearchedSuggestion?: boolean;
 }
 
 export type MigrationStatus = 

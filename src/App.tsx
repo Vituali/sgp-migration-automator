@@ -22,6 +22,7 @@ function App() {
     autoNextInQueue: false,
     autoConfirm: false,
     autoSkipOfflineAndMigrated: true,
+    autoSkipCompletedComodato: true,
     currentMode: 'menu',
     comodatoOption: null
   })
@@ -53,8 +54,15 @@ function App() {
 
   const toggleMasterEnabled = () => {
     const next = !settings.isMasterEnabled
-    setSettings(prev => ({ ...prev, isMasterEnabled: next }))
-    storage.setUiSettings({ isMasterEnabled: next })
+    setSettings(prev => ({ 
+      ...prev, 
+      isMasterEnabled: next,
+      isEnabled: next ? prev.isEnabled : false
+    }))
+    storage.setUiSettings({ 
+      isMasterEnabled: next,
+      isEnabled: next ? settings.isEnabled : false
+    })
   }
 
   const toggleEnabled = () => {
@@ -105,7 +113,11 @@ function App() {
     storage.setUiSettings({ autoSkipOfflineAndMigrated: next })
   }
 
-
+  const toggleAutoSkipCompletedComodato = () => {
+    const next = !settings.autoSkipCompletedComodato
+    setSettings(prev => ({ ...prev, autoSkipCompletedComodato: next }))
+    storage.setUiSettings({ autoSkipCompletedComodato: next })
+  }
 
   return (
     <div className="popup-container">
@@ -113,8 +125,9 @@ function App() {
         <h1>Nexus SGP Configurações</h1>
       </div>
 
+      {/* CATEGORIA: GERAL */}
       <div className="setting-group">
-        <span className="setting-label">Geral</span>
+        <span className="setting-label">⚙️ Geral</span>
         <div className={`setting-control master-control ${!settings.isMasterEnabled ? 'disabled' : ''} popup-settings-list`}>
           <div className="popup-settings-row">
             <div className="popup-settings-info-col">
@@ -143,12 +156,27 @@ function App() {
               <span className="slider"></span>
             </label>
           </div>
+
+          <div className="popup-settings-row-divider">
+            <div className="popup-settings-info-col">
+              <span className={`popup-status-text ${settings.isFullyAutomatic ? 'enabled' : 'disabled'}`}>
+                {settings.isFullyAutomatic ? 'Automação Total' : 'Automação Manual'}
+              </span>
+              <span className="popup-desc-text">Mãos Livres (100% Automático)</span>
+            </div>
+            <label className="switch">
+              <input type="checkbox" checked={settings.isFullyAutomatic} onChange={toggleFullyAutomatic} />
+              <span className="slider"></span>
+            </label>
+          </div>
         </div>
       </div>
 
+      {/* CATEGORIA: MIGRAÇÃO */}
       <div className={`setting-group ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
-        <span className="setting-label">Interface</span>
+        <span className="setting-label">🚀 Migração</span>
         <div className="setting-control popup-settings-list">
+          {/* Opções de Visibilidade de Migração */}
           <div className="popup-settings-row">
             <span className="popup-item-label">Mostrar Etapas</span>
             <input
@@ -201,6 +229,8 @@ function App() {
                   className="popup-checkbox"
                 />
               </div>
+
+              {/* Opções Avançadas de Automação */}
               <div className="popup-settings-row-divider">
                 <span className="popup-item-label-advanced">Desativar Timer 2s (Auto)</span>
                 <input
@@ -242,38 +272,55 @@ function App() {
         </div>
       </div>
 
+      {/* CATEGORIA: COMODATO */}
       <div className={`setting-group ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
-        <span className="setting-label">Opacidade da Sidebar</span>
-        <div className="setting-control">
-          <input
-            type="range"
-            min="0.3"
-            max="1"
-            step="0.05"
-            value={settings.opacity}
-            onChange={(e) => updateOpacity(parseFloat(e.target.value))}
-          />
-          <div className="setting-info">
-            <span>Transparente</span>
-            <span>{Math.round(settings.opacity * 100)}%</span>
-            <span>Sólido</span>
+        <span className="setting-label">📦 Comodato</span>
+        <div className="setting-control popup-settings-list">
+          <div className="popup-settings-row">
+            <span className="popup-item-label">Pular Comodato Concluído Auto</span>
+            <input
+              type="checkbox"
+              checked={settings.autoSkipCompletedComodato}
+              onChange={toggleAutoSkipCompletedComodato}
+              className="popup-checkbox"
+            />
           </div>
         </div>
       </div>
 
-      {isDeveloperMode && (
-        <div className={`setting-group advanced-only ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
-          <div className="setting-control popup-settings-row">
-            <span className={`popup-auto-text ${settings.isFullyAutomatic ? 'active' : 'inactive'}`}>
-              Automação Total {settings.isFullyAutomatic ? '(ATIVADO)' : ''}
-            </span>
-            <label className="switch small">
-              <input type="checkbox" checked={settings.isFullyAutomatic} onChange={toggleFullyAutomatic} />
-              <span className="slider round"></span>
-            </label>
+      {/* CATEGORIA: SERVIÇOS */}
+      <div className={`setting-group ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
+        <span className="setting-label">🛠️ Serviços</span>
+        <div className="setting-control popup-settings-list">
+          <div style={{ fontSize: "11px", color: "var(--sgp-text-muted)", fontStyle: "italic", padding: "8px" }}>
+            Sem opções disponíveis no momento.
           </div>
         </div>
-      )}
+      </div>
+
+      {/* CATEGORIA: INTERFACE */}
+      <div className={`setting-group ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
+        <span className="setting-label">🎨 Interface</span>
+        <div className="setting-control popup-settings-list">
+          <div className="popup-settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px', padding: '8px' }}>
+            <span className="popup-item-label" style={{ fontSize: '12px', fontWeight: 'bold' }}>Opacidade da Sidebar</span>
+            <input
+              type="range"
+              min="0.3"
+              max="1"
+              step="0.05"
+              value={settings.opacity}
+              onChange={(e) => updateOpacity(parseFloat(e.target.value))}
+              style={{ width: '100%', margin: '4px 0' }}
+            />
+            <div className="setting-info" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--sgp-text-muted)' }}>
+              <span>Transparente</span>
+              <span style={{ color: 'var(--sgp-accent)', fontWeight: 'bold' }}>{Math.round(settings.opacity * 100)}%</span>
+              <span>Sólido</span>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <div
         onClick={handleVersionClick}

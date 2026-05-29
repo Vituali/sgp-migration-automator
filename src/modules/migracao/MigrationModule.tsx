@@ -86,6 +86,7 @@ interface MigrationModuleProps {
   handleProvision: () => void;
   handleActivate: () => void;
   handleFinishAndReset: (closeTab?: boolean) => void;
+  handleFinishAndGoToComodato: () => void;
 }
 
 const INITIAL_DATA: MigrationData = {
@@ -177,6 +178,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
   handleProvision,
   handleActivate,
   handleFinishAndReset,
+  handleFinishAndGoToComodato,
 }) => {
   // =========================================================================
   // 🧠 MAPEAMENTO CONDICIONAL DE ETAPAS (ALCATEL vs FHTT vs NBEL)
@@ -408,7 +410,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
               {isProcessing.current ? (
                 <><span className="sgp-spin">⚙️</span> Localizando e entrando...</>
               ) : (
-                <>🚀 Entrar no Contrato (Internet) (Automático)</>
+                <>🚀 1. Entrar no Contrato (Internet) (Auto)</>
               )}
             </button>
           </div>
@@ -456,7 +458,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
             ) : startMigrationCountdown > 0 ? (
               <>⚡ Iniciando Automático em {startMigrationCountdown}s...</>
             ) : (
-              <>Iniciar Migração</>
+              <>🚀 1. Iniciar Migração</>
             )}
           </button>
         )}
@@ -465,7 +467,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
           <>
             <DataPreview data={data} onUpdate={updateData} />
             <button className="sgp-btn sgp-btn-primary" onClick={handleConfirmGathered} title="Atalho: Alt + Enter">
-              🚀 Confirmar e Iniciar Automação
+              🚀 1. Confirmar e Iniciar Automação
             </button>
             <div className="sgp-gather-feedback-text">
               Próximo passo: <b>1. Cancelar</b> e <b>2. Trocar Login</b> <br />
@@ -515,7 +517,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                 ((data.completedSteps || []).includes("edit_onu") || (data.serial && ((data.serial || "").trim().toUpperCase().startsWith("FHTT") || (data.serial || "").trim().toUpperCase().startsWith("NBEL")))) &&
                 !(data.completedSteps || []).includes("deauth_onu") && (
                   <button className="sgp-btn sgp-btn-danger" onClick={handleDeauth}>
-                    💀 Descadastrar ONU (Manual)
+                    💀 4. Descadastrar ONU (Manual)
                   </button>
                 )}
 
@@ -525,7 +527,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                     className="sgp-btn sgp-btn-success"
                     onClick={() => handleOpenDestinoSearch(true, false)}
                   >
-                    🚀 1. Ir para .53 (Buscar {data.loginOriginal})
+                    🚀 2. Abrir Cadastro no .53
                   </button>
 
                   <button
@@ -602,7 +604,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                     toast.success("Cliente marcado como encontrado!");
                   }}
                 >
-                  🛠️ Confirmar: Cliente Encontrado (.53)
+                  🛠️ 1. Confirmar: Cliente Encontrado (.53)
                 </button>
               )}
               {!(data.completedSteps || []).includes("activate_client") && (
@@ -826,7 +828,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                   }
                 }}
               >
-                Auto-Preencher Formulário
+                🚀 3. Auto-Preencher Formulário
               </button>
             )}
           </div>
@@ -894,9 +896,9 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
 
             <button
               className="sgp-btn sgp-btn-success sgp-finish-pulse sgp-btn-large"
-              onClick={() => handleFinishAndReset(true)}
+              onClick={handleFinishAndGoToComodato}
             >
-              ✨ Finalizar e Fechar Aba ✨
+              ✨ Finalizar e Ir p/ Comodato / Venda ✨
             </button>
 
             {queue && queueIndex < queue.length - 1 && (
@@ -914,7 +916,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
             )}
 
             <div className="sgp-finish-disclaimer">
-              🚪 A aba será fechada automaticamente após clicar em finalizar.
+              🚪 O módulo de comodato será carregado automaticamente no SGP .53.
             </div>
           </div>
         )}

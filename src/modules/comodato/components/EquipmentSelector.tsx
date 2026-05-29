@@ -9,12 +9,18 @@ interface EquipmentSelectorProps {
   options: EquipmentOption[];
   selectedOption: string | null;
   onSelectOption: (id: string) => void;
+  suggestedEquipment?: { id: string; label: string; serial?: string } | null;
+  onFindSuggestion?: () => void;
+  isSearchingSuggestion?: boolean;
 }
 
 export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
   options,
   selectedOption,
   onSelectOption,
+  suggestedEquipment,
+  onFindSuggestion,
+  isSearchingSuggestion = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -68,9 +74,41 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
     <div style={{ marginBottom: '16px' }} className="animate-fade">
       {/* Cabeçalho com título e controle de fechar (se expandido) */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <h4 style={{ margin: 0, fontSize: '0.85rem', color: 'var(--sgp-text-muted)', fontWeight: '600' }}>
-          1. Tipo de Equipamento
-        </h4>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h4 style={{ margin: 0, fontSize: '0.85rem', color: 'var(--sgp-text-muted)', fontWeight: '600' }}>
+            1. Tipo de Equipamento
+          </h4>
+          {onFindSuggestion && window.location.host.includes("35") && (
+            <button
+              type="button"
+              onClick={onFindSuggestion}
+              disabled={isSearchingSuggestion}
+              style={{
+                background: isSearchingSuggestion ? 'rgba(255, 255, 255, 0.05)' : 'rgba(249, 226, 175, 0.08)',
+                border: isSearchingSuggestion ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(249, 226, 175, 0.2)',
+                color: isSearchingSuggestion ? 'var(--sgp-text-muted)' : '#f9e2af',
+                fontSize: '0.62rem',
+                cursor: isSearchingSuggestion ? 'not-allowed' : 'pointer',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                fontWeight: 'bold',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '2px',
+                transition: 'all 0.15s ease',
+                opacity: isSearchingSuggestion ? 0.6 : 1
+              }}
+              className={isSearchingSuggestion ? "" : "sgp-btn-hover-opacity"}
+              title="Vasculhar histórico e contratos em busca de palpite"
+            >
+              {isSearchingSuggestion ? (
+                <>⏳ Analisando...</>
+              ) : (
+                <>🔍 Buscar Palpite</>
+              )}
+            </button>
+          )}
+        </div>
         {isExpanded && selectedOpt && (
           <button 
             type="button"
@@ -90,6 +128,54 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
           </button>
         )}
       </div>
+
+      {suggestedEquipment && !isSearchingSuggestion && (
+        <div
+          className="animate-fade"
+          style={{
+            background: 'rgba(249, 226, 175, 0.06)',
+            border: '1px solid rgba(249, 226, 175, 0.2)',
+            borderRadius: '8px',
+            padding: '10px 12px',
+            marginBottom: '12px',
+            fontSize: '0.72rem',
+            color: '#f9e2af',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)'
+          }}
+        >
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <span style={{ fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              💡 Palpite do Sistema
+            </span>
+            <span style={{ opacity: 0.85 }}>
+              ONU <b>{suggestedEquipment.serial}</b> desvinculada recentemente. Sugerimos selecionar: <b>{suggestedEquipment.label}</b>.
+            </span>
+          </div>
+          {selectedOption !== suggestedEquipment.id && (
+            <button
+              type="button"
+              className="sgp-btn sgp-btn-success"
+              style={{
+                width: 'auto',
+                padding: '4px 8px',
+                fontSize: '0.65rem',
+                fontWeight: 'bold',
+                whiteSpace: 'nowrap',
+                background: 'rgba(166, 227, 161, 0.15)',
+                border: '1px solid rgba(166, 227, 161, 0.3)',
+                color: '#a6e3a1'
+              }}
+              onClick={() => onSelectOption(suggestedEquipment.id)}
+            >
+              🎯 Usar Palpite
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Visão 1: Colapsado (Design Glassmorphic Premium) */}
       {!isExpanded && selectedOpt ? (

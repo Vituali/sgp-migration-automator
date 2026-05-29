@@ -20,8 +20,38 @@ export const ContractSearch: React.FC<ContractSearchProps> = ({ onSearchSuccess 
     toast.info(`Buscando contrato ${cleanNum}...`);
     try {
       // Limpa os dados do cliente anterior ao iniciar uma nova busca rápida por contrato
-      const updated = { searchContractId: cleanNum };
-      await storage.setMigrationData(updated as any);
+      const updated = {
+        loginOriginal: "",
+        loginAlterado: "",
+        serial: "",
+        oltNome: "",
+        oltId: "",
+        ponLabel: "",
+        ponId: "",
+        templateNome: "",
+        ident: "",
+        servicoIdOrigem: "",
+        onuIdOrigem: "",
+        onuLogin: "",
+        onuPassword: "",
+        wifiSsid: "",
+        wifiPassword: "",
+        wifiChannel: "",
+        wifiSsid5: "",
+        wifiPassword5: "",
+        wifiChannel5: "",
+        status: "idle" as const,
+        completedSteps: [],
+        timestamp: Date.now(),
+        servicoIdDestino: "",
+        session_disconnected: false,
+        contratoIdOrigem: "",
+        contratoIdDestino: "",
+        nomeCliente: "",
+        ip: "",
+        searchContractId: cleanNum
+      };
+      await storage.setMigrationData(updated);
       
       sgp.autoSearchContract(cleanNum);
       if (onSearchSuccess) {

@@ -33,6 +33,7 @@ import { useDeveloperMode, useMigrationQueue, useMigrationAutomation } from "./h
 // Módulos principais importados estaticamente para evitar erros de caminhos 404 em scripts de conteúdo
 import ComodatoModule from "../modules/comodato/ComodatoModule";
 import MigrationModule from "../modules/migracao/MigrationModule";
+import ServicosModule from "../modules/servicos/ServicosModule";
 
 const INITIAL_DATA: MigrationData = {
   loginOriginal: "",
@@ -63,6 +64,13 @@ const INITIAL_DATA: MigrationData = {
   contratoIdDestino: "",
   nomeCliente: "",
   ip: "",
+  clienteIdOrigem: "",
+  documentoCliente: "",
+  searchContractId: "",
+  contratoInfoOrigem: undefined,
+  isSaidaClicked: false,
+  suggestedEquipment: null,
+  hasSearchedSuggestion: false,
 };
 
 import { isOfflineElement, getServiceIssue, getTextDeep, findContractLink, isCorrectTab } from "../lib/domHelpers";
@@ -104,6 +112,7 @@ const Sidebar: React.FC = () => {
   const [isMigrated, setIsMigrated] = useState(false);
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [autoSkipOfflineAndMigrated, setAutoSkipOfflineAndMigrated] = useState(true);
+  const [autoSkipCompletedComodato, setAutoSkipCompletedComodato] = useState(true);
   const [isLinkedContractDetected, setIsLinkedContractDetected] = useState(false);
   const [currentServiceStatus, setCurrentServiceStatus] = useState("");
   const [isReady, setIsReady] = useState(false);
@@ -115,11 +124,11 @@ const Sidebar: React.FC = () => {
   const lastRedirect = React.useRef({ url: '', time: 0 });
 
   // Auto-minimizar no servidor .35 quando estiver no modo comodato
-  useEffect(() => {
-    if (workMode === 'comodato' && window.location.host.includes("35")) {
-      setIsMinimized(true);
-    }
-  }, [workMode]);
+  /* useEffect(() => {
+     if (workMode === 'comodato' && window.location.host.includes("35")) {
+       setIsMinimized(true);
+     }
+   }, [workMode]); */
 
   const screen = detectScreen();
 
@@ -159,6 +168,7 @@ const Sidebar: React.FC = () => {
       setAutoNextInQueue(!!uiSettings.autoNextInQueue);
       setAutoConfirm(!!uiSettings.autoConfirm);
       setAutoSkipOfflineAndMigrated(uiSettings.autoSkipOfflineAndMigrated !== false);
+      setAutoSkipCompletedComodato(uiSettings.autoSkipCompletedComodato !== false);
       setShowDataPreview(!!uiSettings.showDataPreview);
       setWorkMode(uiSettings.currentMode || 'menu');
 
@@ -199,7 +209,11 @@ const Sidebar: React.FC = () => {
     const urlParams = new URLSearchParams(window.location.search);
     const extSearch = urlParams.get("ext_search_login");
     if (extSearch) {
-      setTimeout(() => sgp.autoSearchLogin(extSearch), 1000);
+      if (!isNaN(Number(extSearch.trim()))) {
+        setTimeout(() => sgp.autoSearchContract(extSearch.trim()), 1000);
+      } else {
+        setTimeout(() => sgp.autoSearchLogin(extSearch.trim()), 1000);
+      }
     }
 
     const handleStorageChange = (
@@ -225,6 +239,7 @@ const Sidebar: React.FC = () => {
           setAutoNextInQueue(!!nextUi.autoNextInQueue);
           setAutoConfirm(!!nextUi.autoConfirm);
           setAutoSkipOfflineAndMigrated(nextUi.autoSkipOfflineAndMigrated !== false);
+          setAutoSkipCompletedComodato(nextUi.autoSkipCompletedComodato !== false);
           setShowDataPreview(!!nextUi.showDataPreview);
           setWorkMode(nextUi.currentMode || 'menu');
         }
@@ -498,9 +513,11 @@ const Sidebar: React.FC = () => {
       const isOrigem = !window.location.host.includes("53");
 
       // Se estamos na origem (.35), mas o estado já é de destino (destino_ready, destino_ativando, etc.)
+      // ou se o descadastro (último passo da origem) já foi concluído (deauth_onu),
       // significa que as etapas de origem foram totalmente concluídas.
-      // A automação deve avançar a fila na origem para o próximo cliente.
-      if (isOrigem && isFullyAutomatic && data.status.startsWith("destino_") && autoNextInQueue && queue && queue.length > 0) {
+      // A automação deve avançar a fila na origem para o próximo cliente (independentemente de isFullyAutomatic para evitar travas no modo semi-automático/manual).
+      const isOriginDone = data.status.startsWith("destino_") || (data.completedSteps || []).includes("deauth_onu" as StepId);
+      if (isOrigem && isOriginDone && autoNextInQueue && queue && queue.length > 0) {
         if (!isProcessing.current) {
           isProcessing.current = true;
           const oldSearchId = data.searchContractId;
@@ -639,7 +656,7 @@ const Sidebar: React.FC = () => {
       if (activeScreen === "origem_servico_list" && !isProcessing.current && workMode === "migration") {
         const urlParams = new URLSearchParams(window.location.search);
         const shouldAutoEnter = urlParams.get("ext_auto_enter") === "true";
-        const searchId = urlParams.get("id") || urlParams.get("contrato");
+        const searchId = urlParams.get("id") || urlParams.get("contrato") || (data as any).searchContractId;
 
         if (shouldAutoEnter || searchId) {
           const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
@@ -1153,14 +1170,16 @@ const Sidebar: React.FC = () => {
           const newSteps = Array.from(new Set([...(data.completedSteps || []), "tl1"])) as StepId[];
           updateData({ completedSteps: newSteps });
 
-          isProcessing.current = true;
-          const serviceId = data.servicoIdDestino;
-          if (serviceId) {
-            window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${serviceId}/?tab=1`;
-          } else if (document.referrer) {
-            window.location.href = document.referrer;
-          } else {
-            window.history.back();
+          if (isFullyAutomatic) {
+            isProcessing.current = true;
+            const serviceId = data.servicoIdDestino;
+            if (serviceId) {
+              window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${serviceId}/?tab=1`;
+            } else if (document.referrer) {
+              window.location.href = document.referrer;
+            } else {
+              window.history.back();
+            }
           }
         }
 
@@ -1629,12 +1648,7 @@ const Sidebar: React.FC = () => {
         }
       }
 
-      // AUTO-PRÓXIMO DA FILA: Redirecionamento da fila para o servidor .35
-      // Se estivermos no .35 e o descadastro (último passo da origem) foi concluído, 
-      // e o lock estiver livre (pós-reload), pula para o próximo cliente.
-      if (autoNextInQueue && window.location.host.includes("35") && (data.completedSteps || []).includes("deauth_onu" as StepId) && !isProcessing.current && queue && queue.length > 0 && queueIndex < queue.length - 1) {
-        handleNextInQueue();
-      }
+      // AUTO-PRÓXIMO DA FILA: Redirecionamento da fila para o servidor .35 - LÓGICA MOVIDA PARA O INÍCIO DO LOOP PARA EVITAR SAFETY LOCKS
 
       // AUTO-CONFIRMAÇÃO: Se o modo estiver ativo e estivermos em uma tela de confirmação
       if (autoConfirm && !isProcessing.current && data.status !== 'idle') {
@@ -1722,6 +1736,9 @@ const Sidebar: React.FC = () => {
   // Listener para Atalhos de Teclado
   useEffect(() => {
     const handleKeydown = async (e: KeyboardEvent) => {
+      // Log de depuração básico de tecla pressionada
+      const activeEl = document.activeElement;
+      
       // 1. Alt + Enter para Confirmar Dados (Origem ou Destino)
       if (e.altKey && e.key === 'Enter') {
         if (screen === "origem_servico" && data.status === "collecting") {
@@ -1738,6 +1755,55 @@ const Sidebar: React.FC = () => {
             });
             await clickOrSimulate(btn, "Salvar Edição ONU", "input[type='submit']");
           }
+        }
+      }
+
+      // Evitar atalhos se o foco estiver em campos de texto, inputs ou select
+      if (activeEl && (
+        activeEl.tagName === 'INPUT' || 
+        activeEl.tagName === 'TEXTAREA' || 
+        activeEl.tagName === 'SELECT' || 
+        activeEl.getAttribute('contenteditable') === 'true'
+      )) {
+        console.log(`[Shortcut Debug] Tecla "${e.key}" ignorada pois o elemento ativo é um input/textarea:`, activeEl);
+        return;
+      }
+
+      // 2. Atalhos Numéricos (1 a 9)
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '9') {
+        const digit = e.key;
+        console.log(`[Shortcut Debug] Tecla numérica detectada: "${digit}". Iniciando busca de botões...`);
+        
+        const host = document.querySelector('#sgp-migration-ext-root');
+        const root = host?.shadowRoot;
+        if (!root) {
+          console.error("[Shortcut Debug] ShadowRoot de '#sgp-migration-ext-root' não encontrado!");
+          return;
+        }
+
+        const buttons = Array.from(root.querySelectorAll('button')) as HTMLButtonElement[];
+        console.log(`[Shortcut Debug] Encontrados ${buttons.length} botões no sidebar:`, buttons.map(b => b.textContent?.trim()));
+
+        const targetBtn = buttons.find(btn => {
+          const txt = btn.textContent || "";
+          // Verifica se contém o número seguido de ponto (Ex: "1.", "2.", "3.")
+          const match = txt.includes(`${digit}.`) || txt.includes(`${digit} .`);
+          if (match) {
+            console.log(`[Shortcut Debug] Match encontrado no botão: "${txt}" (Dígito: ${digit})`);
+          }
+          return match;
+        });
+
+        if (targetBtn) {
+          if (targetBtn.disabled) {
+            console.warn(`[Shortcut Debug] Botão encontrado para a tecla ${digit} está DESABILITADO:`, targetBtn.textContent);
+          } else {
+            console.log(`[Shortcut Debug] ✅ EXECUTANDO CLICK na tecla ${digit}:`, targetBtn.textContent);
+            e.preventDefault();
+            targetBtn.click();
+          }
+        } else {
+          console.log(`[Shortcut Debug] Nenhum botão correspondente ao dígito "${digit}." encontrado.`);
         }
       }
     };
@@ -1830,6 +1896,117 @@ const Sidebar: React.FC = () => {
       setTimeout(() => {
         chrome.runtime.sendMessage({ type: "CLOSE_TAB" });
       }, 1500);
+    }
+  };
+
+  const handleFinishAndGoToComodato = async () => {
+    // Calcular tempo decorrido
+    const durationMs = Date.now() - data.timestamp;
+    const durationSec = Math.floor(durationMs / 1000);
+
+    if (durationSec > 10 && durationSec < 600) {
+      const newStats = {
+        totalSeconds: stats.totalSeconds + durationSec,
+        count: stats.count + 1
+      };
+      setStats(newStats);
+      await storage.setMigrationStats(newStats);
+    }
+
+    const currentLogin = data.loginOriginal || data.loginAlterado || "N/A";
+    if (history.length === 0 || history[0].login !== currentLogin) {
+      const newItem = {
+        login: currentLogin,
+        nome: data.nomeCliente || "Cliente s/ nome",
+        timestamp: Date.now()
+      };
+      await storage.addMigrationHistoryItem(newItem);
+      setHistory(prev => [newItem, ...prev].slice(0, 10));
+    }
+
+    await handleIncrement();
+    toast.success("🚀 Migração concluída com sucesso! Carregando Comodato...", 3000);
+
+    // Busca ID da fila desta aba (mesmo se data.searchContractId já foi limpo)
+    const myQueueId = await getMyQueueId();
+    if (myQueueId) {
+      await updateQueueStatus(myQueueId, "concluido full");
+    }
+
+    // Mudar modo para 'comodato' nas configurações
+    await storage.setUiSettings({ currentMode: 'comodato' });
+    setWorkMode('comodato');
+
+    const baseUrlDestino = "http://201.158.20.53:8000";
+    let clientIdDestino: string | null = null;
+
+    // Método 1: Tentar puxar direto do DOM
+    const clienteLink = document.querySelector('a[href*="/admin/cliente/"]') as HTMLAnchorElement;
+    if (clienteLink) {
+      const match = clienteLink.href.match(/\/cliente\/(\d+)/);
+      if (match && match[1]) {
+        clientIdDestino = match[1];
+      }
+    }
+
+    // Método 2: Se for cliente antigo (ID do contrato < 20500), calcula via (+119899)
+    if (!clientIdDestino && data.clienteIdOrigem && data.contratoIdOrigem) {
+      const origClientId = Number(data.clienteIdOrigem);
+      const origContractId = Number(data.contratoIdOrigem);
+      if (!isNaN(origClientId) && !isNaN(origContractId) && origContractId < 20500) {
+        clientIdDestino = String(origClientId + 119899);
+      }
+    }
+
+    // Método 3: Fazer busca rápida por autocomplete
+    if (!clientIdDestino) {
+      let search = "";
+      const rawDoc = (data.documentoCliente || "").trim();
+      const rawLogin = (data.loginOriginal || data.loginAlterado || "").trim();
+      const cpfMatch = rawDoc.match(/(\d{3}[.\-\s]?\d{3}[.\-\s]?\d{3}[.\-\s]?\d{2})|(\d{2}[.\-\s]?\d{3}[.\-\s]?\d{3}[.\-\s]?\d{4}[.\-\s]?\d{2})/);
+
+      if (cpfMatch) {
+        search = cpfMatch[0].replace(/[.\-/]/g, "").trim();
+      } else if (rawDoc && rawDoc.length > 5 && !rawDoc.includes(" ")) {
+        search = rawDoc.replace(/[.\-/]/g, "").trim();
+      } else {
+        const loginClean = rawLogin.split(/\s+/)[0].replace(/[:]/g, "");
+        search = loginClean;
+      }
+
+      if (search) {
+        try {
+          clientIdDestino = await sgp.findClientViaAutocomplete(search, baseUrlDestino, data.nomeCliente, data.documentoCliente);
+        } catch (e) {
+          console.error("Erro ao buscar cliente por autocomplete:", e);
+        }
+      }
+    }
+
+    // Método 4: Fallback ID calculado
+    if (!clientIdDestino && data.clienteIdOrigem) {
+      const origClientId = Number(data.clienteIdOrigem);
+      if (!isNaN(origClientId)) {
+        clientIdDestino = String(origClientId + 119899);
+      }
+    }
+
+    // Preparar os dados de comodato no storage
+    const comodatoData = {
+      ...data,
+      status: 'idle' as const,
+      completedSteps: []
+    };
+
+    await storage.setMigrationData(comodatoData);
+    setData(comodatoData);
+    isProcessing.current = false;
+
+    // Redirecionar
+    if (clientIdDestino) {
+      window.location.href = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${clientIdDestino}`;
+    } else {
+      window.location.href = `${baseUrlDestino}/admin/cliente/list/`;
     }
   };
 
@@ -1944,6 +2121,8 @@ const Sidebar: React.FC = () => {
           setAutoConfirm={setAutoConfirm}
           autoSkipOfflineAndMigrated={autoSkipOfflineAndMigrated}
           setAutoSkipOfflineAndMigrated={setAutoSkipOfflineAndMigrated}
+          autoSkipCompletedComodato={autoSkipCompletedComodato}
+          setAutoSkipCompletedComodato={setAutoSkipCompletedComodato}
         />
 
         {isSimulationMode && (
@@ -1982,6 +2161,23 @@ const Sidebar: React.FC = () => {
                   <span className="sgp-menu-btn-large-icon">📦</span>
                   Módulo de Comodato
                 </button>
+
+                <button
+                  className="sgp-btn sgp-menu-btn-large tertiary"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(98,182,203,0.15) 0%, rgba(53,143,159,0.15) 100%)',
+                    border: '1px solid rgba(98,182,203,0.3)',
+                    color: '#fff',
+                    marginTop: '8px'
+                  }}
+                  onClick={async () => {
+                    setWorkMode('servicos');
+                    await storage.setUiSettings({ currentMode: 'servicos' });
+                  }}
+                >
+                  <span className="sgp-menu-btn-large-icon">🌐</span>
+                  Módulo de Serviços Digitais
+                </button>
               </div>
 
               <div className="sgp-menu-hint-box">
@@ -1994,8 +2190,23 @@ const Sidebar: React.FC = () => {
             📦 MÓDULO DE COMODATO
             Renderizado quando workMode === 'comodato'.
           */}
+          {/* 
+            🌐 MÓDULO DE SERVIÇOS DIGITAIS
+            Renderizado quando workMode === 'servicos'.
+          */}
+          {workMode === 'servicos' && (
+            <ServicosModule
+              setWorkMode={setWorkMode}
+            />
+          )}
+
+          {/* 
+            📦 MÓDULO DE COMODATO
+            Renderizado quando workMode === 'comodato'.
+          */}
           {workMode === 'comodato' && (
             <ComodatoModule
+              data={data}
               setWorkMode={setWorkMode}
               screen={screen}
               queue={queue}
@@ -2007,6 +2218,7 @@ const Sidebar: React.FC = () => {
               setShowQueueModal={setShowQueueModal}
               handleNextInQueue={handleNextInQueue}
               handleClearQueue={handleClearQueue}
+              handleReset={handleReset}
             />
           )}
 
@@ -2075,6 +2287,7 @@ const Sidebar: React.FC = () => {
               handleProvision={handleProvision}
               handleActivate={handleActivate}
               handleFinishAndReset={handleFinishAndReset}
+              handleFinishAndGoToComodato={handleFinishAndGoToComodato}
             />
           )}
 
@@ -2088,28 +2301,14 @@ const Sidebar: React.FC = () => {
           />
         </div>
 
-        <div className="sgp-version-footer-row">
+        <div className="sgp-version-footer-row" style={{ justifyContent: 'center' }}>
           <div
             onClick={handleVersionClick}
             className="sgp-version-footer"
-            style={{ flex: 1 }}
+            style={{ flex: 1, textAlign: 'center' }}
           >
             Nexus SGP v1.0.0 {isDeveloperMode && "🛠️"}
           </div>
-          <button
-            onClick={handleReset}
-            className="sgp-btn sgp-btn-error"
-            title="Limpar todos os dados e desbloquear o sistema (uso em caso de bug/travamento)"
-            style={{
-              fontSize: '0.6rem',
-              padding: '3px 7px',
-              width: 'auto',
-              opacity: 0.6,
-              flexShrink: 0,
-            }}
-          >
-            🔄 Reset
-          </button>
         </div>
       </div>
     </>
