@@ -180,6 +180,8 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
   handleFinishAndReset,
   handleFinishAndGoToComodato,
 }) => {
+  void handleFinishAndGoToComodato;
+
   // =========================================================================
   // 🧠 MAPEAMENTO CONDICIONAL DE ETAPAS (ALCATEL vs FHTT vs NBEL)
   // =========================================================================
@@ -661,7 +663,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                 </                button>
               )}
 
-              {((data.completedSteps || []).includes("auth_onu") || screen === "destino_fttx" || screen === "destino_onu_tl1") && !isSensitiveModel && (
+              {((data.completedSteps || []).includes("auth_onu") || screen === "destino_fttx" || screen === "destino_onu_tl1") && (!isSensitiveModel || isFHTT) && (
                 <>
                   {screen !== "destino_fttx" && screen !== "destino_onu_tl1" && (
                     <button className="sgp-btn sgp-btn-success" onClick={() => {
@@ -671,7 +673,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                         tabLink.click();
                       } else toast.error("Aba FTTx Detalhes não encontrada.");
                     }}>
-                      🚀 3. Ir para FTTx Detalhes (Potência/TL1)
+                      🚀 {data.ip ? "4" : "3"}. Ir para FTTx Detalhes (Reset/Potência)
                     </button>
                   )}
 
@@ -681,20 +683,32 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                       className={`sgp-btn ${hasSignal || tl1Done ? 'sgp-btn-success' : 'sgp-btn-secondary'} ${isNavigatingToTl1 ? 'sgp-btn-loading' : ''}`}
                       style={{ opacity: hasSignal || tl1Done ? 1 : 0.7 }}
                       onClick={() => {
-                        const tl1Btn = document.querySelector('a[href*="/tl1/cmd/"]') as HTMLElement;
-                        if (tl1Btn) {
-                          console.log("[Sidebar] Indo para o terminal TL1...");
-                          setIsNavigatingToTl1(true);
-                          tl1Btn.setAttribute('target', '_self');
-                          tl1Btn.click();
+                        if (isFHTT) {
+                          const resetBtn = document.querySelector(SELECTORS.resetOnu.btnReset) as HTMLElement;
+                          if (resetBtn) {
+                            console.log("[Sidebar] Resetando ONU FHTT...");
+                            setIsNavigatingToTl1(true);
+                            resetBtn.setAttribute('target', '_self');
+                            resetBtn.click();
+                          } else {
+                            toast.error("Botão Reset ONU não encontrado.");
+                          }
                         } else {
-                          toast.error("Botão do Terminal TL1 não encontrado.");
+                          const tl1Btn = document.querySelector('a[href*="/tl1/cmd/"]') as HTMLElement;
+                          if (tl1Btn) {
+                            console.log("[Sidebar] Indo para o terminal TL1...");
+                            setIsNavigatingToTl1(true);
+                            tl1Btn.setAttribute('target', '_self');
+                            tl1Btn.click();
+                          } else {
+                            toast.error("Botão do Terminal TL1 não encontrado.");
+                          }
                         }
                       }}>
                       {isNavigatingToTl1 ? (
-                        <><span className="sgp-spin">⚙️</span> Abrindo Terminal...</>
+                        <><span className="sgp-spin">⚙️</span> {isFHTT ? "Resetando ONU..." : "Abrindo Terminal..."}</>
                       ) : (
-                        hasSignal || tl1Done ? "🚀 4. Ir para Terminal TL1" : "⏳ 4. Aguardando Potência..."
+                        hasSignal || tl1Done ? (isFHTT ? "🚀 4. Resetar ONU (FHTT)" : "🚀 4. Ir para Terminal TL1") : "⏳ 4. Aguardando Potência..."
                       )}
                     </button>
                   )}
@@ -896,9 +910,9 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
 
             <button
               className="sgp-btn sgp-btn-success sgp-finish-pulse sgp-btn-large"
-              onClick={handleFinishAndGoToComodato}
+              onClick={() => handleFinishAndReset(true)}
             >
-              ✨ Finalizar e Ir p/ Comodato / Venda ✨
+              ✨ Finalizar Migração ✨
             </button>
 
             {queue && queueIndex < queue.length - 1 && (
@@ -916,7 +930,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
             )}
 
             <div className="sgp-finish-disclaimer">
-              🚪 O módulo de comodato será carregado automaticamente no SGP .53.
+              🚪 A aba será fechada automaticamente em instantes.
             </div>
           </div>
         )}

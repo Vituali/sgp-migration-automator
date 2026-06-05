@@ -801,7 +801,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
     const rawLogin = (collected.loginOriginal || "").trim();
 
     // Regex rigoroso para CPF/CNPJ
-    const cpfMatch = rawDoc.match(/(\d{3}[.\-\s]?\d{3}[.\-\s]?\d{3}[.\-\s]?\d{2})|(\d{2}[.\-\s]?\d{3}[.\-\s]?\d{3}[.\-\s]?\d{4}[.\-\s]?\d{2})/);
+    const cpfMatch = rawDoc.match(/(\d{2}[.\-\/\s]?\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{4}[.\-\/\s]?\d{2})|(\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{2})/);
     
     if (cpfMatch) {
       search = cpfMatch[0].replace(/\D/g, "");

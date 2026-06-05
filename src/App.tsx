@@ -157,18 +157,20 @@ function App() {
             </label>
           </div>
 
-          <div className="popup-settings-row-divider">
-            <div className="popup-settings-info-col">
-              <span className={`popup-status-text ${settings.isFullyAutomatic ? 'enabled' : 'disabled'}`}>
-                {settings.isFullyAutomatic ? 'Automação Total' : 'Automação Manual'}
-              </span>
-              <span className="popup-desc-text">Mãos Livres (100% Automático)</span>
+          {isDeveloperMode && (
+            <div className="popup-settings-row-divider">
+              <div className="popup-settings-info-col">
+                <span className={`popup-status-text ${settings.isFullyAutomatic ? 'enabled' : 'disabled'}`}>
+                  {settings.isFullyAutomatic ? 'Automação Total' : 'Automação Manual'}
+                </span>
+                <span className="popup-desc-text">Mãos Livres (100% Automático)</span>
+              </div>
+              <label className="switch">
+                <input type="checkbox" checked={settings.isFullyAutomatic} onChange={toggleFullyAutomatic} />
+                <span className="slider"></span>
+              </label>
             </div>
-            <label className="switch">
-              <input type="checkbox" checked={settings.isFullyAutomatic} onChange={toggleFullyAutomatic} />
-              <span className="slider"></span>
-            </label>
-          </div>
+          )}
         </div>
       </div>
 

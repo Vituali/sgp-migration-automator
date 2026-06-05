@@ -118,18 +118,35 @@ const doesRowMatchLogin = (tr: HTMLElement, login: string, name: string, altLogi
 };
 
 export const findContractLink = (links: HTMLElement[], data: MigrationData): HTMLElement | undefined => {
-  if (links.length === 0) return undefined;
+  const filteredLinks = links.filter(link => {
+    const href = link.getAttribute("href") || "";
+    
+    // 1. Excluir links que não são detalhes de um contrato/serviço específico
+    const excludedKeywords = [
+      "/list/", "/update/", "/lote/", "/add/", "/delete/", 
+      "/suspender/", "/imprimir/", "/historico/", "/desvincular/"
+    ];
+    if (excludedKeywords.some(keyword => href.includes(keyword))) {
+      return false;
+    }
+
+    // 2. O link deve conter um ID numérico (ex: /internet/17113/)
+    const hasNumericId = /\/\d+(\/|\?|$)/.test(href);
+    return hasNumericId;
+  });
+
+  if (filteredLinks.length === 0) return undefined;
 
   const searchOrig = (data.loginOriginal || "").trim().toLowerCase();
   const searchAlt = (data.loginAlterado || "").trim().toLowerCase();
   const searchName = (data.nomeCliente || "").trim().toLowerCase();
 
-  if (!searchOrig) return links[0];
+  if (!searchOrig) return filteredLinks[0];
 
-  console.log(`[SGP] Buscando contrato para "${searchOrig}" (Nome: "${searchName}") entre ${links.length} links...`);
+  console.log(`[SGP] Buscando contrato para "${searchOrig}" (Nome: "${searchName}") entre ${filteredLinks.length} links...`);
 
   // 1. TENTA MATCH EXATO DO LOGIN NO TEXTO DO LINK (NÍVEL DE CERTEZA MÁXIMO)
-  let target = links.find(link => {
+  let target = filteredLinks.find(link => {
     const text = link.textContent?.trim().toLowerCase() || "";
     return text === searchOrig || (searchAlt && text === searchAlt);
   });
@@ -140,7 +157,7 @@ export const findContractLink = (links: HTMLElement[], data: MigrationData): HTM
   }
 
   // 2. TENTA MATCH EXATO NO ATRIBUTO HREF (SGP às vezes coloca o login na URL)
-  target = links.find(link => {
+  target = filteredLinks.find(link => {
     const href = link.getAttribute("href")?.toLowerCase() || "";
     return href.includes(`/${searchOrig}/`) || (searchAlt && href.includes(`/${searchAlt}/`));
   });
@@ -151,7 +168,7 @@ export const findContractLink = (links: HTMLElement[], data: MigrationData): HTM
   }
 
   // 3. BUSCA POR LINHA (TR) - VALIDAÇÃO DUPLA INTELIGENTE (LOGIN + EVITA HOMÔNIMOS)
-  target = links.find(link => {
+  target = filteredLinks.find(link => {
     const tr = link.closest("tr") || link.closest(".item-contrato") || link.closest(".box") || link.parentElement?.closest("div");
     if (!tr) return false;
 
@@ -167,7 +184,7 @@ export const findContractLink = (links: HTMLElement[], data: MigrationData): HTM
   if (!target && data.contratoIdOrigem && window.location.host.includes("53")) {
     const calculatedContractId = Number(data.contratoIdOrigem) + 121896;
     console.log(`[SGP] Buscando link por ID de contrato calculado: ${calculatedContractId}`);
-    target = links.find(link => {
+    target = filteredLinks.find(link => {
       const href = link.getAttribute("href") || "";
       return href.includes(`/contrato/${calculatedContractId}/`) ||
         href.includes(`/internet/${calculatedContractId}/`) ||
@@ -176,11 +193,11 @@ export const findContractLink = (links: HTMLElement[], data: MigrationData): HTM
   }
 
   if (!target && data.servicoIdDestino && window.location.host.includes("53")) {
-    target = links.find(link => link.getAttribute("href")?.includes(`/${data.servicoIdDestino}/`));
+    target = filteredLinks.find(link => link.getAttribute("href")?.includes(`/${data.servicoIdDestino}/`));
   }
 
   if (!target && data.servicoIdOrigem && window.location.host.includes("35")) {
-    target = links.find(link => link.getAttribute("href")?.includes(`/${data.servicoIdOrigem}/`));
+    target = filteredLinks.find(link => link.getAttribute("href")?.includes(`/${data.servicoIdOrigem}/`));
   }
 
   if (target) console.log("[SGP] Link do contrato encontrado:", target.getAttribute("href"));

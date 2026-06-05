@@ -1670,7 +1670,7 @@ const Sidebar: React.FC = () => {
               completedSteps: completed,
               status: "destino_provisionando"
             });
-            await clickOrSimulate(btn, "Confirmar Descadastro", "button.confirm, .swal2-confirm");
+            await clickOrSimulate(btn, "Confirmar Cadastro", SELECTORS.destinoAuth.btnCadastrar);
           }
         } else if (screen === "destino_ip_add" && data.ip && (data.completedSteps || []).includes("activate_client") && !(data.completedSteps || []).includes("set_fixed_ip")) {
           // Auto-preenchimento de IP se estiver no modo auto-confirm
@@ -1678,7 +1678,7 @@ const Sidebar: React.FC = () => {
           handleSetFixedIp();
         } else if ((screen === "destino_servico" || screen === "destino_ip_add" || screen === "destino_servico_info") && autoConfirm && !isProcessing.current && (data.completedSteps || []).includes("activate_client") && (!data.ip || (data.completedSteps || []).includes("set_fixed_ip")) && !(data.completedSteps || []).includes("auth_onu")) {
           // Após Ativar (e Setar IP se houver), inicia busca da OLT/Serial automaticamente
-          console.log("[AutoConfirm] Iniciando busca de OLT/Serial automaticamente...");
+          console.log("[AutoConfirm] Iniciando busca OLT/Serial...");
           handleSearchOnu();
         } else if ((screen === "destino_servico" || screen === "destino_ip_add" || screen === "destino_servico_info") && autoConfirm && !isProcessing.current && !(data.completedSteps || []).includes("activate_client")) {
           // Auto-navegar para tela de Ativação no .53
@@ -1690,7 +1690,7 @@ const Sidebar: React.FC = () => {
             if (contratoId) {
               await updateData({ contratoIdDestino: contratoId });
             }
-            await clickOrSimulate(btn, "Confirmar Descadastro (OK)", "button.confirm, .swal2-confirm");
+            await clickOrSimulate(btn, "Navegar para Ativação", 'a[href*="/status/add/"]');
           }
         } else if (screen === "destino_status_add" && autoConfirm && !isProcessing.current && !(data.completedSteps || []).includes("activate_client")) {
           // Auto-confirmar Ativação no .53
@@ -1738,7 +1738,7 @@ const Sidebar: React.FC = () => {
     const handleKeydown = async (e: KeyboardEvent) => {
       // Log de depuração básico de tecla pressionada
       const activeEl = document.activeElement;
-      
+
       // 1. Alt + Enter para Confirmar Dados (Origem ou Destino)
       if (e.altKey && e.key === 'Enter') {
         if (screen === "origem_servico" && data.status === "collecting") {
@@ -1760,9 +1760,9 @@ const Sidebar: React.FC = () => {
 
       // Evitar atalhos se o foco estiver em campos de texto, inputs ou select
       if (activeEl && (
-        activeEl.tagName === 'INPUT' || 
-        activeEl.tagName === 'TEXTAREA' || 
-        activeEl.tagName === 'SELECT' || 
+        activeEl.tagName === 'INPUT' ||
+        activeEl.tagName === 'TEXTAREA' ||
+        activeEl.tagName === 'SELECT' ||
         activeEl.getAttribute('contenteditable') === 'true'
       )) {
         console.log(`[Shortcut Debug] Tecla "${e.key}" ignorada pois o elemento ativo é um input/textarea:`, activeEl);
@@ -1773,7 +1773,7 @@ const Sidebar: React.FC = () => {
       if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '9') {
         const digit = e.key;
         console.log(`[Shortcut Debug] Tecla numérica detectada: "${digit}". Iniciando busca de botões...`);
-        
+
         const host = document.querySelector('#sgp-migration-ext-root');
         const root = host?.shadowRoot;
         if (!root) {
@@ -1963,7 +1963,7 @@ const Sidebar: React.FC = () => {
       let search = "";
       const rawDoc = (data.documentoCliente || "").trim();
       const rawLogin = (data.loginOriginal || data.loginAlterado || "").trim();
-      const cpfMatch = rawDoc.match(/(\d{3}[.\-\s]?\d{3}[.\-\s]?\d{3}[.\-\s]?\d{2})|(\d{2}[.\-\s]?\d{3}[.\-\s]?\d{3}[.\-\s]?\d{4}[.\-\s]?\d{2})/);
+      const cpfMatch = rawDoc.match(/(\d{2}[.\-\/\s]?\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{4}[.\-\/\s]?\d{2})|(\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{2})/);
 
       if (cpfMatch) {
         search = cpfMatch[0].replace(/[.\-/]/g, "").trim();
@@ -2009,6 +2009,8 @@ const Sidebar: React.FC = () => {
       window.location.href = `${baseUrlDestino}/admin/cliente/list/`;
     }
   };
+
+
 
   const handleDecrement = async () => {
     if (count > 0) {

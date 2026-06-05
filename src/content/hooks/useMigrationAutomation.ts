@@ -292,7 +292,7 @@ export function useMigrationAutomation({
       const rawDoc = (currentData.documentoCliente || "").trim();
       const rawLogin = (currentData.loginOriginal || currentData.loginAlterado || "").trim();
 
-      const cpfMatch = rawDoc.match(/(\d{3}[.\-\s]?\d{3}[.\-\s]?\d{3}[.\-\s]?\d{2})|(\d{2}[.\-\s]?\d{3}[.\-\s]?\d{3}[.\-\s]?\d{4}[.\-\s]?\d{2})/);
+      const cpfMatch = rawDoc.match(/(\d{2}[.\-\/\s]?\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{4}[.\-\/\s]?\d{2})|(\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{2})/);
 
       if (cpfMatch) {
         search = cpfMatch[0].replace(/[.\-/]/g, "").trim();
