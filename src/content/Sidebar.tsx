@@ -91,7 +91,7 @@ const Sidebar: React.FC = () => {
   const [isFullyAutomatic, setIsFullyAutomatic] = useState(false);
   const [isSimulationMode, setIsSimulationMode] = useState(false);
   const isProcessing = React.useRef(false);
-  const vigiaTimer = React.useRef<any>(null);
+  const vigiaTimer = React.useRef<number | null>(null);
   const [provisionCountdown, setProvisionCountdown] = useState(0);
   const [showDataPreview, setShowDataPreview] = useState(false);
   const [hasSignal, setHasSignal] = useState(false);
@@ -113,6 +113,7 @@ const Sidebar: React.FC = () => {
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [autoSkipOfflineAndMigrated, setAutoSkipOfflineAndMigrated] = useState(true);
   const [autoSkipCompletedComodato, setAutoSkipCompletedComodato] = useState(true);
+  const [skipResetOnu, setSkipResetOnu] = useState(true);
   const [isLinkedContractDetected, setIsLinkedContractDetected] = useState(false);
   const [currentServiceStatus, setCurrentServiceStatus] = useState("");
   const [isReady, setIsReady] = useState(false);
@@ -131,191 +132,6 @@ const Sidebar: React.FC = () => {
    }, [workMode]); */
 
   const screen = detectScreen();
-
-  useEffect(() => {
-    let isMounted = true;
-    let myTabIdLocal: number | null = null;
-
-    chrome.runtime.sendMessage({ type: 'GET_TAB_ID' }, (response) => {
-      if (response?.tabId) {
-        myTabIdLocal = response.tabId;
-        cachedTabId.current = response.tabId;
-      }
-    });
-
-    async function init() {
-      const saved = await storage.getMigrationData();
-      const savedCount = await storage.getMigrationCount();
-      const savedStats = await storage.getMigrationStats();
-      const savedHistory = await storage.getMigrationHistory();
-      const uiSettings = await storage.getUiSettings();
-
-      if (!isMounted) return;
-
-      setCount(savedCount);
-      setStats(savedStats);
-      setHistory(savedHistory);
-      setIsStepsVisible(uiSettings.isStepsVisible);
-      setIsStatusVisible(uiSettings.isStatusVisible !== false);
-      setOpacity(uiSettings.opacity || 0.95);
-      setIsEnabled(uiSettings.isEnabled !== false);
-      setIsMasterEnabled(uiSettings.isMasterEnabled !== false);
-      setIsFullyAutomatic(!!uiSettings.isFullyAutomatic);
-      setIsSimulationMode(!!uiSettings.isSimulationMode);
-      setDisableOltAltoAlert(!!uiSettings.disableOltAltoAlert);
-      setShowWorkPace(!!uiSettings.showWorkPace);
-      setDisableAutoStartTimer(!!uiSettings.disableAutoStartTimer);
-      setAutoNextInQueue(!!uiSettings.autoNextInQueue);
-      setAutoConfirm(!!uiSettings.autoConfirm);
-      setAutoSkipOfflineAndMigrated(uiSettings.autoSkipOfflineAndMigrated !== false);
-      setAutoSkipCompletedComodato(uiSettings.autoSkipCompletedComodato !== false);
-      setShowDataPreview(!!uiSettings.showDataPreview);
-      setWorkMode(uiSettings.currentMode || 'menu');
-
-      if (saved) {
-        let baseData = { ...saved };
-        if (Date.now() - saved.timestamp > 2 * 60 * 60 * 1000) {
-          await storage.clearMigrationData();
-          baseData = { ...INITIAL_DATA };
-        }
-
-        setData(baseData);
-
-        // Capturar ID do destino se estivermos lá
-        const path = window.location.pathname;
-        if (screen?.startsWith("destino_")) {
-          const idMatch = path.match(/\/(?:internet|contrato|servicos|onu)\/(\d+)\//);
-          if (idMatch && idMatch[1]) {
-            const id = idMatch[1];
-            if (path.includes("/contrato/") && saved?.contratoIdDestino !== id) {
-              const updated = { ...baseData, contratoIdDestino: id };
-              await storage.setMigrationData(updated);
-              setData(updated);
-            } else if (path.includes("/internet/") && saved?.servicoIdDestino !== id) {
-              const updated = { ...baseData, servicoIdDestino: id };
-              await storage.setMigrationData(updated);
-              setData(updated);
-            }
-          }
-        }
-      }
-
-      setIsReady(true);
-    }
-
-    init();
-
-    // Detecção de busca automática via URL (?ext_search_login=...)
-    const urlParams = new URLSearchParams(window.location.search);
-    const extSearch = urlParams.get("ext_search_login");
-    if (extSearch) {
-      if (!isNaN(Number(extSearch.trim()))) {
-        setTimeout(() => sgp.autoSearchContract(extSearch.trim()), 1000);
-      } else {
-        setTimeout(() => sgp.autoSearchLogin(extSearch.trim()), 1000);
-      }
-    }
-
-    const handleStorageChange = (
-      changes: { [key: string]: chrome.storage.StorageChange },
-      areaName: string
-    ) => {
-      if (areaName !== 'local') return;
-
-      if (changes['sgp_ui_settings']) {
-        const nextUi = changes['sgp_ui_settings'].newValue as UiSettings;
-        if (nextUi) {
-          setIsStepsVisible(nextUi.isStepsVisible);
-          setIsStatusVisible(nextUi.isStatusVisible !== false);
-          setOpacity(nextUi.opacity || 0.95);
-          setIsEnabled(nextUi.isEnabled !== false);
-          setIsMasterEnabled(nextUi.isMasterEnabled !== false);
-          setIsFullyAutomatic(!!nextUi.isFullyAutomatic);
-          setIsSimulationMode(!!nextUi.isSimulationMode);
-          setDisableOltAltoAlert(!!nextUi.disableOltAltoAlert);
-          setIsDeveloperMode(!!nextUi.isDeveloperMode);
-          setShowWorkPace(!!nextUi.showWorkPace);
-          setDisableAutoStartTimer(!!nextUi.disableAutoStartTimer);
-          setAutoNextInQueue(!!nextUi.autoNextInQueue);
-          setAutoConfirm(!!nextUi.autoConfirm);
-          setAutoSkipOfflineAndMigrated(nextUi.autoSkipOfflineAndMigrated !== false);
-          setAutoSkipCompletedComodato(nextUi.autoSkipCompletedComodato !== false);
-          setShowDataPreview(!!nextUi.showDataPreview);
-          setWorkMode(nextUi.currentMode || 'menu');
-        }
-      }
-
-      if (changes['sgp_migration_count']) {
-        setCount((changes['sgp_migration_count'].newValue as number) || 0);
-      }
-
-      if (changes['sgp_migration_stats']) {
-        const nextStats = changes['sgp_migration_stats'].newValue as MigrationStats;
-        setStats(nextStats || { totalSeconds: 0, count: 0 });
-      }
-
-      if (changes['sgp_migration_history']) {
-        const nextHistory = (changes['sgp_migration_history'].newValue as MigrationHistoryItem[]) || [];
-        setHistory(nextHistory);
-      }
-
-      const activeTabId = myTabIdLocal || cachedTabId.current;
-      if (activeTabId) {
-        const tabKey = `sgp_migration_${activeTabId}`;
-
-        if (!changes[tabKey]) return;
-        const newValue = changes[tabKey].newValue as MigrationData;
-        const oldValue = changes[tabKey].oldValue as MigrationData;
-
-        if (newValue) {
-          const hasChanged = JSON.stringify(newValue) !== JSON.stringify(oldValue);
-          if (hasChanged) {
-            console.log("[Sidebar] Estado sincronizado desta aba.");
-            setData(newValue);
-          }
-        }
-      }
-    };
-    chrome.storage.onChanged.addListener(handleStorageChange);
-
-    return () => {
-      isMounted = false;
-      chrome.storage.onChanged.removeListener(handleStorageChange);
-    };
-  }, []);
-
-  // Listener para o background contar abas ativas
-  useEffect(() => {
-    const handleRuntimeMessage = (message: any, _sender: any, sendResponse: any) => {
-      if (message.type === 'GET_AUTOMATION_STATUS') {
-        // Definição mais ampla de concluído para os badges do header
-        const steps = data.completedSteps || [];
-        const isFinished = steps.includes("check_online" as any);
-        const isActive = data.status !== 'idle' && (data.loginOriginal || data.loginAlterado) && !isFinished;
-
-        if (isFinished) sendResponse({ status: 'finished' });
-        else if (isActive) sendResponse({ status: 'running' });
-        else sendResponse({ status: 'idle' });
-      }
-    };
-    chrome.runtime.onMessage.addListener(handleRuntimeMessage);
-    return () => chrome.runtime.onMessage.removeListener(handleRuntimeMessage);
-  }, [data.status, data.loginOriginal, data.loginAlterado]);
-
-  // Monitor Global de Abas Ativas (para o header)
-  useEffect(() => {
-    const checkTabs = () => {
-      chrome.runtime.sendMessage({ type: 'COUNT_ACTIVE_TABS' }, (response) => {
-        if (response) {
-          setActiveTabs(response.count);
-          setFinishedTabs(response.finished || 0);
-        }
-      });
-    };
-    checkTabs();
-    const interval = setInterval(checkTabs, 10000);
-    return () => clearInterval(interval);
-  }, []);
 
   const formatLog = (msg: string) => `${new Date().toISOString()} ${msg}`;
 
@@ -344,10 +160,6 @@ const Sidebar: React.FC = () => {
       return updated;
     }
   }, [data]);
-
-  // ==========================================
-  // 🛠️ CUSTOM HOOKS DE ESTADO E AUTOMATIZAÇÃO
-  // ==========================================
 
   // Controle do modo desenvolvedor para desbloqueio de logs e testes
   const {
@@ -414,6 +226,208 @@ const Sidebar: React.FC = () => {
     lastFinishedUrl
   });
 
+  const handleConfirmGathered = useCallback(async () => {
+    const newSteps = Array.from(new Set([...data.completedSteps, "collect"])) as StepId[];
+
+    await updateData({
+      status: "confirming",
+      completedSteps: Array.from(new Set(newSteps)) as StepId[],
+      timestamp: Date.now()
+    });
+  }, [data.completedSteps, updateData]);
+
+  useEffect(() => {
+    let isMounted = true;
+    let myTabIdLocal: number | null = null;
+
+    chrome.runtime.sendMessage({ type: 'GET_TAB_ID' }, (response) => {
+      if (response?.tabId) {
+        myTabIdLocal = response.tabId;
+        cachedTabId.current = response.tabId;
+      }
+    });
+
+    async function init() {
+      const saved = await storage.getMigrationData();
+      const savedCount = await storage.getMigrationCount();
+      const savedStats = await storage.getMigrationStats();
+      const savedHistory = await storage.getMigrationHistory();
+      const uiSettings = await storage.getUiSettings();
+
+      if (!isMounted) return;
+
+      setCount(savedCount);
+      setStats(savedStats);
+      setHistory(savedHistory);
+      setIsStepsVisible(uiSettings.isStepsVisible);
+      setIsStatusVisible(uiSettings.isStatusVisible !== false);
+      setOpacity(uiSettings.opacity || 0.95);
+      setIsEnabled(uiSettings.isEnabled !== false);
+      setIsMasterEnabled(uiSettings.isMasterEnabled !== false);
+      setIsFullyAutomatic(!!uiSettings.isFullyAutomatic);
+      setIsSimulationMode(!!uiSettings.isSimulationMode);
+      setDisableOltAltoAlert(!!uiSettings.disableOltAltoAlert);
+      setShowWorkPace(!!uiSettings.showWorkPace);
+      setDisableAutoStartTimer(!!uiSettings.disableAutoStartTimer);
+      setAutoNextInQueue(!!uiSettings.autoNextInQueue);
+      setAutoConfirm(!!uiSettings.autoConfirm);
+      setAutoSkipOfflineAndMigrated(uiSettings.autoSkipOfflineAndMigrated !== false);
+      setAutoSkipCompletedComodato(uiSettings.autoSkipCompletedComodato !== false);
+      setSkipResetOnu(uiSettings.skipResetOnu !== false);
+      setShowDataPreview(!!uiSettings.showDataPreview);
+      setWorkMode(uiSettings.currentMode || 'menu');
+
+      if (saved) {
+        let baseData = { ...saved };
+        if (Date.now() - saved.timestamp > 2 * 60 * 60 * 1000) {
+          await storage.clearMigrationData();
+          baseData = { ...INITIAL_DATA };
+        }
+
+        setData(baseData);
+
+        // Capturar ID do destino se estivermos lá
+        const path = window.location.pathname;
+        const currentScreen = detectScreen();
+        if (currentScreen?.startsWith("destino_")) {
+          const idMatch = path.match(/\/(?:internet|contrato|servicos|onu)\/(\d+)\//);
+          if (idMatch && idMatch[1]) {
+            const id = idMatch[1];
+            if (path.includes("/contrato/") && saved?.contratoIdDestino !== id) {
+              const updated = { ...baseData, contratoIdDestino: id };
+              await storage.setMigrationData(updated);
+              setData(updated);
+            } else if (path.includes("/internet/") && saved?.servicoIdDestino !== id) {
+              const updated = { ...baseData, servicoIdDestino: id };
+              await storage.setMigrationData(updated);
+              setData(updated);
+            }
+          }
+        }
+      }
+
+      setIsReady(true);
+    }
+
+    init();
+
+    // Detecção de busca automática via URL (?ext_search_login=...)
+    const urlParams = new URLSearchParams(window.location.search);
+    const extSearch = urlParams.get("ext_search_login");
+    if (extSearch) {
+      if (!isNaN(Number(extSearch.trim()))) {
+        setTimeout(() => sgp.autoSearchContract(extSearch.trim()), 1000);
+      } else {
+        setTimeout(() => sgp.autoSearchLogin(extSearch.trim()), 1000);
+      }
+    }
+
+    const handleStorageChange = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      areaName: string
+    ) => {
+      if (areaName !== 'local') return;
+
+      if (changes['sgp_ui_settings']) {
+        const nextUi = changes['sgp_ui_settings'].newValue as UiSettings;
+        if (nextUi) {
+          setIsStepsVisible(nextUi.isStepsVisible);
+          setIsStatusVisible(nextUi.isStatusVisible !== false);
+          setOpacity(nextUi.opacity || 0.95);
+          setIsEnabled(nextUi.isEnabled !== false);
+          setIsMasterEnabled(nextUi.isMasterEnabled !== false);
+          setIsFullyAutomatic(!!nextUi.isFullyAutomatic);
+          setIsSimulationMode(!!nextUi.isSimulationMode);
+          setDisableOltAltoAlert(!!nextUi.disableOltAltoAlert);
+          setIsDeveloperMode(!!nextUi.isDeveloperMode);
+          setShowWorkPace(!!nextUi.showWorkPace);
+          setDisableAutoStartTimer(!!nextUi.disableAutoStartTimer);
+          setAutoNextInQueue(!!nextUi.autoNextInQueue);
+          setAutoConfirm(!!nextUi.autoConfirm);
+          setAutoSkipOfflineAndMigrated(nextUi.autoSkipOfflineAndMigrated !== false);
+          setAutoSkipCompletedComodato(nextUi.autoSkipCompletedComodato !== false);
+          setSkipResetOnu(nextUi.skipResetOnu !== false);
+          setShowDataPreview(!!nextUi.showDataPreview);
+          setWorkMode(nextUi.currentMode || 'menu');
+        }
+      }
+
+      if (changes['sgp_migration_count']) {
+        setCount((changes['sgp_migration_count'].newValue as number) || 0);
+      }
+
+      if (changes['sgp_migration_stats']) {
+        const nextStats = changes['sgp_migration_stats'].newValue as MigrationStats;
+        setStats(nextStats || { totalSeconds: 0, count: 0 });
+      }
+
+      if (changes['sgp_migration_history']) {
+        const nextHistory = (changes['sgp_migration_history'].newValue as MigrationHistoryItem[]) || [];
+        setHistory(nextHistory);
+      }
+
+      const activeTabId = myTabIdLocal || cachedTabId.current;
+      if (activeTabId) {
+        const tabKey = `sgp_migration_${activeTabId}`;
+
+        if (!changes[tabKey]) return;
+        const newValue = changes[tabKey].newValue as MigrationData;
+        const oldValue = changes[tabKey].oldValue as MigrationData;
+
+        if (newValue) {
+          const hasChanged = JSON.stringify(newValue) !== JSON.stringify(oldValue);
+          if (hasChanged) {
+            console.log("[Sidebar] Estado sincronizado desta aba.");
+            setData(newValue);
+          }
+        }
+      }
+    };
+    chrome.storage.onChanged.addListener(handleStorageChange);
+
+    return () => {
+      isMounted = false;
+      chrome.storage.onChanged.removeListener(handleStorageChange);
+    };
+  }, [setIsDeveloperMode]);
+
+  // Listener para o background contar abas ativas
+  useEffect(() => {
+    const handleRuntimeMessage = (
+      message: { type: string },
+      _sender: chrome.runtime.MessageSender,
+      sendResponse: (response?: { status: string }) => void
+    ) => {
+      if (message.type === 'GET_AUTOMATION_STATUS') {
+        // Definição mais ampla de concluído para os badges do header
+        const steps = data.completedSteps || [];
+        const isFinished = steps.includes("check_online");
+        const isActive = data.status !== 'idle' && (data.loginOriginal || data.loginAlterado) && !isFinished;
+
+        if (isFinished) sendResponse({ status: 'finished' });
+        else if (isActive) sendResponse({ status: 'running' });
+        else sendResponse({ status: 'idle' });
+      }
+    };
+    chrome.runtime.onMessage.addListener(handleRuntimeMessage);
+    return () => chrome.runtime.onMessage.removeListener(handleRuntimeMessage);
+  }, [data.status, data.loginOriginal, data.loginAlterado, data.completedSteps]);
+
+  // Monitor Global de Abas Ativas (para o header)
+  useEffect(() => {
+    const checkTabs = () => {
+      chrome.runtime.sendMessage({ type: 'COUNT_ACTIVE_TABS' }, (response) => {
+        if (response) {
+          setActiveTabs(response.count);
+          setFinishedTabs(response.finished || 0);
+        }
+      });
+    };
+    checkTabs();
+    const interval = setInterval(checkTabs, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
   const toggleSimulation = async () => {
     const next = !isSimulationMode;
     setIsSimulationMode(next);
@@ -457,7 +471,7 @@ const Sidebar: React.FC = () => {
       let contextValid = true;
       try {
         contextValid = !!(chrome && chrome.runtime && chrome.runtime.id);
-      } catch (e) {
+      } catch {
         contextValid = false;
       }
 
@@ -489,11 +503,11 @@ const Sidebar: React.FC = () => {
         lastHref.current = window.location.href;
         console.log("[Sidebar] URL mudou. Resetando trava de processamento.");
         isProcessing.current = false;
-        delete (window as any)._login_warned_1;
-        delete (window as any)._offline_warned;
-        delete (window as any)._status_warned;
-        delete (window as any)._duplicate_migrated_warned;
-        delete (window as any)._duplicate_active_warned;
+        delete window._login_warned_1;
+        delete window._service_issue_warned;
+        delete window._status_warned;
+        delete window._duplicate_migrated_warned;
+        delete window._duplicate_active_warned;
       }
 
       // Detecção de Status do Serviço (Real-time)
@@ -551,9 +565,9 @@ const Sidebar: React.FC = () => {
         const currentLogin = (document.querySelector(SELECTORS.origem.login) as HTMLElement)?.innerText.trim() || "";
 
         if (currentLogin.endsWith("1")) {
-          if (!window.hasOwnProperty('_login_warned_1')) {
+          if (!window._login_warned_1) {
             console.log("[Sidebar] Login já termina com '1'. Ignorando automação total para segurança.");
-            (window as any)._login_warned_1 = true;
+            window._login_warned_1 = true;
             toast.warning("Automação pausada: Login já termina com '1'.", 5000);
           }
           return;
@@ -562,8 +576,8 @@ const Sidebar: React.FC = () => {
         // VERIFICAR SE JÁ ESTÁ SENDO MIGRADO OU SE JÁ FOI CONCLUÍDO
         const checkResult = await storage.isAlreadyMigratedOrActive(currentLogin);
         if (checkResult.migrated) {
-          if (!window.hasOwnProperty('_duplicate_migrated_warned')) {
-            (window as any)._duplicate_migrated_warned = true;
+          if (!window._duplicate_migrated_warned) {
+            window._duplicate_migrated_warned = true;
             toast.warning(`Cliente "${currentLogin}" já consta como MIGRADO no histórico.`, 8000);
 
             // PULAR AUTOMATICAMENTE SE ESTIVER EM FILA E CONFIGURADO
@@ -579,8 +593,8 @@ const Sidebar: React.FC = () => {
           return;
         }
         if (checkResult.active) {
-          if (!window.hasOwnProperty('_duplicate_active_warned')) {
-            (window as any)._duplicate_active_warned = true;
+          if (!window._duplicate_active_warned) {
+            window._duplicate_active_warned = true;
             toast.warning(`Cliente "${currentLogin}" já está sendo migrado em OUTRA ABA (Tab: ${checkResult.otherTabId}).`, 8000);
           }
           return;
@@ -596,9 +610,9 @@ const Sidebar: React.FC = () => {
         // SÓ PULA AUTOMATICAMENTE SE: Estiver no início (idle) E não tiver nenhum passo concluído
         if (serviceIssue && data.status === 'idle' && stepsCount === 0) {
           const isMigrated = serviceIssue === 'migrated';
-          if (!window.hasOwnProperty('_service_issue_warned')) {
+          if (!window._service_issue_warned) {
             console.log(`[Sidebar] Problema detectado: ${serviceIssue}. Cancelando automação automática.`);
-            (window as any)._service_issue_warned = true;
+            window._service_issue_warned = true;
 
             const errorMsg = isMigrated ? "Cliente JÁ MIGRADO!" : "Cliente OFFLINE!";
             const statusStr = isMigrated ? "já migrado (skipado)" : "offline (skipado)";
@@ -624,12 +638,12 @@ const Sidebar: React.FC = () => {
           return;
         }
 
-        if (!window.hasOwnProperty('_start_migration_timer_started')) {
-          (window as any)._start_migration_timer_started = Date.now();
+        if (!window._start_migration_timer_started) {
+          window._start_migration_timer_started = Date.now();
           setStartMigrationCountdown(2);
         } else {
           const now = Date.now();
-          const started = (window as any)._start_migration_timer_started;
+          const started = window._start_migration_timer_started || 0;
           const elapsed = Math.floor((now - started) / 1000);
           const remaining = Math.max(0, 2 - elapsed);
 
@@ -638,14 +652,14 @@ const Sidebar: React.FC = () => {
           }
 
           if (remaining === 0 && !isProcessing.current) {
-            delete (window as any)._start_migration_timer_started;
+            delete window._start_migration_timer_started;
             console.log("[Sidebar] Automação TOTAL: Temporizador esgotado. Iniciando migração...");
             handleStartMigration(false);
           }
         }
       } else {
-        if (window.hasOwnProperty('_start_migration_timer_started')) {
-          delete (window as any)._start_migration_timer_started;
+        if (window._start_migration_timer_started) {
+          delete window._start_migration_timer_started;
         }
         if (startMigrationCountdown !== 0) {
           setStartMigrationCountdown(0);
@@ -656,7 +670,7 @@ const Sidebar: React.FC = () => {
       if (activeScreen === "origem_servico_list" && !isProcessing.current && workMode === "migration") {
         const urlParams = new URLSearchParams(window.location.search);
         const shouldAutoEnter = urlParams.get("ext_auto_enter") === "true";
-        const searchId = urlParams.get("id") || urlParams.get("contrato") || (data as any).searchContractId;
+        const searchId = urlParams.get("id") || urlParams.get("contrato") || data.searchContractId;
 
         if (shouldAutoEnter || searchId) {
           const links = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
@@ -671,10 +685,10 @@ const Sidebar: React.FC = () => {
             const stepsCount = (data.completedSteps || []).length;
 
             if (serviceIssue && data.status === 'idle' && stepsCount === 0) {
-              if (!window.hasOwnProperty('_offline_warned_list')) {
+              if (!window._offline_warned_list) {
                 const isMigrated = serviceIssue === 'migrated';
                 console.log(`[Sidebar] Cliente único encontrado na lista, mas está ${serviceIssue.toUpperCase()}. Ignorando auto-enter.`);
-                (window as any)._offline_warned_list = true;
+                window._offline_warned_list = true;
                 const statusStr = isMigrated ? "já migrado (skipado)" : "offline (skipado)";
                 if (searchId) await updateQueueStatus(searchId, statusStr);
 
@@ -698,9 +712,9 @@ const Sidebar: React.FC = () => {
               const stepsCount = (data.completedSteps || []).length;
 
               if (serviceIssue && data.status === 'idle' && stepsCount === 0) {
-                if (!window.hasOwnProperty('_offline_warned_list')) {
+                if (!window._offline_warned_list) {
                   const isMigrated = serviceIssue === 'migrated';
-                  (window as any)._offline_warned_list = true;
+                  window._offline_warned_list = true;
                   const statusStr = isMigrated ? "já migrado (skipado)" : "offline (skipado)";
                   if (searchId) await updateQueueStatus(searchId, statusStr);
 
@@ -724,7 +738,7 @@ const Sidebar: React.FC = () => {
       // NOVO: Auto-clicar na aba Contratos e entrar no contrato correto (.35)
       if (activeScreen === "origem_cliente" && !isProcessing.current && workMode === "migration") {
         const urlParams = new URLSearchParams(window.location.search);
-        const searchId = urlParams.get("id") || urlParams.get("contrato") || (data as any).searchContractId;
+        const searchId = urlParams.get("id") || urlParams.get("contrato") || data.searchContractId;
 
         if (searchId) {
           const tabContratos = document.querySelector('a#contratosdo, a[href="#contratos"]') as HTMLElement;
@@ -747,8 +761,8 @@ const Sidebar: React.FC = () => {
                 const hasLinkedContract = targetRow.textContent?.includes("Contrato:");
                 if (hasLinkedContract) {
                   if (!isLinkedContractDetected) setIsLinkedContractDetected(true);
-                  if (!window.hasOwnProperty('_linked_warned')) {
-                    (window as any)._linked_warned = true;
+                  if (!window._linked_warned) {
+                    window._linked_warned = true;
                     toast.error("⚠️ ALERTA: Contrato VINCULADO detectado! Verifique antes de prosseguir.", 10000);
                   }
                   return; // BLOQUEIA AUTOMAÇÃO
@@ -761,10 +775,10 @@ const Sidebar: React.FC = () => {
                 const stepsCount = (data.completedSteps || []).length;
 
                 if (serviceIssue && data.status === 'idle' && stepsCount === 0) {
-                  if (!window.hasOwnProperty('_offline_warned_list')) {
+                  if (!window._offline_warned_list) {
                     const isMigrated = serviceIssue === 'migrated';
                     console.log(`[Sidebar] Contrato encontrado na tabela, mas está ${serviceIssue.toUpperCase()}. Ignorando auto-enter.`);
-                    (window as any)._offline_warned_list = true;
+                    window._offline_warned_list = true;
                     const statusStr = isMigrated ? "já migrado (skipado)" : "offline (skipado)";
                     if (searchId) await updateQueueStatus(searchId, statusStr);
 
@@ -1000,8 +1014,8 @@ const Sidebar: React.FC = () => {
           const statusText = currentServiceStatus;
 
           if (statusText === 'inativo' || statusText === 'desativado') {
-            if (!window.hasOwnProperty('_status_warned')) {
-              (window as any)._status_warned = true;
+            if (!window._status_warned) {
+              window._status_warned = true;
               toast.warning("⚠️ Atenção: Cliente INATIVO no destino. É necessário ativar antes de provisionar.");
             }
             // Auto-ativar se configurado
@@ -1048,12 +1062,12 @@ const Sidebar: React.FC = () => {
 
       // Temporizador de segurança (5 segundos) para a tela de Cadastro (Independente de modo)
       if (activeScreen === "destino_auth_onu") {
-        if (!window.hasOwnProperty('_provision_timer_started')) {
-          (window as any)._provision_timer_started = Date.now();
+        if (!window._provision_timer_started) {
+          window._provision_timer_started = Date.now();
           setProvisionCountdown(5);
         } else {
           const now = Date.now();
-          const started = (window as any)._provision_timer_started;
+          const started = window._provision_timer_started;
           const elapsed = Math.floor((now - started) / 1000);
           const remaining = Math.max(0, 5 - elapsed);
           if (remaining !== provisionCountdown) setProvisionCountdown(remaining);
@@ -1062,8 +1076,8 @@ const Sidebar: React.FC = () => {
         // Preenchimento automático: funciona em AMBOS os modos.
         // Em Full Auto → preenche E clica Salvar.
         // Em Manual    → apenas preenche; o usuário clica em Confirmar.
-        if (isEnabled && isMasterEnabled && !isProcessing.current && !(data.completedSteps || []).includes("auth_onu") && !(window as any)._auth_fill_triggered) {
-          (window as any)._auth_fill_triggered = true;
+        if (isEnabled && isMasterEnabled && !isProcessing.current && !(data.completedSteps || []).includes("auth_onu") && !window._auth_fill_triggered) {
+          window._auth_fill_triggered = true;
           if (isFullyAutomatic) {
             console.log("[Sidebar] Automação (Full): Iniciando provisionamento completo...");
             handleProvision(); // marca auth_onu + preenche + clica Salvar
@@ -1074,8 +1088,8 @@ const Sidebar: React.FC = () => {
           }
         }
       } else {
-        delete (window as any)._provision_timer_started;
-        delete (window as any)._auth_fill_triggered;
+        delete window._provision_timer_started;
+        delete window._auth_fill_triggered;
         if (provisionCountdown !== 0) setProvisionCountdown(0);
       }
 
@@ -1088,9 +1102,13 @@ const Sidebar: React.FC = () => {
             try {
               const doc = f.contentDocument || f.contentWindow?.document;
               if (doc) deepText += " " + getTextDeep(doc.body);
-            } catch (e) { }
+            } catch {
+              // Ignorar erros de cross-origin iframe
+            }
           });
-        } catch (e) { }
+        } catch {
+          // Ignorar erro ao buscar iframes
+        }
 
         const bodyTextTerminal = deepText;
         const lowText = bodyTextTerminal.toLowerCase();
@@ -1142,19 +1160,19 @@ const Sidebar: React.FC = () => {
         // Cronômetro para desbloqueio do botão de Refresh (15s) na tela FTTx
         if ((activeScreen === "destino_fttx" || activeScreen === "destino_onu_tl1") && !hasValidSignal && !tl1Done) {
           // Inicia ou atualiza o cronômetro de 15s
-          if (!window.hasOwnProperty('_fttx_timer_started')) {
-            (window as any)._fttx_timer_started = Date.now();
+          if (!window._fttx_timer_started) {
+            window._fttx_timer_started = Date.now();
             setRefreshCountdown(15);
           } else {
             const now = Date.now();
-            const started = (window as any)._fttx_timer_started;
+            const started = window._fttx_timer_started;
             const elapsed = Math.floor((now - started) / 1000);
             const remaining = Math.max(0, 15 - elapsed);
             if (refreshCountdown !== remaining) setRefreshCountdown(remaining);
           }
         } else {
           // Reset do timer se mudar de tela ou achar sinal
-          delete (window as any)._fttx_timer_started;
+          delete window._fttx_timer_started;
           if (refreshCountdown !== 0) setRefreshCountdown(0);
         }
 
@@ -1208,16 +1226,22 @@ const Sidebar: React.FC = () => {
               const isNBEL = currentSerial.startsWith("NBEL");
 
               if (isFHTT) {
-                const resetBtn = document.querySelector(SELECTORS.resetOnu.btnReset) as HTMLElement;
-                if (resetBtn && !isProcessing.current) {
-                  console.log("[Sidebar] ONU FHTT detectada – Disparando Reset ONU...");
-                  isProcessing.current = true;
-                  resetBtn.setAttribute('target', '_self');
-                  resetBtn.click();
-                } else if (!resetBtn) {
-                  console.log("[Sidebar] ONU FHTT detectada – Reset não disponível, avançando...");
+                if (skipResetOnu) {
+                  console.log("[Sidebar] ONU FHTT detectada – Pula Reset ONU e segue fluxo (skipResetOnu ativo).");
                   const newSteps = Array.from(new Set([...(data.completedSteps || []), "tl1"])) as StepId[];
                   updateData({ completedSteps: newSteps });
+                } else {
+                  const resetBtn = document.querySelector(SELECTORS.resetOnu.btnReset) as HTMLElement;
+                  if (resetBtn && !isProcessing.current) {
+                    console.log("[Sidebar] ONU FHTT detectada – Disparando Reset ONU...");
+                    isProcessing.current = true;
+                    resetBtn.setAttribute('target', '_self');
+                    resetBtn.click();
+                  } else if (!resetBtn) {
+                    console.log("[Sidebar] ONU FHTT detectada – Reset não disponível, avançando...");
+                    const newSteps = Array.from(new Set([...(data.completedSteps || []), "tl1"])) as StepId[];
+                    updateData({ completedSteps: newSteps });
+                  }
                 }
               } else if (isNBEL) {
                 console.log("[Sidebar] ONU NBEL detectada – Pula TL1 e segue fluxo.");
@@ -1254,15 +1278,21 @@ const Sidebar: React.FC = () => {
                 }
               }, 15000);
             } else if (serial.startsWith("FHTT")) {
-              // Para FHTT, tenta resetar se o botão estiver visível, senão aguarda sinal
-              const resetBtn = document.querySelector(SELECTORS.resetOnu.btnReset) as HTMLElement;
-              if (resetBtn && !isProcessing.current) {
-                console.log("[Sidebar] ONU FHTT (Vigia) – Reset disponível. Disparando...");
-                isProcessing.current = true;
-                resetBtn.setAttribute('target', '_self');
-                resetBtn.click();
+              if (skipResetOnu) {
+                console.log("[Sidebar] ONU FHTT (Vigia) – Pula Reset ONU e segue fluxo (skipResetOnu ativo).");
+                const newSteps = Array.from(new Set([...(data.completedSteps || []), "tl1"])) as StepId[];
+                updateData({ completedSteps: newSteps });
               } else {
-                console.log("[Sidebar] ONU FHTT – Aguardando sinal ou Reset aparecer...");
+                // Para FHTT, tenta resetar se o botão estiver visível, senão aguarda sinal
+                const resetBtn = document.querySelector(SELECTORS.resetOnu.btnReset) as HTMLElement;
+                if (resetBtn && !isProcessing.current) {
+                  console.log("[Sidebar] ONU FHTT (Vigia) – Reset disponível. Disparando...");
+                  isProcessing.current = true;
+                  resetBtn.setAttribute('target', '_self');
+                  resetBtn.click();
+                } else {
+                  console.log("[Sidebar] ONU FHTT – Aguardando sinal ou Reset aparecer...");
+                }
               }
             } else {
               // NBEL ou outros que não Alcatel/FHTT pulam direto
@@ -1291,16 +1321,16 @@ const Sidebar: React.FC = () => {
             }, retryTime);
           } else if (!hasOpticsData) {
             // Se não tem NADA de dado em 30s, recarrega
-            if (!window.hasOwnProperty('_tl1_wait_started')) {
-              (window as any)._tl1_wait_started = Date.now();
-            } else if (Date.now() - (window as any)._tl1_wait_started > 30000) {
+            if (!window._tl1_wait_started) {
+              window._tl1_wait_started = Date.now();
+            } else if (Date.now() - (window._tl1_wait_started || 0) > 30000) {
               console.log(`[Sidebar] Terminal travado/sem resposta em 30s. Recarregando...`);
               isProcessing.current = true;
               window.location.reload();
             }
           } else {
             // Se tem dados, limpa o timer de espera
-            delete (window as any)._tl1_wait_started;
+            delete window._tl1_wait_started;
           }
         }
       }
@@ -1310,8 +1340,15 @@ const Sidebar: React.FC = () => {
       const serialNorm = (data.serial || "").trim().toUpperCase();
       const isAlcatel = serialNorm.startsWith("ALCL");
       const isFHTT = serialNorm.startsWith("FHTT");
-      // TL1 Concluído se: Alcatel com TL1 feito, FHTT com Reset feito, ou demais modelos que pulam TL1 (ex: NBEL)
-      const isTl1Concluded = (data.completedSteps || []).includes("tl1") || (!isAlcatel && !isFHTT);
+      // TL1 Concluído se: Alcatel com TL1 feito, FHTT com Reset feito (ou pulado), ou demais modelos que pulam TL1 (ex: NBEL)
+      const isTl1Concluded = (data.completedSteps || []).includes("tl1") || (!isAlcatel && (!isFHTT || skipResetOnu));
+
+      // Se a ONU já foi autorizada e o Reset/TL1 foi pulado, marca 'tl1' como concluído
+      if (isOnuAuthDone && !(data.completedSteps || []).includes("tl1") && (!isAlcatel && (!isFHTT || skipResetOnu))) {
+        console.log("[Sidebar] Automação: Reset/TL1 pulado por configuração/modelo. Marcando 'tl1' como concluído.");
+        const newSteps = Array.from(new Set([...(data.completedSteps || []), "tl1"])) as StepId[];
+        updateData({ completedSteps: newSteps });
+      }
 
       // Só podemos vigiar o online se a ONU já foi autorizada 
       // E o TL1 já foi feito (ou pulado p/ FHTT/NBEL)
@@ -1525,8 +1562,8 @@ const Sidebar: React.FC = () => {
 
       if (isEnabled && isMasterEnabled && activeScreen === "origem_servico" && data.status === "collecting") {
         const isOffline = isOfflineElement(document);
-        if (isOffline && !(window as any)._offline_alert_played) {
-          (window as any)._offline_alert_played = true;
+        if (isOffline && !window._offline_alert_played) {
+          window._offline_alert_played = true;
           console.log("[Sidebar] Alerta sonoro: Cliente Offline detectado na origem.");
           playNotificationSound('alert');
         }
@@ -1537,7 +1574,7 @@ const Sidebar: React.FC = () => {
         if (!isProcessing.current && !(data.completedSteps || []).includes("auth_onu")) {
           console.log(formatLog("[Sidebar] Tentando entrar no contrato no destino (Necessário para ativação ou provisionamento)..."));
           // Busca primeiro por links de contrato (internet), depois por links de cliente (para entrar no dashboard)
-          let linkSelectors = [
+          const linkSelectors = [
             'a[href*="/admin/servicos/internet/"]',
             'a[href*="/admin/servicos/internet/detail/"]',
             'a[href*="/admin/contrato/"]',
@@ -1638,8 +1675,8 @@ const Sidebar: React.FC = () => {
         if (statusText === "pendente") {
           console.log("[Sidebar] Status detectado como PENDENTE. Aguardando atualização do SGP...");
           // Se estiver pendente por mais de 5 segundos nesta tela, dá um refresh para forçar atualização
-          if (!window.hasOwnProperty('_pending_refresh_set')) {
-            (window as any)._pending_refresh_set = true;
+          if (!window._pending_refresh_set) {
+            window._pending_refresh_set = true;
             toast.info("Serviço está PENDENTE. Atualizando página em 4s para sincronizar...", 4000);
             setTimeout(() => {
               window.location.reload();
@@ -1653,11 +1690,11 @@ const Sidebar: React.FC = () => {
       // AUTO-CONFIRMAÇÃO: Se o modo estiver ativo e estivermos em uma tela de confirmação
       if (autoConfirm && !isProcessing.current && data.status !== 'idle') {
         if (screen === "origem_servico" && data.status === "collecting") {
-          if (!window.hasOwnProperty('_auto_confirm_timer')) {
-            (window as any)._auto_confirm_timer = true;
+          if (!window._auto_confirm_timer) {
+            window._auto_confirm_timer = true;
             toast.info("Auto-Confirmando dados em 3s...", 3000);
             setTimeout(() => {
-              delete (window as any)._auto_confirm_timer;
+              delete window._auto_confirm_timer;
               handleConfirmGathered();
             }, 3000);
           }
@@ -1684,12 +1721,6 @@ const Sidebar: React.FC = () => {
           // Auto-navegar para tela de Ativação no .53
           const btn = document.querySelector('a[href*="/status/add/"]') as HTMLElement;
           if (btn) {
-            console.log("[AutoConfirm] Navegando para Ativação...");
-            const contractMatch = btn.getAttribute("href")?.match(/\/contrato\/(\d+)\//);
-            const contratoId = contractMatch ? contractMatch[1] : "";
-            if (contratoId) {
-              await updateData({ contratoIdDestino: contratoId });
-            }
             await clickOrSimulate(btn, "Navegar para Ativação", 'a[href*="/status/add/"]');
           }
         } else if (screen === "destino_status_add" && autoConfirm && !isProcessing.current && !(data.completedSteps || []).includes("activate_client")) {
@@ -1702,36 +1733,48 @@ const Sidebar: React.FC = () => {
 
     return () => clearInterval(interval);
   }, [
-    isEnabled,
-    screen,
-    data.status,
-    data.loginOriginal,
-    data.completedSteps,
-    hasSignal,
-    provisionCountdown,
-    refreshCountdown,
-    isFullyAutomatic,
-    isSimulationMode,
-    isSgpLoadingPower,
-    handleCollectOnu,
+    autoConfirm,
+    autoNextInQueue,
+    autoSkipOfflineAndMigrated,
+    currentServiceStatus,
+    data,
+    disableAutoStartTimer,
+    getMyQueueId,
+    handleActivate,
     handleCancel,
     handleChangeLogin,
-    handleActivate,
-    handleOpenDestinoSearch,
-    updateData
+    handleCollectOnu,
+    handleConfirmGathered,
+    handleDeauth,
+    handleGoToCancel,
+    handleNextInQueue,
+    handleProvision,
+    handleSearchOnu,
+    handleSetFixedIp,
+    handleStartMigration,
+    hasOpticsData,
+    hasSignal,
+    hasTerminalError,
+    isEnabled,
+    isFullyAutomatic,
+    isLinkedContractDetected,
+    isMasterEnabled,
+    isMigrated,
+    isOffline,
+    isReady,
+    isSimulationMode,
+    isSgpLoadingPower,
+    provisionCountdown,
+    queue,
+    queueIndex,
+    refreshCountdown,
+    screen,
+    skipResetOnu,
+    startMigrationCountdown,
+    updateData,
+    updateQueueStatus,
+    workMode
   ]);
-
-
-
-  const handleConfirmGathered = useCallback(async () => {
-    const newSteps = Array.from(new Set([...data.completedSteps, "collect"])) as StepId[];
-
-    await updateData({
-      status: "confirming",
-      completedSteps: Array.from(new Set(newSteps)) as StepId[],
-      timestamp: Date.now()
-    });
-  }, [data.completedSteps, data.timestamp, updateData]);
 
   // Listener para Atalhos de Teclado
   useEffect(() => {
@@ -1848,7 +1891,8 @@ const Sidebar: React.FC = () => {
     }
   };
 
-  const handleIncrement = async (_manual = false) => {
+  const handleIncrement = async (recordInHistory = false) => {
+    void recordInHistory;
     const newCount = count + 1;
     setCount(newCount);
     await storage.setMigrationCount(newCount);
@@ -1963,7 +2007,8 @@ const Sidebar: React.FC = () => {
       let search = "";
       const rawDoc = (data.documentoCliente || "").trim();
       const rawLogin = (data.loginOriginal || data.loginAlterado || "").trim();
-      const cpfMatch = rawDoc.match(/(\d{2}[.\-\/\s]?\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{4}[.\-\/\s]?\d{2})|(\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{2})/);
+      const cpfRegex = new RegExp("(\\d{2}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{4}[.\\-/\\s]?\\d{2})|(\\d{3}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{2})");
+      const cpfMatch = rawDoc.match(cpfRegex);
 
       if (cpfMatch) {
         search = cpfMatch[0].replace(/[.\-/]/g, "").trim();
@@ -2125,6 +2170,8 @@ const Sidebar: React.FC = () => {
           setAutoSkipOfflineAndMigrated={setAutoSkipOfflineAndMigrated}
           autoSkipCompletedComodato={autoSkipCompletedComodato}
           setAutoSkipCompletedComodato={setAutoSkipCompletedComodato}
+          skipResetOnu={skipResetOnu}
+          setSkipResetOnu={setSkipResetOnu}
         />
 
         {isSimulationMode && (
@@ -2267,6 +2314,7 @@ const Sidebar: React.FC = () => {
               setShowQueueModal={setShowQueueModal}
               queueInput={queueInput}
               setQueueInput={setQueueInput}
+              skipResetOnu={skipResetOnu}
 
               // Handlers
               handleDecrement={handleDecrement}

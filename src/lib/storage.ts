@@ -26,6 +26,7 @@ export interface UiSettings {
   currentMode: WorkMode;
   comodatoOption: string | null;
   autoSkipCompletedComodato?: boolean;
+  skipResetOnu?: boolean;
 }
 
 export interface MigrationStats {
@@ -198,7 +199,8 @@ export const storage = {
       autoSkipOfflineAndMigrated: true,
       currentMode: 'menu' as WorkMode,
       comodatoOption: null,
-      autoSkipCompletedComodato: true
+      autoSkipCompletedComodato: true,
+      skipResetOnu: true
     };
     return { ...defaults, ...(result[UI_SETTINGS] as UiSettings | undefined) };
   },

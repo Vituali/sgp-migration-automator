@@ -64,6 +64,7 @@ interface MigrationModuleProps {
   setShowQueueModal: (val: boolean) => void;
   queueInput: string;
   setQueueInput: (val: string) => void;
+  skipResetOnu: boolean;
 
   // Handlers
   handleDecrement: () => void;
@@ -156,6 +157,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
   isStepsVisible,
   setIsStepsVisible,
   setShowQueueModal,
+  skipResetOnu,
 
   // Handlers
   handleDecrement,
@@ -532,6 +534,15 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                     🚀 2. Abrir Cadastro no .53
                   </button>
 
+                  {queue && queueIndex < queue.length - 1 && (
+                    <button
+                      className="sgp-btn sgp-btn-primary"
+                      onClick={handleNextInQueue}
+                    >
+                      ⏩ Ir para o Próximo ({queue[queueIndex + 1]})
+                    </button>
+                  )}
+
                   <button
                     className="sgp-btn sgp-btn-secondary sgp-btn-queue-reset"
                     onClick={handleReset}
@@ -663,7 +674,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                 </                button>
               )}
 
-              {((data.completedSteps || []).includes("auth_onu") || screen === "destino_fttx" || screen === "destino_onu_tl1") && (!isSensitiveModel || isFHTT) && (
+              {((data.completedSteps || []).includes("auth_onu") || screen === "destino_fttx" || screen === "destino_onu_tl1") && (!isSensitiveModel || (isFHTT && !skipResetOnu)) && (
                 <>
                   {screen !== "destino_fttx" && screen !== "destino_onu_tl1" && (
                     <button className="sgp-btn sgp-btn-success" onClick={() => {
@@ -914,24 +925,6 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
             >
               ✨ Finalizar Migração ✨
             </button>
-
-            {queue && queueIndex < queue.length - 1 && (
-              <button
-                className="sgp-btn sgp-btn-primary sgp-btn-medium"
-                onClick={async () => {
-                  await handleFinishAndReset(false);
-                  setTimeout(() => {
-                    handleNextInQueue();
-                  }, 500);
-                }}
-              >
-                ⏩ Finalizar e Ir p/ Próximo ({queue[queueIndex + 1]})
-              </button>
-            )}
-
-            <div className="sgp-finish-disclaimer">
-              🚪 A aba será fechada automaticamente em instantes.
-            </div>
           </div>
         )}
 

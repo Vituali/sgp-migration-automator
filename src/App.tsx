@@ -23,6 +23,7 @@ function App() {
     autoConfirm: false,
     autoSkipOfflineAndMigrated: true,
     autoSkipCompletedComodato: true,
+    skipResetOnu: true,
     currentMode: 'menu',
     comodatoOption: null
   })
@@ -119,6 +120,12 @@ function App() {
     storage.setUiSettings({ autoSkipCompletedComodato: next })
   }
 
+  const toggleSkipResetOnu = () => {
+    const next = !settings.skipResetOnu
+    setSettings(prev => ({ ...prev, skipResetOnu: next }))
+    storage.setUiSettings({ skipResetOnu: next })
+  }
+
   return (
     <div className="popup-container">
       <div className="popup-header">
@@ -212,6 +219,15 @@ function App() {
               type="checkbox"
               checked={settings.disableOltAltoAlert}
               onChange={toggleOltAltoAlert}
+              className="popup-checkbox"
+            />
+          </div>
+          <div className="popup-settings-row-divider">
+            <span className="popup-item-label">Pular Reset ONU (Fiberhome)</span>
+            <input
+              type="checkbox"
+              checked={settings.skipResetOnu !== false}
+              onChange={toggleSkipResetOnu}
               className="popup-checkbox"
             />
           </div>

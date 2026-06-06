@@ -25,6 +25,8 @@ interface SidebarSettingsProps {
   setAutoSkipOfflineAndMigrated: (val: boolean) => void;
   autoSkipCompletedComodato: boolean;
   setAutoSkipCompletedComodato: (val: boolean) => void;
+  skipResetOnu: boolean;
+  setSkipResetOnu: (val: boolean) => void;
 }
 
 export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
@@ -50,7 +52,9 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
   autoSkipOfflineAndMigrated,
   setAutoSkipOfflineAndMigrated,
   autoSkipCompletedComodato,
-  setAutoSkipCompletedComodato
+  setAutoSkipCompletedComodato,
+  skipResetOnu,
+  setSkipResetOnu
 }) => {
   if (!showSettings) return null;
 
@@ -112,6 +116,22 @@ export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
             const val = e.target.checked;
             setShowDataPreview(val);
             await storage.setUiSettings({ showDataPreview: val });
+          }}
+        />
+      </div>
+
+      <div className="sgp-flex-row">
+        <label className="sgp-settings-label" htmlFor="chk-skip-reset-onu">
+          Pular Reset ONU (Fiberhome)
+        </label>
+        <input
+          id="chk-skip-reset-onu"
+          type="checkbox"
+          checked={skipResetOnu}
+          onChange={async (e) => {
+            const val = e.target.checked;
+            setSkipResetOnu(val);
+            await storage.setUiSettings({ skipResetOnu: val });
           }}
         />
       </div>

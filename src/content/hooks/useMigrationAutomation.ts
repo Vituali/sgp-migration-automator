@@ -249,7 +249,7 @@ export function useMigrationAutomation({
       }
     }
 
-    let collected = { ...baseData };
+    const collected = { ...baseData };
 
     if (!collected.contratoInfoOrigem && collected.loginOriginal) {
       collected.contratoInfoOrigem = {
@@ -268,7 +268,7 @@ export function useMigrationAutomation({
       }
     }
 
-    await storage.setMigrationData(collected as any);
+    await storage.setMigrationData(collected as MigrationData);
 
     const newData = {
       ...initialData,
@@ -292,7 +292,7 @@ export function useMigrationAutomation({
       const rawDoc = (currentData.documentoCliente || "").trim();
       const rawLogin = (currentData.loginOriginal || currentData.loginAlterado || "").trim();
 
-      const cpfMatch = rawDoc.match(/(\d{2}[.\-\/\s]?\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{4}[.\-\/\s]?\d{2})|(\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{3}[.\-\/\s]?\d{2})/);
+      const cpfMatch = rawDoc.match(/(\d{2}[.\-/\s]?\d{3}[.\-/\s]?\d{3}[.\-/\s]?\d{4}[.\-/\s]?\d{2})|(\d{3}[.\-/\s]?\d{3}[.\-/\s]?\d{3}[.\-/\s]?\d{2})/);
 
       if (cpfMatch) {
         search = cpfMatch[0].replace(/[.\-/]/g, "").trim();
@@ -366,7 +366,9 @@ export function useMigrationAutomation({
               input.dispatchEvent(new Event('change', { bubbles: true }));
               input.dispatchEvent(new Event('input', { bubbles: true }));
             }
-          } catch (e) { }
+          } catch {
+            // Ignorar erros ao disparar eventos nos inputs limpos
+          }
         });
 
         const oldSearchId = currentData.searchContractId;
@@ -400,7 +402,7 @@ export function useMigrationAutomation({
     if (isProcessing.current) return;
     console.log("[Sidebar] Iniciando processo de descadastro...");
     isProcessing.current = true;
-    (window as any)._isDeauthing = true;
+    window._isDeauthing = true;
 
     const current = await storage.getMigrationData();
     const completedSteps = Array.from(new Set([...(current?.completedSteps || []), "deauth_onu"])) as StepId[];
@@ -423,23 +425,23 @@ export function useMigrationAutomation({
       await sgp.deauthOnu();
 
       setTimeout(() => {
-        if ((window as any)._isDeauthing) {
+        if (window._isDeauthing) {
           isProcessing.current = false;
-          (window as any)._isDeauthing = false;
+          window._isDeauthing = false;
         }
       }, 3000);
 
     } catch (e) {
       console.warn("[Sidebar] Erro ou navegação interrompeu o descadastro:", e);
       isProcessing.current = false;
-      (window as any)._isDeauthing = false;
+      window._isDeauthing = false;
     }
   };
 
   const handleProvision = async () => {
     if (isProcessing.current) return;
     isProcessing.current = true;
-    (window as any)._auth_fill_triggered = true;
+    window._auth_fill_triggered = true;
 
     try {
       const newSteps = Array.from(new Set([...(data.completedSteps || []), "auth_onu"])) as StepId[];

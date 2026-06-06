@@ -77,9 +77,11 @@ const doesRowMatchLogin = (tr: HTMLElement, login: string, name: string, altLogi
 
       // Normaliza espaços para evitar problemas com formatação/tags do SGP
       const normalizedCell = cellText.replace(/\s+/g, " ").replace(/login\s*:\s*/g, "login:");
+      const escapedLog = log.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
       // 1. Se o login está explicitamente etiquetado na célula ("login:kelvinmotta")
-      if (normalizedCell.includes(`login:${log}`)) {
+      const explicitRegex = new RegExp(`login:${escapedLog}(?:[^a-zA-Z0-9._-]|$)[^a-zA-Z0-9._-]*`, 'i');
+      if (explicitRegex.test(normalizedCell)) {
         return true;
       }
 
@@ -88,7 +90,9 @@ const doesRowMatchLogin = (tr: HTMLElement, login: string, name: string, altLogi
         return true;
       }
 
-      const hasWord = new RegExp(`\\b${log}\\b`, 'i').test(cellText);
+      // 3. Busca por palavra com limite customizado (evitando que '.', '-', '_' quebrem o login de forma a gerar falso positivo)
+      const loginRegex = new RegExp(`(?:[^a-zA-Z0-9._-]|^)${escapedLog}(?:[^a-zA-Z0-9._-]|$)`, 'i');
+      const hasWord = loginRegex.test(cellText);
       if (hasWord) {
         const words = cellText.split(/\s+/).filter(w => w.length > 0);
 
@@ -221,13 +225,19 @@ export const isCorrectTab = (data: MigrationData): boolean => {
     const searchDocNorm = normalizeStr(data.documentoCliente || "").replace(/[.\-]/g, "");
     const tCleanDoc = t.replace(/[.\-]/g, "");
 
+    const escapeReg = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
     if (searchOrig) {
-      const pattern = new RegExp(`\\b${searchOrigNorm}\\b`, 'i');
-      if (t === searchOrigNorm || t.includes(`login: ${searchOrigNorm}`) || pattern.test(t)) return true;
+      const escapedOrig = escapeReg(searchOrigNorm);
+      const explicitRegex = new RegExp(`login:\\s*${escapedOrig}(?:[^a-zA-Z0-9._-]|$)[^a-zA-Z0-9._-]*`, 'i');
+      const pattern = new RegExp(`(?:[^a-zA-Z0-9._-]|^)${escapedOrig}(?:[^a-zA-Z0-9._-]|$)`, 'i');
+      if (t === searchOrigNorm || explicitRegex.test(t) || pattern.test(t)) return true;
     }
     if (searchAlt) {
-      const pattern = new RegExp(`\\b${searchAltNorm}\\b`, 'i');
-      if (t === searchAltNorm || t.includes(`login: ${searchAltNorm}`) || pattern.test(t)) return true;
+      const escapedAlt = escapeReg(searchAltNorm);
+      const explicitRegex = new RegExp(`login:\\s*${escapedAlt}(?:[^a-zA-Z0-9._-]|$)[^a-zA-Z0-9._-]*`, 'i');
+      const pattern = new RegExp(`(?:[^a-zA-Z0-9._-]|^)${escapedAlt}(?:[^a-zA-Z0-9._-]|$)`, 'i');
+      if (t === searchAltNorm || explicitRegex.test(t) || pattern.test(t)) return true;
     }
 
     if (searchNameNorm && searchNameNorm.length > 5) {
