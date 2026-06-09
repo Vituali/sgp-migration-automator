@@ -6,7 +6,9 @@
   "permissions": ["storage", "activeTab", "tabs"],
   "host_permissions": [
     "http://201.158.20.35:8000/*",
-    "http://201.158.20.53:8000/*"
+    "http://201.158.20.53:8000/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
   ],
   "action": {
     "default_popup": "index.html",

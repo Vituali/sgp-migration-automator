@@ -1,0 +1,8 @@
+node_modules/
+dist/
+build/
+.git/
+.DS_Store
+*.log
+tmp/
+C:\Users\Miiyh\.gemini\antigravity-ide/

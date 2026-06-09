@@ -233,3 +233,38 @@ export const isCorrectTab = (data: MigrationData): boolean => {
 
   return true;
 };
+
+export const scrapeVencimento = (doc: Document): string => {
+  const cells = Array.from(doc.querySelectorAll('td, th, span, div, label'));
+  for (const cell of cells) {
+    const text = cell.textContent || "";
+    if (/vencimento/i.test(text) && !/status|motivo|data/i.test(text)) {
+      if (cell.tagName === 'TD' || cell.tagName === 'TH') {
+        const next = cell.nextElementSibling;
+        if (next) {
+          const val = next.textContent?.trim() || "";
+          if (/^\d+$/.test(val)) return val;
+        }
+      }
+      const tr = cell.closest('tr');
+      if (tr) {
+        const trText = tr.textContent || "";
+        const match = trText.match(/vencimento\s*:\s*(\d+)/i) || 
+                      trText.match(/vencimento\s+(\d+)/i) ||
+                      trText.match(/dia\s*vencimento\s*:\s*(\d+)/i) ||
+                      trText.match(/dia\s+(\d+)/i);
+        if (match && match[1]) return match[1];
+      }
+    }
+  }
+  
+  const pageText = doc.body?.textContent || "";
+  const matchGeneral = pageText.match(/Vencimento\s*:\s*(\d+)/i) || 
+                        pageText.match(/Vencimento\s+(\d+)/i) || 
+                        pageText.match(/Dia\s*vencimento\s*:\s*(\d+)/i);
+  if (matchGeneral && matchGeneral[1]) {
+    return matchGeneral[1];
+  }
+  
+  return "10";
+};

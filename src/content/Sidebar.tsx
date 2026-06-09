@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import "./sidebar.css";
 import { detectScreen } from "../lib/detect";
+<<<<<<< Updated upstream
 import { storage, type UiSettings, type MigrationStats, type MigrationHistoryItem, type WorkMode } from "../lib/storage";
 import { sgp } from "../lib/sgp";
 import { toast } from "../lib/toast";
@@ -12,6 +13,17 @@ import WorkPace from "./components/WorkPace";
 import { SidebarSettings } from "./components/SidebarSettings";
 import { SidebarHistory } from "./components/SidebarHistory";
 import { SidebarQueue } from "./components/SidebarQueue";
+=======
+import { storage, type UiSettings, type MigrationStats, type MigrationHistoryItem, type WorkMode, type CompletedReportItem } from "../lib/storage";
+import { sgp, clickOrSimulate } from "../lib/sgp";
+import { toast } from "../lib/toast";
+import { SELECTORS } from "../lib/selectors";
+import type { MigrationData, StepId } from "../types/migration";
+import { SidebarSettings, SidebarQueue } from "./components";
+import { useDeveloperMode, useMigrationQueue, useMigrationAutomation, useMigrationLoop } from "./hooks";
+
+// Módulos principais importados estaticamente para evitar erros de caminhos 404 em scripts de conteúdo
+>>>>>>> Stashed changes
 import ComodatoModule from "../modules/comodato/ComodatoModule";
 
 const INITIAL_DATA: MigrationData = {
@@ -44,8 +56,11 @@ const INITIAL_DATA: MigrationData = {
   ip: "",
 };
 
+<<<<<<< Updated upstream
 import { isOfflineElement, getTextDeep, findContractLink, isCorrectTab } from "../lib/domHelpers";
 
+=======
+>>>>>>> Stashed changes
 const Sidebar: React.FC = () => {
   const [data, setData] = useState<MigrationData>(INITIAL_DATA);
   const [count, setCount] = useState(0);
@@ -61,6 +76,7 @@ const Sidebar: React.FC = () => {
   const [isFullyAutomatic, setIsFullyAutomatic] = useState(false);
   const [isSimulationMode, setIsSimulationMode] = useState(false);
   const isProcessing = React.useRef(false);
+<<<<<<< Updated upstream
   const vigiaTimer = React.useRef<any>(null);
   const [provisionCountdown, setProvisionCountdown] = useState(0);
   const [showDataPreview, setShowDataPreview] = useState(false);
@@ -69,9 +85,12 @@ const Sidebar: React.FC = () => {
   const [isSearchingOnu, setIsSearchingOnu] = useState(false);
   const [refreshCountdown, setRefreshCountdown] = useState(0);
   const [startMigrationCountdown, setStartMigrationCountdown] = useState(0);
+=======
+  const vigiaTimer = React.useRef<number | null>(null);
+
+  const [showDataPreview, setShowDataPreview] = useState(false);
+>>>>>>> Stashed changes
   const [isNavigatingToTl1, setIsNavigatingToTl1] = useState(false);
-  const [hasTerminalError, setHasTerminalError] = useState(false);
-  const [hasOpticsData, setHasOpticsData] = useState(false);
   const [activeTabs, setActiveTabs] = useState(0);
   const [finishedTabs, setFinishedTabs] = useState(0);
   const [disableOltAltoAlert, setDisableOltAltoAlert] = useState(false);
@@ -80,6 +99,7 @@ const Sidebar: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [isDeveloperMode, setIsDeveloperMode] = useState(false);
   const [showWorkPace, setShowWorkPace] = useState(false);
+<<<<<<< Updated upstream
   const [clickCount, setClickCount] = useState(0);
   const [searchContract, setSearchContract] = useState("");
   const [isOffline, setIsOffline] = useState(false);
@@ -90,11 +110,19 @@ const Sidebar: React.FC = () => {
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [isLinkedContractDetected, setIsLinkedContractDetected] = useState(false);
   const [currentServiceStatus, setCurrentServiceStatus] = useState("");
+=======
+  const [autoConfirm, setAutoConfirm] = useState(false);
+  const [autoSkipOfflineAndMigrated, setAutoSkipOfflineAndMigrated] = useState(true);
+  const [autoSkipCompletedComodato, setAutoSkipCompletedComodato] = useState(true);
+  const [skipResetOnu, setSkipResetOnu] = useState(true);
+  const [isReady, setIsReady] = useState(false);
+>>>>>>> Stashed changes
   const [workMode, setWorkMode] = useState<WorkMode>('menu');
+  const [completedReportsCount, setCompletedReportsCount] = useState(0);
 
-  const lastHref = React.useRef(window.location.href);
   const lastFinishedUrl = React.useRef<string | null>(null);
   const cachedTabId = React.useRef<number | null>(null);
+<<<<<<< Updated upstream
   const lastRedirect = React.useRef({ url: '', time: 0 });
 
   // Auto-minimizar no servidor .35 quando estiver no modo comodato
@@ -103,10 +131,13 @@ const Sidebar: React.FC = () => {
       setIsMinimized(true);
     }
   }, [workMode]);
+=======
+>>>>>>> Stashed changes
 
   const screen = detectScreen();
   const tl1Done = (data.completedSteps || []).includes("tl1");
 
+<<<<<<< Updated upstream
   useEffect(() => {
     let isMounted = true;
 
@@ -297,6 +328,8 @@ const Sidebar: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
+=======
+>>>>>>> Stashed changes
   const updateData = useCallback(async (newData: Partial<MigrationData>) => {
     try {
       if (!cachedTabId.current) {
@@ -323,6 +356,343 @@ const Sidebar: React.FC = () => {
     }
   }, [data]);
 
+<<<<<<< Updated upstream
+=======
+  // Controle do modo desenvolvedor para desbloqueio de logs e testes
+  const {
+    isDeveloperMode,
+    setIsDeveloperMode,
+    handleVersionClick
+  } = useDeveloperMode();
+
+  // Controle de Fila em Lote: Armazena IDs de contratos a serem migrados
+  // Sincroniza estados do lote no Chrome Storage para consistência multi-abas
+  const {
+    queueInput,
+    setQueueInput,
+    showQueueModal,
+    setShowQueueModal,
+    queue,
+    queueIndex,
+    queueStatuses,
+    queueTabAssignments,
+    showQueueStatus,
+    setShowQueueStatus,
+    updateQueueStatus,
+    getMyQueueId,
+    handleStartQueue,
+    handleNextInQueue,
+    handleClearQueue
+  } = useMigrationQueue({
+    updateData,
+    initialData: INITIAL_DATA,
+    isProcessing
+  });
+
+  // Ponte centralizador das automações de baixo nível e manipulação direta da DOM do SGP
+  // Responsável por acionar ações de cancelamento, troca de login, coleta de ONU, provisionamento e ativação
+  const {
+    isSearchingOnu,
+    handleCollectOnu,
+    handleGoToCancel,
+    handleGoToChangeLogin,
+    handleCancel,
+    handleChangeLogin,
+    handleActivate,
+    handleStartMigration,
+    handleOpenDestinoSearch,
+    handleDeauth,
+    handleProvision,
+    handleSetFixedIp,
+    handleSearchOnu
+  } = useMigrationAutomation({
+    data,
+    updateData,
+    initialData: INITIAL_DATA,
+    isFullyAutomatic,
+    isProcessing,
+    queue,
+    queueIndex,
+    autoSkipOfflineAndMigrated,
+    autoNextInQueue,
+    updateQueueStatus,
+    getMyQueueId,
+    handleNextInQueue,
+    setData,
+    setIsEnabled,
+    lastFinishedUrl,
+    workMode,
+  });
+
+  const handleConfirmGathered = useCallback(async () => {
+    const newSteps = Array.from(new Set([...data.completedSteps, "collect"])) as StepId[];
+
+    await updateData({
+      status: "confirming",
+      completedSteps: Array.from(new Set(newSteps)) as StepId[],
+      timestamp: Date.now()
+    });
+  }, [data.completedSteps, updateData]);
+
+  // Loop de monitoramento de tela delegado para o hook useMigrationLoop
+  const {
+    startMigrationCountdown,
+    provisionCountdown,
+    refreshCountdown,
+    hasSignal,
+    hasTerminalError,
+    hasOpticsData,
+    currentServiceStatus
+  } = useMigrationLoop({
+    isEnabled,
+    isMasterEnabled,
+    isReady,
+    data,
+    initialData: INITIAL_DATA,
+    updateData,
+    setData,
+    isProcessing,
+    lastFinishedUrl,
+    vigiaTimer,
+    queue,
+    queueIndex,
+    autoNextInQueue,
+    autoSkipOfflineAndMigrated,
+    updateQueueStatus,
+    handleNextInQueue,
+    getMyQueueId,
+    workMode,
+    isFullyAutomatic,
+    disableAutoStartTimer,
+    isSimulationMode,
+    skipResetOnu,
+    autoConfirm,
+    handleStartMigration,
+    handleConfirmGathered,
+    handleGoToCancel,
+    handleCollectOnu,
+    handleCancel,
+    handleChangeLogin,
+    handleDeauth,
+    handleActivate,
+    handleProvision,
+    handleSetFixedIp,
+    handleSearchOnu
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+    let myTabIdLocal: number | null = null;
+
+    chrome.runtime.sendMessage({ type: 'GET_TAB_ID' }, (response) => {
+      if (response?.tabId) {
+        myTabIdLocal = response.tabId;
+        cachedTabId.current = response.tabId;
+      }
+    });
+
+    async function init() {
+      const saved = await storage.getMigrationData();
+      const savedCount = await storage.getMigrationCount();
+      const savedStats = await storage.getMigrationStats();
+      const savedHistory = await storage.getMigrationHistory();
+      const uiSettings = await storage.getUiSettings();
+
+      if (!isMounted) return;
+
+      setCount(savedCount);
+      setStats(savedStats);
+      setHistory(savedHistory);
+      setIsStepsVisible(uiSettings.isStepsVisible);
+      setIsStatusVisible(uiSettings.isStatusVisible !== false);
+      setOpacity(uiSettings.opacity || 0.95);
+      setIsEnabled(uiSettings.isEnabled !== false);
+      setIsMasterEnabled(uiSettings.isMasterEnabled !== false);
+      const mode = uiSettings.currentMode || 'menu';
+      setWorkMode(mode);
+      if (mode === 'migration_auto') {
+        setIsFullyAutomatic(true);
+        setAutoConfirm(true);
+        setAutoNextInQueue(false);
+      } else {
+        setIsFullyAutomatic(!!uiSettings.isFullyAutomatic);
+        setAutoConfirm(!!uiSettings.autoConfirm);
+        setAutoNextInQueue(!!uiSettings.autoNextInQueue);
+      }
+      setIsSimulationMode(!!uiSettings.isSimulationMode);
+      setDisableOltAltoAlert(!!uiSettings.disableOltAltoAlert);
+      setShowWorkPace(!!uiSettings.showWorkPace);
+      setDisableAutoStartTimer(!!uiSettings.disableAutoStartTimer);
+      setAutoSkipOfflineAndMigrated(uiSettings.autoSkipOfflineAndMigrated !== false);
+      setAutoSkipCompletedComodato(uiSettings.autoSkipCompletedComodato !== false);
+      setSkipResetOnu(uiSettings.skipResetOnu !== false);
+      setShowDataPreview(!!uiSettings.showDataPreview);
+      const reports = await storage.getCompletedReports();
+      setCompletedReportsCount(reports.length);
+
+      if (saved) {
+        let baseData = { ...saved };
+        if (Date.now() - saved.timestamp > 2 * 60 * 60 * 1000) {
+          await storage.clearMigrationData();
+          baseData = { ...INITIAL_DATA };
+        }
+
+        setData(baseData);
+
+        // Capturar ID do destino se estivermos lá
+        const path = window.location.pathname;
+        const currentScreen = detectScreen();
+        if (currentScreen?.startsWith("destino_")) {
+          const idMatch = path.match(/\/(?:internet|contrato|servicos|onu)\/(\d+)\//);
+          if (idMatch && idMatch[1]) {
+            const id = idMatch[1];
+            if (path.includes("/contrato/") && saved?.contratoIdDestino !== id) {
+              const updated = { ...baseData, contratoIdDestino: id };
+              await storage.setMigrationData(updated);
+              setData(updated);
+            } else if (path.includes("/internet/") && saved?.servicoIdDestino !== id) {
+              const updated = { ...baseData, servicoIdDestino: id };
+              await storage.setMigrationData(updated);
+              setData(updated);
+            }
+          }
+        }
+      }
+
+      setIsReady(true);
+    }
+
+    init();
+
+    // Detecção de busca automática via URL (?ext_search_login=...)
+    const urlParams = new URLSearchParams(window.location.search);
+    const extSearch = urlParams.get("ext_search_login");
+    if (extSearch) {
+      if (!isNaN(Number(extSearch.trim()))) {
+        setTimeout(() => sgp.autoSearchContract(extSearch.trim()), 1000);
+      } else {
+        setTimeout(() => sgp.autoSearchLogin(extSearch.trim()), 1000);
+      }
+    }
+
+    const handleStorageChange = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      areaName: string
+    ) => {
+      if (areaName !== 'local') return;
+
+      if (changes['sgp_ui_settings']) {
+        const nextUi = changes['sgp_ui_settings'].newValue as UiSettings;
+        if (nextUi) {
+          setIsStepsVisible(nextUi.isStepsVisible);
+          setIsStatusVisible(nextUi.isStatusVisible !== false);
+          setOpacity(nextUi.opacity || 0.95);
+          setIsEnabled(nextUi.isEnabled !== false);
+          setIsMasterEnabled(nextUi.isMasterEnabled !== false);
+          const mode = nextUi.currentMode || 'menu';
+          setWorkMode(mode);
+          if (mode === 'migration_auto') {
+            setIsFullyAutomatic(true);
+            setAutoConfirm(true);
+          } else {
+            setIsFullyAutomatic(!!nextUi.isFullyAutomatic);
+            setAutoConfirm(!!nextUi.autoConfirm);
+          }
+          setIsSimulationMode(!!nextUi.isSimulationMode);
+          setDisableOltAltoAlert(!!nextUi.disableOltAltoAlert);
+          setIsDeveloperMode(!!nextUi.isDeveloperMode);
+          setShowWorkPace(!!nextUi.showWorkPace);
+          setDisableAutoStartTimer(!!nextUi.disableAutoStartTimer);
+          setAutoNextInQueue(!!nextUi.autoNextInQueue);
+          setAutoSkipOfflineAndMigrated(nextUi.autoSkipOfflineAndMigrated !== false);
+          setAutoSkipCompletedComodato(nextUi.autoSkipCompletedComodato !== false);
+          setSkipResetOnu(nextUi.skipResetOnu !== false);
+          setShowDataPreview(!!nextUi.showDataPreview);
+        }
+      }
+
+      if (changes['sgp_completed_reports']) {
+        const nextVal = (changes['sgp_completed_reports'].newValue as CompletedReportItem[]) || [];
+        setCompletedReportsCount(nextVal.length);
+      }
+
+      if (changes['sgp_migration_count']) {
+        setCount((changes['sgp_migration_count'].newValue as number) || 0);
+      }
+
+      if (changes['sgp_migration_stats']) {
+        const nextStats = changes['sgp_migration_stats'].newValue as MigrationStats;
+        setStats(nextStats || { totalSeconds: 0, count: 0 });
+      }
+
+      if (changes['sgp_migration_history']) {
+        const nextHistory = (changes['sgp_migration_history'].newValue as MigrationHistoryItem[]) || [];
+        setHistory(nextHistory);
+      }
+
+      const activeTabId = myTabIdLocal || cachedTabId.current;
+      if (activeTabId) {
+        const tabKey = `sgp_migration_${activeTabId}`;
+
+        if (!changes[tabKey]) return;
+        const newValue = changes[tabKey].newValue as MigrationData;
+        const oldValue = changes[tabKey].oldValue as MigrationData;
+
+        if (newValue) {
+          const hasChanged = JSON.stringify(newValue) !== JSON.stringify(oldValue);
+          if (hasChanged) {
+            console.log("[Sidebar] Estado sincronizado desta aba.");
+            setData(newValue);
+          }
+        }
+      }
+    };
+    chrome.storage.onChanged.addListener(handleStorageChange);
+
+    return () => {
+      isMounted = false;
+      chrome.storage.onChanged.removeListener(handleStorageChange);
+    };
+  }, [setIsDeveloperMode]);
+
+  // Listener para o background contar abas ativas
+  useEffect(() => {
+    const handleRuntimeMessage = (
+      message: { type: string },
+      _sender: chrome.runtime.MessageSender,
+      sendResponse: (response?: { status: string }) => void
+    ) => {
+      if (message.type === 'GET_AUTOMATION_STATUS') {
+        // Definição mais ampla de concluído para os badges do header
+        const steps = data.completedSteps || [];
+        const isFinished = steps.includes("check_online");
+        const isActive = data.status !== 'idle' && (data.loginOriginal || data.loginAlterado) && !isFinished;
+
+        if (isFinished) sendResponse({ status: 'finished' });
+        else if (isActive) sendResponse({ status: 'running' });
+        else sendResponse({ status: 'idle' });
+      }
+    };
+    chrome.runtime.onMessage.addListener(handleRuntimeMessage);
+    return () => chrome.runtime.onMessage.removeListener(handleRuntimeMessage);
+  }, [data.status, data.loginOriginal, data.loginAlterado, data.completedSteps]);
+
+  // Monitor Global de Abas Ativas (para o header)
+  useEffect(() => {
+    const checkTabs = () => {
+      chrome.runtime.sendMessage({ type: 'COUNT_ACTIVE_TABS' }, (response) => {
+        if (response) {
+          setActiveTabs(response.count);
+          setFinishedTabs(response.finished || 0);
+        }
+      });
+    };
+    checkTabs();
+    const interval = setInterval(checkTabs, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
+>>>>>>> Stashed changes
   const toggleSimulation = async () => {
     const next = !isSimulationMode;
     setIsSimulationMode(next);
@@ -331,6 +701,7 @@ const Sidebar: React.FC = () => {
     else toast.success("Modo Simulação Desativado.");
   };
 
+<<<<<<< Updated upstream
   const handleVersionClick = async () => {
     const nextCount = clickCount + 1;
     if (nextCount >= 10) {
@@ -343,6 +714,20 @@ const Sidebar: React.FC = () => {
       setClickCount(nextCount);
     }
   };
+=======
+  // Listener para aguardar confirmação de sessão desconectada
+  useEffect(() => {
+    const controller = new AbortController();
+    const handleSessionDisconnected = () => {
+      console.log("[Sidebar] SGP_SESSION_DISCONNECTED_CONFIRMED recebido!");
+      toast.success("Sessão desconectada com sucesso no SGP!");
+      updateData({ session_disconnected: true });
+    };
+
+    window.addEventListener("SGP_SESSION_DISCONNECTED_CONFIRMED", handleSessionDisconnected, { signal: controller.signal });
+    return () => controller.abort();
+  }, [updateData]);
+>>>>>>> Stashed changes
 
   // Monitor especial de OLT
   useEffect(() => {
@@ -351,6 +736,7 @@ const Sidebar: React.FC = () => {
     }
   }, [data.oltNome, data.serial, disableOltAltoAlert]);
 
+<<<<<<< Updated upstream
   // Handlers para automação e UI
   const handleCollectOnu = useCallback(async () => {
     if (!(data.completedSteps || []).includes("edit_onu")) {
@@ -1811,9 +2197,17 @@ const Sidebar: React.FC = () => {
     });
   }, [data.serial, data.completedSteps, data.timestamp, updateData]);
 
+=======
+>>>>>>> Stashed changes
   // Listener para Atalhos de Teclado
   useEffect(() => {
+    const controller = new AbortController();
     const handleKeydown = async (e: KeyboardEvent) => {
+<<<<<<< Updated upstream
+=======
+      const activeEl = document.activeElement;
+
+>>>>>>> Stashed changes
       // 1. Alt + Enter para Confirmar Dados (Origem ou Destino)
       if (e.altKey && e.key === 'Enter') {
         if (screen === "origem_servico" && data.status === "collecting") {
@@ -1832,12 +2226,56 @@ const Sidebar: React.FC = () => {
           }
         }
       }
+<<<<<<< Updated upstream
+=======
+
+      // Evitar atalhos se o foco estiver em campos de texto, inputs ou select
+      if (activeEl && (
+        activeEl.tagName === 'INPUT' ||
+        activeEl.tagName === 'TEXTAREA' ||
+        activeEl.tagName === 'SELECT' ||
+        activeEl.getAttribute('contenteditable') === 'true'
+      )) {
+        return;
+      }
+
+      // 2. Atalhos Numéricos (1 a 9)
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '9') {
+        const digit = e.key;
+
+        const host = document.querySelector('#sgp-migration-ext-root');
+        const root = host?.shadowRoot;
+        if (!root) {
+          console.error("[Shortcut Debug] ShadowRoot de '#sgp-migration-ext-root' não encontrado!");
+          return;
+        }
+
+        const buttons = Array.from(root.querySelectorAll('button')) as HTMLButtonElement[];
+
+        const targetBtn = buttons.find(btn => {
+          const txt = btn.textContent || "";
+          // Verifica se contém o número seguido de ponto (Ex: "1.", "2.", "3.")
+          return txt.includes(`${digit}.`) || txt.includes(`${digit} .`);
+        });
+
+        if (targetBtn) {
+          if (targetBtn.disabled) {
+            console.warn(`[Shortcut Debug] Botão encontrado para a tecla ${digit} está DESABILITADO:`, targetBtn.textContent);
+          } else {
+            console.log(`[Shortcut Debug] ✅ EXECUTANDO CLICK na tecla ${digit}:`, targetBtn.textContent);
+            e.preventDefault();
+            targetBtn.click();
+          }
+        }
+      }
+>>>>>>> Stashed changes
     };
 
-    window.addEventListener('keydown', handleKeydown);
-    return () => window.removeEventListener('keydown', handleKeydown);
+    window.addEventListener('keydown', handleKeydown, { signal: controller.signal });
+    return () => controller.abort();
   }, [screen, data.status, data.completedSteps, provisionCountdown, handleConfirmGathered, updateData]);
 
+<<<<<<< Updated upstream
   const handleProvision = async () => {
     if (isProcessing.current) return;
     isProcessing.current = true;
@@ -1857,6 +2295,35 @@ const Sidebar: React.FC = () => {
     }
   };
 
+=======
+  const handleCopyReportToClipboard = useCallback(async () => {
+    const reports = await storage.getCompletedReports();
+    if (reports.length === 0) {
+      toast.info("Nenhum relatório de migração concluída disponível.");
+      return;
+    }
+    
+    // Formata cada linha como TSV: ContratoID \t Nome \t Status \t Vencimento \t STATUS DA MIGRAÇÃO
+    const textLines = reports.map(r => 
+      `${r.contratoId}\t${r.nome}\t${r.status}\t${r.vencimento}\t${r.statusMigracao}`
+    );
+    const clipText = textLines.join("\n");
+    
+    try {
+      await navigator.clipboard.writeText(clipText);
+      toast.success(`${reports.length} concluídos copiados! Pressione Ctrl+V na planilha.`);
+    } catch (err) {
+      toast.error("Falha ao copiar para a área de transferência.");
+    }
+  }, []);
+
+  const handleClearCompletedReports = useCallback(async () => {
+    if (window.confirm("Deseja realmente limpar a lista de relatórios concluídos?")) {
+      await storage.clearCompletedReports();
+      toast.info("Lista de relatórios limpa.");
+    }
+  }, []);
+>>>>>>> Stashed changes
 
   const handleToggleStep = async (id: StepId) => {
     const isDone = (data.completedSteps || []).includes(id);
@@ -1925,6 +2392,26 @@ const Sidebar: React.FC = () => {
     await handleIncrement();
     toast.success("🚀 Migração concluída com sucesso!", 3000);
 
+<<<<<<< Updated upstream
+=======
+    // Busca ID da fila desta aba (mesmo se data.searchContractId já foi limpo)
+    const myQueueId = await getMyQueueId();
+    if (myQueueId) {
+      await updateQueueStatus(myQueueId, "concluido full");
+    }
+
+    const contractId = data.contratoIdOrigem || data.searchContractId || myQueueId || "---";
+    const reportItem = {
+      contratoId: contractId,
+      nome: data.nomeCliente || "Cliente s/ nome",
+      status: data.statusServico || "Ativo",
+      vencimento: data.vencimento || "10",
+      statusMigracao: "CONCLUIDA",
+      timestamp: Date.now()
+    };
+    await storage.addCompletedReportItem(reportItem);
+
+>>>>>>> Stashed changes
     await storage.clearMigrationData();
     setData(INITIAL_DATA);
     isProcessing.current = false;
@@ -1936,6 +2423,132 @@ const Sidebar: React.FC = () => {
     }
   };
 
+<<<<<<< Updated upstream
+=======
+  const handleFinishAndGoToComodato = async () => {
+    // Calcular tempo decorrido
+    const durationMs = Date.now() - data.timestamp;
+    const durationSec = Math.floor(durationMs / 1000);
+
+    if (durationSec > 10 && durationSec < 600) {
+      const newStats = {
+        totalSeconds: stats.totalSeconds + durationSec,
+        count: stats.count + 1
+      };
+      setStats(newStats);
+      await storage.setMigrationStats(newStats);
+    }
+
+    const currentLogin = data.loginOriginal || data.loginAlterado || "N/A";
+    if (history.length === 0 || history[0].login !== currentLogin) {
+      const newItem = {
+        login: currentLogin,
+        nome: data.nomeCliente || "Cliente s/ nome",
+        timestamp: Date.now()
+      };
+      await storage.addMigrationHistoryItem(newItem);
+      setHistory(prev => [newItem, ...prev].slice(0, 10));
+    }
+
+    await handleIncrement();
+    toast.success("🚀 Migração concluída com sucesso! Carregando Comodato...", 3000);
+
+    // Busca ID da fila desta aba (mesmo se data.searchContractId já foi limpo)
+    const myQueueId = await getMyQueueId();
+    if (myQueueId) {
+      await updateQueueStatus(myQueueId, "concluido full");
+    }
+
+    const contractId = data.contratoIdOrigem || data.searchContractId || myQueueId || "---";
+    const reportItem = {
+      contratoId: contractId,
+      nome: data.nomeCliente || "Cliente s/ nome",
+      status: data.statusServico || "Ativo",
+      vencimento: data.vencimento || "10",
+      statusMigracao: "CONCLUIDA",
+      timestamp: Date.now()
+    };
+    await storage.addCompletedReportItem(reportItem);
+
+    // Mudar modo para 'comodato' nas configurações
+    await storage.setUiSettings({ currentMode: 'comodato' });
+    setWorkMode('comodato');
+
+    const baseUrlDestino = "http://201.158.20.53:8000";
+    let clientIdDestino: string | null = null;
+
+    // Método 1: Tentar puxar direto do DOM
+    const clienteLink = document.querySelector('a[href*="/admin/cliente/"]') as HTMLAnchorElement;
+    if (clienteLink) {
+      const match = clienteLink.href.match(/\/cliente\/(\d+)/);
+      if (match && match[1]) {
+        clientIdDestino = match[1];
+      }
+    }
+
+    // Método 2: Se for cliente antigo (ID do contrato < 20500), calcula via (+119899)
+    if (!clientIdDestino && data.clienteIdOrigem && data.contratoIdOrigem) {
+      const origClientId = Number(data.clienteIdOrigem);
+      const origContractId = Number(data.contratoIdOrigem);
+      if (!isNaN(origClientId) && !isNaN(origContractId) && origContractId < 20500) {
+        clientIdDestino = String(origClientId + 119899);
+      }
+    }
+
+    // Método 3: Fazer busca rápida por autocomplete
+    if (!clientIdDestino) {
+      let search = "";
+      const rawDoc = (data.documentoCliente || "").trim();
+      const rawLogin = (data.loginOriginal || data.loginAlterado || "").trim();
+      const cpfRegex = new RegExp("(\\d{2}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{4}[.\\-/\\s]?\\d{2})|(\\d{3}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{2})");
+      const cpfMatch = rawDoc.match(cpfRegex);
+
+      if (cpfMatch) {
+        search = cpfMatch[0].replace(/[.\-/]/g, "").trim();
+      } else if (rawDoc && rawDoc.length > 5 && !rawDoc.includes(" ")) {
+        search = rawDoc.replace(/[.\-/]/g, "").trim();
+      } else {
+        const loginClean = rawLogin.split(/\s+/)[0].replace(/[:]/g, "");
+        search = loginClean;
+      }
+
+      if (search) {
+        try {
+          clientIdDestino = await sgp.findClientViaAutocomplete(search, baseUrlDestino, data.nomeCliente, data.documentoCliente);
+        } catch (e) {
+          console.error("Erro ao buscar cliente por autocomplete:", e);
+        }
+      }
+    }
+
+    // Método 4: Fallback ID calculado
+    if (!clientIdDestino && data.clienteIdOrigem) {
+      const origClientId = Number(data.clienteIdOrigem);
+      if (!isNaN(origClientId)) {
+        clientIdDestino = String(origClientId + 119899);
+      }
+    }
+
+    // Preparar os dados de comodato no storage
+    const comodatoData = {
+      ...data,
+      status: 'idle' as const,
+      completedSteps: []
+    };
+
+    await storage.setMigrationData(comodatoData);
+    setData(comodatoData);
+    isProcessing.current = false;
+
+    // Redirecionar
+    if (clientIdDestino) {
+      window.location.href = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${clientIdDestino}`;
+    } else {
+      window.location.href = `${baseUrlDestino}/admin/cliente/list/`;
+    }
+  };
+
+>>>>>>> Stashed changes
   const handleDecrement = async () => {
     if (count > 0) {
       const newCount = count - 1;
@@ -1953,6 +2566,7 @@ const Sidebar: React.FC = () => {
     }
   };
 
+<<<<<<< Updated upstream
   const handleSetFixedIp = useCallback(async () => {
     if (isProcessing.current) return;
 
@@ -2089,11 +2703,12 @@ const Sidebar: React.FC = () => {
 
   const currentStep = currentStepId;
 
+=======
+>>>>>>> Stashed changes
   if (!isMasterEnabled) return null;
 
   return (
     <>
-
       {/* Botão de Minimizar (Sempre fora para ser clicável) */}
       <button
         onClick={() => setIsMinimized(!isMinimized)}
@@ -2127,7 +2742,6 @@ const Sidebar: React.FC = () => {
         }}
       >
         <div className="sgp-sidebar-header">
-
           <button
             onClick={() => {
               const next = !isEnabled;
@@ -2300,12 +2914,36 @@ const Sidebar: React.FC = () => {
                   }}
                   onClick={async () => {
                     setWorkMode('migration');
+                    const settings = await storage.getUiSettings();
+                    setIsFullyAutomatic(!!settings.isFullyAutomatic);
+                    setAutoConfirm(!!settings.autoConfirm);
                     await storage.setUiSettings({ currentMode: 'migration' });
                   }}
                 >
                   <span style={{ fontSize: '1.5rem' }}>🚀</span>
                   Migração de Login (.35 ➔ .53)
                 </button>
+
+                {isDeveloperMode && (
+                  <button
+                    className="sgp-btn sgp-menu-btn-large success-grad"
+                    onClick={async () => {
+                      setWorkMode('migration_auto');
+                      setIsFullyAutomatic(true);
+                      setAutoConfirm(true);
+                      setAutoNextInQueue(false);
+                      await storage.setUiSettings({
+                        currentMode: 'migration_auto',
+                        isFullyAutomatic: true,
+                        autoConfirm: true,
+                        autoNextInQueue: false
+                      });
+                    }}
+                  >
+                    <span className="sgp-menu-btn-large-icon">🤖</span>
+                    Migrar 1 por 1 Automático
+                  </button>
+                )}
 
                 <button
                   className="sgp-btn sgp-btn-secondary"
@@ -2336,10 +2974,20 @@ const Sidebar: React.FC = () => {
             </div>
           )}
 
+<<<<<<< Updated upstream
+=======
+          {workMode === 'servicos' && (
+            <ServicosModule
+              setWorkMode={setWorkMode}
+            />
+          )}
+
+>>>>>>> Stashed changes
           {workMode === 'comodato' && (
             <ComodatoModule setWorkMode={setWorkMode} screen={screen} />
           )}
 
+<<<<<<< Updated upstream
           {workMode === 'migration' && (
             <>
               <div className="sgp-migration-module animate-fade">
@@ -2361,6 +3009,57 @@ const Sidebar: React.FC = () => {
                   </button>
                 )}
               </div>
+=======
+          {(workMode === 'migration' || workMode === 'migration_auto') && (
+            <MigrationModule
+              setWorkMode={async (mode) => {
+                setWorkMode(mode);
+                if (mode === 'menu') {
+                  const settings = await storage.getUiSettings();
+                  setIsFullyAutomatic(!!settings.isFullyAutomatic);
+                  setAutoConfirm(!!settings.autoConfirm);
+                }
+                await storage.setUiSettings({ currentMode: mode });
+              }}
+              screen={screen}
+              data={data}
+              updateData={updateData}
+              count={count}
+              stats={stats}
+              showHistory={showHistory}
+              setShowHistory={setShowHistory}
+              history={history}
+              queue={queue}
+              queueIndex={queueIndex}
+              queueStatuses={queueStatuses}
+              queueTabAssignments={queueTabAssignments}
+              showQueueStatus={showQueueStatus}
+              setShowQueueStatus={setShowQueueStatus}
+              showWorkPace={showWorkPace}
+              isStatusVisible={isStatusVisible}
+              startMigrationCountdown={startMigrationCountdown}
+              provisionCountdown={provisionCountdown}
+              showDataPreview={showDataPreview}
+              isProcessing={isProcessing}
+              hasSignal={hasSignal}
+              isNavigatingToTl1={isNavigatingToTl1}
+              setIsNavigatingToTl1={setIsNavigatingToTl1}
+              refreshCountdown={refreshCountdown}
+              hasOpticsData={hasOpticsData}
+              hasTerminalError={hasTerminalError}
+              isSearchingOnu={isSearchingOnu}
+              isFullyAutomatic={isFullyAutomatic}
+              currentServiceStatus={currentServiceStatus}
+              isStepsVisible={isStepsVisible}
+              setIsStepsVisible={setIsStepsVisible}
+              setShowQueueModal={setShowQueueModal}
+              queueInput={queueInput}
+              setQueueInput={setQueueInput}
+              skipResetOnu={skipResetOnu}
+              completedReportsCount={completedReportsCount}
+              handleCopyReport={handleCopyReportToClipboard}
+              handleClearReports={handleClearCompletedReports}
+>>>>>>> Stashed changes
 
           {screen !== 'destino_auth_onu' && (
             <div className="sgp-counter-card animate-fade">

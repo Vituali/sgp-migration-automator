@@ -61,6 +61,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         console.error("[Background] Autocomplete fetch failed:", err);
         sendResponse({ success: false, error: err.message });
       });
+  } else if (message.type === 'FETCH_GENERIC' && message.url) {
+    fetch(message.url, { credentials: 'include' })
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.text();
+      })
+      .then(text => sendResponse({ success: true, data: text }))
+      .catch(err => {
+        console.error("[Background] Generic fetch failed:", err);
+        sendResponse({ success: false, error: err.message });
+      });
+    return true;
   } else if (message.type === 'COUNT_ACTIVE_TABS') {
     chrome.tabs.query({ url: ["http://201.158.20.53:8000/*", "http://201.158.20.35:8000/*"] }, (tabs) => {
         // Para cada aba, precisamos saber se está "running" ou "finished"

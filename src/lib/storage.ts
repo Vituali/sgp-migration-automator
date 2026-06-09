@@ -4,7 +4,11 @@ const getTabKey = (tabId: number) => `sgp_migration_${tabId}`;
 const MIGRATION_COUNT = 'sgp_migration_count';
 const UI_SETTINGS = 'sgp_ui_settings';
 
+<<<<<<< Updated upstream
 export type WorkMode = 'migration' | 'comodato' | 'menu';
+=======
+export type WorkMode = 'migration' | 'migration_auto' | 'comodato' | 'servicos' | 'menu';
+>>>>>>> Stashed changes
 
 export interface UiSettings {
   isStepsVisible: boolean;
@@ -171,9 +175,39 @@ export const storage = {
 
   clearGlobalQueue: async (): Promise<void> => {
     await chrome.storage.local.remove('sgp_migration_queue');
+  },
+
+  getCompletedReports: async (): Promise<CompletedReportItem[]> => {
+    const result = await chrome.storage.local.get('sgp_completed_reports');
+    return (result['sgp_completed_reports'] as CompletedReportItem[] | undefined) || [];
+  },
+
+  addCompletedReportItem: async (item: CompletedReportItem): Promise<void> => {
+    const reports = await storage.getCompletedReports();
+    if (reports.some(r => r.contratoId === item.contratoId)) return;
+    const newReports = [...reports, item];
+    await chrome.storage.local.set({ 'sgp_completed_reports': newReports });
+  },
+
+  clearCompletedReports: async (): Promise<void> => {
+    await chrome.storage.local.remove('sgp_completed_reports');
   }
 };
 
+<<<<<<< Updated upstream
+=======
+export interface CompletedReportItem {
+  contratoId: string;
+  nome: string;
+  status: string;
+  vencimento: string;
+  statusMigracao: string;
+  timestamp: number;
+}
+
+let cachedTabId: number | null = null;
+
+>>>>>>> Stashed changes
 async function getCurrentTabId(): Promise<number | null> {
   return new Promise((resolve) => {
     try {

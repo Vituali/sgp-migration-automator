@@ -1,0 +1,20 @@
+# Nexus SGP - Cursor Rules
+
+## Tech Stack & Code Quality
+- **Core**: HTML5, TypeScript, React.
+- **Styling**: Vanilla CSS. Declare classes in `sidebar.css` or matching stylesheets instead of inline styles. Use harmonious palettes (HSL, dark mode gradients, premium typography).
+- **TypeScript**: Respect type safety. Never use `any` unless absolutely unavoidable. Maintain strict compiler guidelines (no unused locals/parameters).
+- **Clean Architecture**:
+  - Keep low-level DOM scraping/automation logic in dedicated helpers (`src/lib/domHelpers.ts`, `src/lib/sgp.ts`).
+  - Keep complex stateful loops and actions inside hooks (`src/content/hooks/`).
+  - Modules must be independent and imported modularly under `src/modules/`.
+
+## Design Aesthetics
+- Wow the user on first sight: glassmorphism, harmonious dark-mode palettes, and modern typography (like Inter/Roboto).
+- Utilize smooth gradients and micro-animations for hover states and transitions.
+- Avoid raw/pure primary colors. Use custom subtle variations.
+
+## Chrome Extension Guidelines
+- Respect Manifest V3 specifications.
+- Use `chrome.storage.local` via `storage.ts` for all state persistence across multiple browser tabs.
+- Ensure that dynamic content scripts can recover gracefully if extension context is invalidated (check `chrome.runtime.id` sanity).
