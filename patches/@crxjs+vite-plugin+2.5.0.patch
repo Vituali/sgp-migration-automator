@@ -1,0 +1,42 @@
+diff --git a/node_modules/@crxjs/vite-plugin/dist/index.mjs b/node_modules/@crxjs/vite-plugin/dist/index.mjs
+index 8a907b2..85556fb 100644
+--- a/node_modules/@crxjs/vite-plugin/dist/index.mjs
++++ b/node_modules/@crxjs/vite-plugin/dist/index.mjs
+@@ -582,7 +582,7 @@ async function bundleIife(server, script, fileName) {
+       // Don't write to disk, we'll handle that
+       manifest: false,
+       // Don't generate Vite manifest
+-      rollupOptions: {
++      rolldownOptions: {
+         input,
+         output: {
+           format: "iife",
+@@ -885,14 +885,14 @@ const pluginContentScripts = () => {
+       enforce: "pre",
+       async config(config, env) {
+         await findWorldMainIds(config, env);
++        const { rollupOptions: _rop, ...buildRest } = config.build || {};
+         return {
+           ...config,
+           build: {
+-            ...config.build,
+-            rollupOptions: {
+-              ...config.build?.rollupOptions,
+-              // keep exports for content script module api
+-              preserveEntrySignatures: config.build?.rollupOptions?.preserveEntrySignatures ?? "exports-only"
++            ...buildRest,
++            rolldownOptions: {
++              ..._rop,
++              preserveEntrySignatures: _rop?.preserveEntrySignatures ?? "exports-only"
+             }
+           }
+         };
+@@ -1149,7 +1149,7 @@ function createIifeConfig(parentConfig, entryPath, outputFileName) {
+         name: safeVarName(entryName),
+         fileName: () => outputFileName
+       },
+-      rollupOptions: {
++      rolldownOptions: {
+         output: {
+           entryFileNames: outputFileName,
+           // Ensure all dependencies are inlined

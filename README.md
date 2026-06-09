@@ -1,51 +1,55 @@
 # 🛰️ SGP Migration Automator
 
-**SGP Migration Automator** é uma ferramenta robusta desenvolvida para acelerar e garantir a integridade da migração de clientes entre servidores SGP. Ela automatiza tarefas repetitivas, reduz o erro humano e proporciona uma interface moderna e intuitiva para o operador.
+**SGP Migration Automator** é uma extensão Chrome (Manifest V3) para automatizar a migração de clientes entre instâncias do sistema SGP (.35 Origem → .53 Destino).
 
-## 🚀 Principais Funcionalidades
+## 🚀 Funcionalidades
 
-- **Coleta Multi-Ponto**: Captura dados de serviço, contrato, endereço IP e credenciais Wi-Fi automaticamente.
-- **Automação de ONU**: Realiza o descadastro (Deauth) na OLT de origem e o provisionamento automático no destino.
-- **Estabilidade Fiberhome**: Patch de delay de 400ms integrado para evitar erros de requisição em OLTs sensíveis.
-- **Vigia Online**: Monitoramento em tempo real do status do cliente no destino, com alerta visual de conclusão.
-- **Interface Gamer Premium**: Sidebar com design Dark Mode, animação RGB Razer para modo automático e indicadores de status claros.
-- **Segurança de Dados**: Validação cruzada de identidade (Login/CPF) para impedir ações em abas ou clientes incorretos.
+- **Migração Automática**: Coleta, cancelamento, troca de login, descadastro de ONU na origem e ativação + provisionamento no destino.
+- **Módulo de Comodato**: Fluxo dedicado para saída de equipamentos em comodato.
+- **Módulo de Serviços Digitais**: Automação de cadastro de serviços no destino.
+- **Fila em Lote**: Processamento sequencial de múltiplos contratos.
+- **Vigia Online**: Monitoramento em tempo real do status do cliente no destino.
+- **Estabilidade Fiberhome**: Delay de segurança para OLTs sensíveis (FHTT/NBEL).
 
-## 🛠️ Tecnologias Utilizadas
+## 🛠️ Stack
 
-- **Core**: React 19 + TypeScript
-- **Bundler**: Vite + CRXJS (Chrome Extension Reloader)
-- **State**: Chrome Storage API (Sincronização multi-aba)
-- **UI**: Vanilla CSS (High Performance)
+React 19 + TypeScript + Vite + CRXJS + Chrome Storage API + Vanilla CSS
 
-## 📁 Estrutura do Projeto
+## 📁 Estrutura
 
-- `src/content`: Contém a Sidebar principal e lógica de interação com o DOM do SGP.
-- `src/lib`: Bibliotecas de automação (`sgp.ts`), seletores (`selectors.ts`) e storage.
-- `src/types`: Definições globais de tipos para consistência de dados.
+```
+src/
+├── content/               # Sidebar e componentes de UI
+│   ├── Sidebar.tsx        # Componente raiz (~300 linhas)
+│   ├── sidebar.css        # Estilos Catppuccin Mocha
+│   ├── components/        # StepList, DataPreview, WorkPace, etc.
+│   └── hooks/             # usePollingLoop, useMigrationAutomation, etc.
+├── modules/               # Módulos de fluxo por modo de trabalho
+│   ├── migracao/          # MigrationModule + components/
+│   ├── comodato/          # ComodatoModule + components/ + hooks/
+│   └── servicos/          # ServicosModule + hooks/ + utils/
+├── lib/                   # Utilitários de baixo nível
+│   ├── constants.ts       # INITIAL_DATA e constantes compartilhadas
+│   ├── sgp.ts             # Automações de DOM do SGP
+│   ├── storage.ts         # Chrome Storage API wrapper
+│   ├── selectors.ts       # Seletores CSS centralizados
+│   ├── detect.ts          # Detecção de tela SGP
+│   └── domHelpers.ts      # Helpers de DOM
+└── types/                 # MigrationData, StepId, ServicosData
+```
 
-## ⚙️ Instalação para Desenvolvimento
+## ⚙️ Desenvolvimento
 
-1.  Clone este repositório.
-2.  Instale as dependências:
-    ```bash
-    npm install
-    ```
-3.  Inicie o servidor de desenvolvimento:
-    ```bash
-    npm run dev
-    ```
-4.  No Google Chrome:
-    - Acesse `chrome://extensions/`
-    - Ative o **Modo do desenvolvedor** (canto superior direito).
-    - Clique em **Carregar sem compactação** e selecione a pasta `dist` gerada no projeto.
+```bash
+npm install
+npm run dev    # Hot-reload em dist/
+```
 
-## 📝 Notas de Versão v1.0.0
+Carregue a pasta `dist` em `chrome://extensions` (Modo Desenvolvedor).
 
-- ✨ Nova animação de título "Auto Mode" RGB Suave.
-- 🛠️ Correção de Loop na visualização de dados coletados.
-- 🕒 Delay de 400ms para descadastro seguro no Fiberhome.
-- 🛰️ Suporte a busca automática via parâmetro URL `?ext_search_login=`.
+## 📝 Notas v1.0.0
 
----
-Dúvidas ou sugestões? Consulte o arquivo `claude.md` para detalhes técnicos da arquitetura.
+- Animação RGB no título em modo automático
+- Delay 400ms para descadastro Fiberhome
+- Busca automática via URL `?ext_search_login=`
+- Suporte a OLT Nokia Alto com alerta de segurança

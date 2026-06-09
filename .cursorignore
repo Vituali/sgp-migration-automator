@@ -1,0 +1,25 @@
+# Arquivos gerados / build
+dist/
+dist-zip/
+
+# Dependências
+node_modules/
+
+# Arquivos de lock (muito grandes, raramente relevantes)
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Assets públicos estáticos
+public/
+
+# Arquivos de configuração do OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Cache
+.vite/
+.cache/

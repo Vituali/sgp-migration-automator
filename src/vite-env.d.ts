@@ -28,6 +28,12 @@ declare global {
     _status_warned_origem?: boolean;
     _status_warned_destino_comodato?: boolean;
     _isDeauthing?: boolean;
+    _sgp_auth_filling?: boolean;
+    _servico_filled?: boolean;
+    _servico_processed?: boolean;
+    _kit_choice_clicked?: boolean;
+    _comodato_filled?: boolean;
+    _search_attempted_list?: boolean;
   }
 }
 export {};

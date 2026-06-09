@@ -1,0 +1,407 @@
+/**
+ * 🔵 NEXUS SGP — DestinoActionsPanel (DestinoActionsPanel.tsx)
+ *
+ * Painel de ações que são executadas no servidor de DESTINO (.53):
+ * confirmar cliente, ativar, setar IP fixo, buscar ONU, provisionar,
+ * monitorar TL1/FTTx e finalizar migração.
+ */
+
+import React from 'react';
+import { toast } from '../../../lib/toast';
+import { SELECTORS } from '../../../lib/selectors';
+import { sgp } from '../../../lib/sgp';
+import type { MigrationData, StepId } from '../../../types/migration';
+import { DataPreview } from '../../../content/components';
+
+interface DestinoActionsPanelProps {
+  data: MigrationData;
+  screen: string;
+  isProcessing: React.RefObject<boolean>;
+  isSearchingOnu: boolean;
+  isFullyAutomatic: boolean;
+  currentServiceStatus: string;
+  isNavigatingToTl1: boolean;
+  setIsNavigatingToTl1: (val: boolean) => void;
+  hasSignal: boolean;
+  hasOpticsData: boolean;
+  hasTerminalError: boolean;
+  refreshCountdown: number;
+  provisionCountdown: number;
+  skipResetOnu: boolean;
+
+  updateData: (updates: Partial<MigrationData>) => void;
+  handleActivate: () => void;
+  handleSetFixedIp: () => void;
+  handleSearchOnu: () => void;
+  handleProvision: () => void;
+  handleFinishAndReset: (closeTab?: boolean) => void;
+}
+
+export const DestinoActionsPanel: React.FC<DestinoActionsPanelProps> = ({
+  data,
+  screen,
+  isProcessing,
+  isSearchingOnu,
+  isFullyAutomatic,
+  currentServiceStatus,
+  isNavigatingToTl1,
+  setIsNavigatingToTl1,
+  hasSignal,
+  hasOpticsData,
+  hasTerminalError,
+  refreshCountdown,
+  provisionCountdown,
+  skipResetOnu,
+  updateData,
+  handleActivate,
+  handleSetFixedIp,
+  handleSearchOnu,
+  handleProvision,
+  handleFinishAndReset,
+}) => {
+  const completed = data.completedSteps || [];
+  const isFHTT = (data.serial || '').toUpperCase().startsWith('FHTT');
+  const isNBEL = (data.serial || '').toUpperCase().startsWith('NBEL');
+  const isSensitiveModel = isFHTT || isNBEL;
+  const tl1Done = completed.includes('tl1');
+
+  const showDestinoPanel =
+    (screen === 'destino_servico' || screen === 'destino_servico_info' ||
+      screen === 'destino_ip_add' || screen === 'destino_cliente' ||
+      screen === 'destino_cliente_list' || screen === 'destino_fttx' ||
+      screen === 'destino_onu_tl1') &&
+    (data.status?.startsWith('destino_') || data.status === 'origem_descadastrando') &&
+    !completed.includes('check_online');
+
+  return (
+    <>
+      {/* Tela de Ativação */}
+      {screen === 'destino_status_add' && data.status !== 'idle' && (
+        <div className="sgp-card sgp-card-highlight animate-fade">
+          <div className="sgp-card-title">AÇÃO EM ANDAMENTO</div>
+          <button className="sgp-btn sgp-btn-primary" onClick={handleActivate}>
+            🚀 Executar Ativação no Destino (Automático)
+          </button>
+        </div>
+      )}
+
+      {/* Tela de IP Fixo */}
+      {screen === 'destino_ip_add' && data.ip && !completed.includes('set_fixed_ip') && (
+        <div className="sgp-card sgp-card-highlight animate-fade">
+          <div className="sgp-card-title">AÇÃO EM ANDAMENTO</div>
+          <button
+            disabled={(isProcessing.current || undefined) || completed.includes('set_fixed_ip')}
+            className="sgp-btn sgp-btn-primary"
+            onClick={handleSetFixedIp}
+          >
+            {completed.includes('set_fixed_ip')
+              ? '✅ IP Fixo Salvo!'
+              : isProcessing.current
+                ? '⏳ Salvando...'
+                : `🚀 Setar IP Fixo (${data.ip})`}
+          </button>
+        </div>
+      )}
+
+      {/* Tela de Provisionamento */}
+      {screen === 'destino_auth_onu' && (
+        <div className="sgp-flex-col-gap-8">
+          <div className="sgp-mb-8">
+            <DataPreview data={data} onUpdate={updateData} />
+          </div>
+
+          {!completed.includes('auth_onu') &&
+            ((window as Window & { _auth_fill_triggered?: boolean })._auth_fill_triggered || provisionCountdown > 0) && (
+              <button
+                disabled={provisionCountdown > 0}
+                className={`sgp-btn ${provisionCountdown > 0 ? 'sgp-btn-secondary' : 'sgp-btn-success'} sgp-btn-provision-confirm`}
+                title={provisionCountdown > 0 ? 'Aguarde o temporizador...' : 'Atalho: Alt + Enter'}
+                onClick={() => {
+                  const btn = document.querySelector(SELECTORS.destinoAuth.btnCadastrar) as HTMLElement;
+                  if (btn) {
+                    const newSteps = Array.from(new Set([...completed, 'auth_onu'])) as StepId[];
+                    updateData({ completedSteps: newSteps, status: 'destino_provisionando' });
+                    btn.click();
+                  } else {
+                    toast.error('Botão Cadastrar não encontrado na página.');
+                  }
+                }}
+              >
+                {provisionCountdown > 0
+                  ? <>⏳ Verifique os dados ({provisionCountdown}s)...</>
+                  : <>🛠️ ✅ Confirmar Cadastro (Manual)</>}
+              </button>
+            )}
+
+          {provisionCountdown === 0 && (
+            <button
+              className="sgp-btn sgp-btn-primary"
+              onClick={() => {
+                if (isFullyAutomatic) {
+                  handleProvision();
+                } else {
+                  if (isProcessing.current) return;
+                  isProcessing.current = true;
+                  sgp.fillAuthOnu(data, false).finally(() => { isProcessing.current = false; });
+                }
+              }}
+            >
+              🚀 3. Auto-Preencher Formulário
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Painel de ações do .53 */}
+      {showDestinoPanel && (
+        <div className="sgp-card sgp-action-card-destino">
+          <div className="sgp-card-title">AÇÕES NO .53</div>
+          <div className="sgp-flex-col-gap-8">
+
+            {!completed.includes('find_client_destino') && (
+              <button
+                className="sgp-btn sgp-btn-primary"
+                onClick={() => {
+                  const newSteps = Array.from(new Set([...completed, 'find_client_destino'])) as StepId[];
+                  updateData({ completedSteps: newSteps });
+                  toast.success('Cliente marcado como encontrado!');
+                }}
+              >
+                🛠️ 1. Confirmar: Cliente Encontrado (.53)
+              </button>
+            )}
+
+            {!completed.includes('activate_client') && (
+              <button
+                className="sgp-btn sgp-btn-primary"
+                onClick={() => {
+                  updateData({ status: 'destino_ativando' });
+                  const btn = document.querySelector('a[href*="/status/add/"]');
+                  if (btn) (btn as HTMLElement).click();
+                  else toast.error('Botão de Status (Ativar) não encontrado.');
+                }}
+              >
+                🛠️ 1. Ir para Ativar Cliente (Manual)
+              </button>
+            )}
+
+            {completed.includes('activate_client') && data.ip && !completed.includes('set_fixed_ip') && (
+              <button
+                className="sgp-btn sgp-btn-alert-pulse"
+                onClick={() => {
+                  const hasField = document.querySelector(SELECTORS.destinoIp.ip);
+                  if (hasField) {
+                    handleSetFixedIp();
+                  } else {
+                    const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
+                    window.location.href = url;
+                  }
+                }}
+              >
+                🌐 2. Setar IP Fixo ({data.ip})
+              </button>
+            )}
+
+            {window.location.host.includes('53') &&
+              (currentServiceStatus === 'inativo' || currentServiceStatus === 'desativado') && (
+                <div className="sgp-alert sgp-alert-error animate-pulse sgp-mb-12">
+                  ❌ CLIENTE INATIVO NO .53<br />
+                  Ative o cliente antes de provisionar.
+                </div>
+              )}
+
+            {completed.includes('activate_client') && !completed.includes('auth_onu') && (
+              <button
+                disabled={
+                  isSearchingOnu ||
+                  (window.location.host.includes('53') &&
+                    (currentServiceStatus === 'inativo' || currentServiceStatus === 'desativado'))
+                }
+                className={`sgp-btn sgp-btn-primary ${isSearchingOnu ? 'sgp-btn-loading' : ''}`}
+                onClick={handleSearchOnu}
+              >
+                {isSearchingOnu
+                  ? <><span className="sgp-spin">⚙️</span> Buscando OLT/Serial...</>
+                  : <>🛠️ {data.ip ? '3' : '2'}. Buscar OLT e Serial (Manual)</>}
+              </button>
+            )}
+
+            {/* TL1 / FTTx / FHTT / NBEL */}
+            {(completed.includes('auth_onu') || screen === 'destino_fttx' || screen === 'destino_onu_tl1') &&
+              (!isSensitiveModel || (isFHTT && !skipResetOnu)) && (
+                <>
+                  {screen !== 'destino_fttx' && screen !== 'destino_onu_tl1' && (
+                    <button
+                      className="sgp-btn sgp-btn-success"
+                      onClick={() => {
+                        const tabLink = document.querySelector('a[href*="/detail/"]') as HTMLElement;
+                        if (tabLink) {
+                          tabLink.setAttribute('target', '_self');
+                          tabLink.click();
+                        } else toast.error('Aba FTTx Detalhes não encontrada.');
+                      }}
+                    >
+                      🚀 {data.ip ? '4' : '3'}. Ir para FTTx Detalhes (Reset/Potência)
+                    </button>
+                  )}
+
+                  {screen === 'destino_fttx' && (
+                    <>
+                      <button
+                        disabled={(!hasSignal && !tl1Done) || isNavigatingToTl1}
+                        className={`sgp-btn ${hasSignal || tl1Done ? 'sgp-btn-success' : 'sgp-btn-secondary'} ${isNavigatingToTl1 ? 'sgp-btn-loading' : ''}`}
+                        onClick={() => {
+                          if (isFHTT) {
+                            const resetBtn = document.querySelector(SELECTORS.resetOnu.btnReset) as HTMLElement;
+                            if (resetBtn) {
+                              setIsNavigatingToTl1(true);
+                              resetBtn.setAttribute('target', '_self');
+                              resetBtn.click();
+                            } else toast.error('Botão Reset ONU não encontrado.');
+                          } else {
+                            const tl1Btn = document.querySelector('a[href*="/tl1/cmd/"]') as HTMLElement;
+                            if (tl1Btn) {
+                              setIsNavigatingToTl1(true);
+                              tl1Btn.setAttribute('target', '_self');
+                              tl1Btn.click();
+                            } else toast.error('Botão do Terminal TL1 não encontrado.');
+                          }
+                        }}
+                      >
+                        {isNavigatingToTl1
+                          ? <><span className="sgp-spin">⚙️</span> {isFHTT ? 'Resetando ONU...' : 'Abrindo Terminal...'}</>
+                          : hasSignal || tl1Done
+                            ? (isFHTT ? '🚀 4. Resetar ONU (FHTT)' : '🚀 4. Ir para Terminal TL1')
+                            : '⏳ 4. Aguardando Potência...'}
+                      </button>
+
+                      {!hasSignal && !tl1Done && (
+                        <button
+                          disabled={refreshCountdown > 0}
+                          className={`sgp-btn ${refreshCountdown > 0 ? 'sgp-btn-secondary' : 'sgp-btn-refresh-page'}`}
+                          onClick={() => window.location.reload()}
+                        >
+                          {refreshCountdown > 0
+                            ? `⏳ Aguardando p/ Recarregar (${refreshCountdown}s)`
+                            : '🔄 Recarregar Página'}
+                        </button>
+                      )}
+                    </>
+                  )}
+
+                  {screen === 'destino_onu_tl1' && (
+                    <div className="sgp-flex-col-gap-8">
+                      {hasOpticsData && (
+                        <div className={`sgp-feedback-banner ${hasTerminalError ? 'sgp-feedback-error' : 'sgp-feedback-success'}`}>
+                          {hasTerminalError
+                            ? <>⚠️ Parece que não funcionou (Erro detectado) EM FASE DE TESTES</>
+                            : <>✅ Parece que tá tudo OK (Comando processado) EM FASE DE TESTES</>}
+                        </div>
+                      )}
+
+                      {!hasOpticsData && (
+                        <div className="sgp-terminal-waiting-banner">
+                          ⏳ Aguardando retorno do terminal...
+                        </div>
+                      )}
+
+                      <button
+                        className="sgp-btn sgp-btn-success sgp-btn-medium"
+                        onClick={() => {
+                          if (data.servicoIdDestino) {
+                            window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=1`;
+                          } else {
+                            window.history.back();
+                          }
+                        }}
+                      >
+                        ✅ TL1 Enviado / Voltar p/ Contrato
+                      </button>
+
+                      <button
+                        className="sgp-btn sgp-btn-error"
+                        onClick={() => {
+                          const btnPrincipal = (
+                            document.querySelector('button[type="submit"]') ||
+                            document.querySelector('input[type="submit"]') ||
+                            Array.from(document.querySelectorAll('button, a.button')).find(el =>
+                              el.textContent?.toLowerCase().includes('consultar') ||
+                              el.textContent?.toLowerCase().includes('enviar') ||
+                              el.textContent?.toLowerCase().includes('executar')
+                            )
+                          ) as HTMLElement | null;
+
+                          if (btnPrincipal) {
+                            toast.info('Enviando comando TL1...');
+                            btnPrincipal.click();
+                          } else {
+                            toast.info('Atualizando página do terminal...');
+                            window.location.reload();
+                          }
+                        }}
+                      >
+                        🔄 5. Tentar Novamente / Atualizar Terminal
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+          </div>
+        </div>
+      )}
+
+      {/* Vigia Online */}
+      {(screen === 'destino_servico' || screen === 'destino_servico_info') &&
+        completed.includes('auth_onu') && !completed.includes('check_online') && (
+          <div className="sgp-card sgp-card-vigia animate-fade">
+            <div className="sgp-card-title">🔍 VIGIA ONLINE</div>
+            <div className="sgp-vigia-text">
+              <div className="sgp-vigia-status-row">
+                <span className="sgp-spin">📡</span> <b>Monitorando conexão...</b>
+              </div>
+              <p className="sgp-vigia-paragraph">
+                Aguardando o SGP detectar o cliente como <b className="sgp-success">ATIVO</b> ou{' '}
+                <b className="sgp-success">EM USO</b> no destino.
+              </p>
+              <p className="sgp-vigia-hint">
+                💡 O botão de <b>Finalizar</b> aparecerá automaticamente assim que o sinal for detectado.
+              </p>
+            </div>
+          </div>
+        )}
+
+      {/* Seção de Finalização */}
+      {completed.includes('check_online') && (
+        <div className="sgp-finish-section">
+          {data.ip && !completed.includes('set_fixed_ip') && (
+            <div className="sgp-card sgp-card-ip-alert animate-fade">
+              <div className="sgp-card-title">⚠️ IP FIXO DETECTADO</div>
+              <div className="sgp-ip-alert-desc">
+                O cliente possui o IP fixo: <b style={{ color: '#fff' }}>{data.ip}</b>.<br />
+                Não esqueça de vinculá-lo no destino!
+              </div>
+              <button
+                className="sgp-btn sgp-btn-alert-pulse"
+                onClick={() => {
+                  const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
+                  window.location.href = url;
+                }}
+              >
+                🌐 Adicionar IP Fixo no .53
+              </button>
+            </div>
+          )}
+
+          <button
+            className="sgp-btn sgp-btn-success sgp-finish-pulse sgp-btn-large"
+            onClick={() => handleFinishAndReset(true)}
+          >
+            ✨ Finalizar Migração ✨
+          </button>
+        </div>
+      )}
+    </>
+  );
+};
+
+export default DestinoActionsPanel;

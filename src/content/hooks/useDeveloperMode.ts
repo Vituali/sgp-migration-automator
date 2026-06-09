@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { storage } from '../../lib/storage';
+import { storage, type UiSettings } from '../../lib/storage';
 import { toast } from '../../lib/toast';
 
 export function useDeveloperMode() {
@@ -8,12 +8,11 @@ export function useDeveloperMode() {
 
   useEffect(() => {
     let isMounted = true;
-    async function loadSettings() {
-      const saved = await storage.getUiSettings();
-      if (isMounted) {
-        setIsDeveloperMode(!!saved.isDeveloperMode);
-      }
-    }
+
+    const loadSettings = async () => {
+      const settings = await storage.getUiSettings();
+      if (isMounted) setIsDeveloperMode(!!settings.isDeveloperMode);
+    };
     loadSettings();
 
     const handleStorageChange = (
@@ -22,7 +21,7 @@ export function useDeveloperMode() {
     ) => {
       if (areaName !== 'local') return;
       if (changes['sgp_ui_settings']) {
-        const nextUi = changes['sgp_ui_settings'].newValue as any;
+        const nextUi = changes['sgp_ui_settings'].newValue as UiSettings;
         if (nextUi && isMounted) {
           setIsDeveloperMode(!!nextUi.isDeveloperMode);
         }

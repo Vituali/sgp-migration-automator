@@ -240,7 +240,8 @@ export const storage = {
     contractToTaskMap?: Record<string, string> // Novo: Mapeia ID de contrato para um ID único de tarefa
   } | null> => {
     const result = await chrome.storage.local.get('sgp_migration_queue');
-    return (result['sgp_migration_queue'] as any) || null;
+    const data = result['sgp_migration_queue'] as { queue: string[]; index: number; statuses?: Record<string, string>; tabAssignments?: Record<number, string>; contractToTaskMap?: Record<string, string> } | undefined;
+    return data || null;
   },
 
   setGlobalQueue: async (

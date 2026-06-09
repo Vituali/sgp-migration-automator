@@ -1,14 +1,15 @@
 :root {
-  --sgp-bg: #0b0b10;
-  --sgp-surface: #181825;
-  --sgp-surface-bright: #1e1e2e;
-  --sgp-accent: #89b4fa;
-  --sgp-success: #a6e3a1;
-  --sgp-error: #f38ba8;
-  --sgp-text: #cdd6f4;
-  --sgp-text-muted: #a6adc8;
-  --sgp-border: rgba(49, 50, 68, 0.7);
-  --sgp-glow: rgba(137, 180, 250, 0.3);
+  --sgp-bg: hsl(224, 28%, 8%);
+  --sgp-surface: hsl(224, 28%, 14%);
+  --sgp-surface-bright: hsl(224, 28%, 18%);
+  --sgp-accent: hsl(250, 90%, 68%);
+  --sgp-accent-secondary: hsl(325, 85%, 62%);
+  --sgp-success: hsl(148, 78%, 52%);
+  --sgp-error: hsl(355, 85%, 62%);
+  --sgp-text: hsl(210, 40%, 96%);
+  --sgp-text-muted: hsl(215, 18%, 62%);
+  --sgp-border: hsla(215, 20%, 70%, 0.12);
+  --sgp-glow: hsla(250, 90%, 68%, 0.35);
 }
 
 body {
@@ -16,10 +17,13 @@ body {
   padding: 0;
   width: 320px;
   background-color: var(--sgp-bg);
-  background-image: radial-gradient(circle at 50% 0%, rgba(137, 180, 250, 0.05) 0%, transparent 70%);
+  background-image: radial-gradient(circle at 50% 0%, hsla(250, 85%, 65%, 0.06) 0%, transparent 70%);
   color: var(--sgp-text);
-  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.6;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .popup-container {
@@ -39,10 +43,10 @@ body {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 800;
-  background: linear-gradient(135deg, #89b4fa, #b4befe);
+  background: linear-gradient(135deg, var(--sgp-accent) 30%, var(--sgp-accent-secondary) 100%);
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .setting-group {
@@ -68,8 +72,9 @@ body {
 }
 
 .setting-control:focus-within, .setting-control:hover {
-  border-color: rgba(137, 180, 250, 0.4);
+  border-color: hsla(250, 85%, 65%, 0.35);
   background: var(--sgp-surface-bright);
+  box-shadow: 0 0 0 1px var(--sgp-accent-soft);
 }
 
 input[type="range"] {
@@ -109,10 +114,14 @@ input[type="range"] {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #313244;
+  background-color: hsl(215, 15%, 25%);
   transition: .4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
   border-radius: 26px;
   border: 1px solid var(--sgp-border);
+}
+
+input:focus-visible + .slider {
+  box-shadow: 0 0 0 3px var(--sgp-border-focus);
 }
 
 .slider:before {
@@ -129,9 +138,9 @@ input[type="range"] {
 }
 
 input:checked + .slider {
-  background: linear-gradient(135deg, #89b4fa, #74c7ec);
+  background: linear-gradient(135deg, var(--sgp-accent), hsl(260, 80%, 60%));
   border-color: transparent;
-  box-shadow: 0 0 15px rgba(137, 180, 250, 0.3);
+  box-shadow: 0 0 15px var(--sgp-glow);
 }
 
 input:checked + .slider:before {
@@ -168,8 +177,8 @@ input:checked + .switch.small .slider:before {
 }
 
 input:checked + .switch.small .slider {
-  background: linear-gradient(135deg, var(--sgp-error), #eba0ac);
-  box-shadow: 0 0 15px rgba(243, 139, 168, 0.3);
+  background: linear-gradient(135deg, var(--sgp-error), hsl(330, 75%, 55%));
+  box-shadow: 0 0 15px hsla(0, 80%, 60%, 0.3);
 }
 
 .version-footer {

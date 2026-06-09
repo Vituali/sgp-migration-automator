@@ -58,7 +58,7 @@ export const useServicos = () => {
 
       // Caso 1: Estamos na tela de adicionar o serviço genérico
       if (screen === 'destino_servico_generico_add') {
-        if ((window as any)._servico_filled) return;
+        if (window._servico_filled) return;
 
         const currentActive = data.activeService;
         if (!currentActive) {
@@ -69,7 +69,7 @@ export const useServicos = () => {
         // Aguarda um pequeno momento para o Select2 estar pronto
         await new Promise(r => setTimeout(r, 600));
 
-        (window as any)._servico_filled = true;
+        window._servico_filled = true;
         const success = setSelect2Service(currentActive);
 
         if (success) {
@@ -105,8 +105,8 @@ export const useServicos = () => {
       // Caso 2: Não estamos na tela de adicionar, mas a automação estava ativa e acabamos de submeter o formulário com sucesso!
       // Isso indica que o formulário foi enviado e fomos redirecionados de volta!
       else if (data.activeService && data.isServiceFormSubmitted) {
-        if ((window as any)._servico_processed) return;
-        (window as any)._servico_processed = true;
+        if (window._servico_processed) return;
+        window._servico_processed = true;
 
         const completedService = data.activeService;
         const remainingQueue = data.servicesQueue.filter(item => item !== completedService);

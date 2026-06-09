@@ -75,7 +75,7 @@ export async function clickOrSimulate(el: HTMLElement | HTMLInputElement | null,
     return;
   }
 
-  const href = (el as any).href || "";
+  const href = (el as HTMLAnchorElement).href || "";
   const hasOnclick = el.hasAttribute('onclick');
 
   // Medição de latência do clique para diagnóstico
@@ -135,7 +135,7 @@ export const sgp = {
       window.dispatchEvent(new CustomEvent('SGP_CLICK_ELEMENT', { detail: { selector } }));
       return;
     }
-    return clickOrSimulate(el as any, "Clique Manual/Automático", selector);
+    return clickOrSimulate(el, "Clique Manual/Automático", selector);
   },
 
   // --- COLETA (ORIGEM .35) ---
@@ -273,7 +273,9 @@ export const sgp = {
     if (serialInput?.value) data.serial = serialInput.value;
 
     // Coleta WiFi básica
-    const fields = {
+    type WifiKey = keyof Pick<MigrationData, 'wifiSsid' | 'wifiPassword' | 'wifiSsid5' | 'wifiPassword5' | 'wifiChannel' | 'wifiChannel5'>;
+
+    const fields: Record<WifiKey, string> = {
       wifiSsid: SELECTORS.origem.wifiSsid,
       wifiPassword: SELECTORS.origem.wifiPassword,
       wifiSsid5: SELECTORS.origem.wifiSsid5,
@@ -287,7 +289,7 @@ export const sgp = {
       if (el?.value) {
         const val = el.value.trim().toLowerCase();
         if (val !== "" && val !== "auto") {
-          (data as any)[key] = el.value;
+          data[key as WifiKey] = el.value;
         }
       }
     }
@@ -674,8 +676,8 @@ export const sgp = {
   },
 
   fillAuthOnu: async (data: MigrationData, autoSubmit = true) => {
-    if ((window as any)._sgp_auth_filling) return;
-    (window as any)._sgp_auth_filling = true;
+    if (window._sgp_auth_filling) return;
+    window._sgp_auth_filling = true;
 
     console.log("[SGP] Iniciando preenchimento do formulário de provisionamento...");
 
@@ -773,7 +775,7 @@ export const sgp = {
         const errorMsg = document.querySelector(".alert-error, .alert-danger, .errorlist")?.textContent;
         if (errorMsg) {
           console.error("[SGP] Erro detectado no formulário:", errorMsg);
-          delete (window as any)._sgp_auth_filling;
+          delete window._sgp_auth_filling;
           return;
         }
 
@@ -790,7 +792,7 @@ export const sgp = {
             console.log("[SGP] Modo manual: Formulário preenchido, aguardando clique do usuário.");
           }
         }
-        delete (window as any)._sgp_auth_filling;
+        delete window._sgp_auth_filling;
         resolve();
       }, submitDelay);
     });
@@ -849,14 +851,20 @@ export const sgp = {
     const input = document.querySelector("#id_clientebusca") as HTMLInputElement;
     const select = document.querySelector("#id_clientebuscatipo") as HTMLSelectElement;
 
-    // Se estiver no .35 e não achou os campos, tenta de novo algumas vezes (pode estar carregando via AJAX)
     if (!input && retry < 8 && window.location.host.includes("35")) {
-      // Se nem estamos na página de serviços e não encontramos o input, redireciona de primeira!
+      // Se estiver na página de DETALHE do contrato (ex: /internet/12345/), não tem campo de busca. Redireciona já!
+      if (window.location.pathname.match(/\/internet\/\d+\//)) {
+        console.log(`[SGP] Estamos no detalhe do contrato. Redirecionando para buscar: ${contractId}`);
+        window.location.href = `/admin/servicos/internet/?ext_search_login=${contractId}`;
+        return;
+      }
+      // Se nem estamos na página de serviços, redireciona de primeira!
       if (!window.location.pathname.includes("/admin/servicos/internet/")) {
         console.log(`[SGP] Não estamos na página de serviços. Redirecionando para buscar contrato: ${contractId}`);
         window.location.href = `/admin/servicos/internet/?ext_search_login=${contractId}`;
         return;
       }
+      // Estamos na list page (tem campo de busca), mas pode estar carregando via AJAX
       console.log(`[SGP] Buscador não encontrado. Tentando novamente em 400ms... (${retry + 1}/8)`);
       setTimeout(() => sgp.autoSearchContract(contractId, retry + 1), 400);
       return;

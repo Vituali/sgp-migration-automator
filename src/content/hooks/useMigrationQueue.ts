@@ -39,7 +39,7 @@ export function useMigrationQueue({ updateData, initialData, isProcessing }: Use
     ) => {
       if (areaName !== 'local') return;
       if (changes['sgp_migration_queue']) {
-        const nextQueue = changes['sgp_migration_queue'].newValue as any;
+        const nextQueue = changes['sgp_migration_queue'].newValue as { queue: string[]; index: number; statuses?: Record<string, string>; tabAssignments?: Record<number, string> } | undefined;
         if (isMounted) {
           if (nextQueue) {
             setQueue(nextQueue.queue);

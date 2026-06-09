@@ -1,0 +1,198 @@
+# 🛰️ Nexus SGP — Cursor AI Rules
+
+## Visão Geral do Projeto
+Extensão Chrome (Manifest V3) para automatizar a migração de clientes entre servidores SGP.
+Tecnologias: React 19 + TypeScript + Vite + CRXJS + Chrome Storage API + Vanilla CSS.
+
+---
+
+## 🏛️ Arquitetura
+
+```
+src/
+├── content/               # Content script (Sidebar injetada no SGP)
+│   ├── Sidebar.tsx        # Componente raiz — MÁXIMO 300 LINHAS
+│   ├── sidebar.css        # Único arquivo de estilos — NÃO use estilos inline
+│   ├── components/        # Componentes de UI reutilizáveis
+│   └── hooks/             # Custom hooks (lógica de estado e automação)
+│       ├── useDeveloperMode.ts
+│       ├── useMigrationQueue.ts
+│       ├── useMigrationAutomation.ts
+│       └── usePollingLoop.ts  # Loop de monitoramento (polling 500ms)
+├── modules/               # Módulos de fluxo por modo de trabalho
+│   ├── comodato/          # ComodatoModule.tsx + components/ + hooks/
+│   ├── migracao/          # MigrationModule.tsx + components/ + hooks/
+│   └── servicos/          # ServicosModule.tsx + hooks/ + utils/
+├── lib/                   # Utilitários de baixo nível
+│   ├── constants.ts       # Constantes compartilhadas (ex: INITIAL_DATA)
+│   ├── sgp.ts             # Automações de DOM do SGP
+│   ├── storage.ts         # Chrome Storage API wrapper
+│   ├── selectors.ts       # Seletores CSS do SGP
+│   ├── detect.ts          # Detecção de tela atual
+│   ├── domHelpers.ts      # Helpers de DOM
+│   ├── toast.ts           # Sistema de notificações
+│   └── notifications.ts   # Sons de notificação
+├── types/                 # Interfaces e tipos TypeScript
+│   ├── migration.ts       # MigrationData, StepId, MigrationStatus
+│   └── servicos.ts        # ServicosData
+└── vite-env.d.ts          # Declarações globais (window.*)
+```
+
+---
+
+## 📏 Regras de Tamanho de Arquivo
+
+- **Componentes React**: MÁXIMO **300 linhas**. Se crescer além disso, extraia subcomponentes ou hooks.
+- **Custom Hooks**: MÁXIMO **400 linhas**
+- **Arquivos de lib**: MÁXIMO **600 linhas** por arquivo
+
+---
+
+## 🔒 TypeScript — Regras Estritas
+
+```typescript
+// ❌ NUNCA use 'any'
+const x: any = value;
+
+// ✅ Use 'unknown' com type guards
+const x: unknown = value;
+if (typeof x === 'string') { ... }
+
+// ❌ NUNCA use type assertion inseguro
+(ref as any).current = true;
+
+// ✅ Use tipagem correta
+const ref: React.MutableRefObject<boolean>;
+ref.current = true;
+
+// ✅ Use utility types
+type PartialData = Partial<MigrationData>;
+type DataKeys = Pick<MigrationData, 'loginOriginal' | 'serial'>;
+```
+
+### Discriminated Unions para Mensagens Chrome
+```typescript
+type ChromeMessage =
+  | { type: 'GET_TAB_ID' }
+  | { type: 'OPEN_TAB'; url: string; data: MigrationData }
+  | { type: 'CLOSE_TAB' }
+  | { type: 'COUNT_ACTIVE_TABS' };
+```
+
+---
+
+## 🎨 Estilos — Regras de CSS
+
+```tsx
+// ❌ NUNCA use estilos inline em novos componentes
+<div style={{ display: 'flex', gap: '8px' }}>
+
+// ✅ SEMPRE use classes do sidebar.css
+<div className="sgp-flex-row-gap-8">
+```
+
+**Paleta de cores (Catppuccin Mocha):**
+```css
+--sgp-bg-base: #1e1e2e;
+--sgp-bg-mantle: #181825;
+--sgp-accent: #89b4fa;
+--sgp-success: #a6e3a1;
+--sgp-warning: #f9e2af;
+--sgp-error: #f38ba8;
+--sgp-text: #cdd6f4;
+--sgp-text-muted: #a6adc8;
+```
+
+---
+
+## ⚡ Arquitetura Chrome Extension (Manifest V3)
+
+### Regras Críticas
+1. **Content scripts NUNCA** fazem chamadas de rede diretas — usar `chrome.runtime.sendMessage`
+2. **Background service worker** usa apenas `fetch` (REST), NUNCA Firebase SDK
+3. **XSS**: Nunca usar `.innerHTML` — usar `.textContent` ou `createElement()`
+4. **Memory**: Listeners dinâmicos (`addEventListener`) DEVEM ser limpos no cleanup
+
+### Mensagens Seguras
+```typescript
+// ✅ Sempre validar origem em listeners
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!sender.tab?.id) return; // Valida que veio de uma tab
+  // ...
+});
+```
+
+---
+
+## 🛡️ Segurança
+
+### A. Prototype Pollution
+```typescript
+// ❌ NUNCA acesse objetos com input dinâmico
+const value = OBJECT[userInput];
+
+// ✅ Use switch/map estáticos
+function getLabel(key: string): string {
+  switch (key) {
+    case 'migration': return 'Migração';
+    case 'comodato': return 'Comodato';
+    default: return key;
+  }
+}
+```
+
+### B. Path Traversal
+```typescript
+// ❌ NUNCA construa paths dinamicamente
+const path = `/${userInput}/file.json`;
+
+// ✅ Use constantes
+const ALLOWED_PATHS = { config: '/config.json' } as const;
+```
+
+---
+
+## 🔄 Padrões de Automação
+
+### Loop de Polling
+- O loop de 500ms está em `src/content/hooks/usePollingLoop.ts`
+- Usa `isProcessing.current` (ref) para travas — NÃO use estado React para travas
+- Sempre resete `isProcessing.current = false` no `finally` de operações assíncronas
+
+### Guards no Loop
+```typescript
+// ✅ Padrão de guard clause no polling
+if (!isMasterEnabled || !isEnabled || !isReady) return;
+if (data.status === 'idle' && activeScreen === 'other') return;
+if (isProcessing.current) return;
+```
+
+### Propriedades de Window
+Todas as propriedades temporárias do `window` são declaradas em `src/vite-env.d.ts`.
+Use `delete window._prop` para limpeza.
+
+---
+
+## 🧩 Componentes Reutilizáveis
+
+Imports de componentes:
+```typescript
+import { StepList, DataPreview, WorkPace, SidebarHistory, ContractSearch, SharedQueuePanel } from '../../content/components';
+```
+
+INITIAL_DATA compartilhado:
+```typescript
+import { INITIAL_DATA } from '../../lib/constants';
+```
+
+---
+
+## 📋 Checklist de PR/Review
+
+- [ ] Componente abaixo de 300 linhas?
+- [ ] Sem `any` no TypeScript?
+- [ ] Sem estilos inline JSX (exceto variáveis CSS dinâmicas)?
+- [ ] Listeners limpos no cleanup (`return () => removeListener(...)`)?
+- [ ] `isProcessing.current` resetado em todos os caminhos?
+- [ ] Sem `innerHTML` (usar `textContent` ou DOM API)?
+- [ ] `npm run build` passa sem erros?

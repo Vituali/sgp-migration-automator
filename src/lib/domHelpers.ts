@@ -5,7 +5,7 @@ export type ServiceIssue = 'offline' | 'migrated' | null;
 export const getServiceIssue = (root: Element | Document | null): ServiceIssue => {
   if (!root) return null;
   
-  const text = (root as any).innerText?.toLowerCase() || root.textContent?.toLowerCase() || "";
+  const text = root.textContent?.toLowerCase() || "";
   
   // Check for indicators of already migrated
   if (text.includes("migracao sgp") || text.includes("migração sgp")) {
@@ -47,7 +47,7 @@ export const getTextDeep = (root: Node): string => {
   if (root.nodeType === Node.ELEMENT_NODE) {
     const el = root as HTMLElement;
     if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return "";
-    text += " " + (el.innerText || "") + " " + ((el as any).value || "");
+    text += " " + (el.innerText || "") + " " + ((el as HTMLInputElement).value || "");
     if (el.shadowRoot) text += " " + getTextDeep(el.shadowRoot);
   }
   for (const child of Array.from(root.childNodes)) {
@@ -266,7 +266,7 @@ export const isCorrectTab = (data: MigrationData): boolean => {
       data.contratoIdDestino === idInUrl ||
       calculatedContractId1 === idInUrl ||
       calculatedClientId === idInUrl ||
-      (data as any).onuIdOrigem === idInUrl;
+      data.onuIdOrigem === idInUrl;
 
     if (isKnownId) return true;
 

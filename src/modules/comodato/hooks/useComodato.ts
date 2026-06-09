@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
-import { storage } from '../../../lib/storage';
+import { storage, type UiSettings } from '../../../lib/storage';
 import { toast } from '../../../lib/toast';
 import { sgp } from '../../../lib/sgp';
+import type { MigrationData } from '../../../types/migration';
 import { fillComodatoForm, saveComodatoForm, waitForElement, getDocument } from '../utils/comodatoDomHelpers';
 
 export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode: 'menu' | 'migration' | 'comodato') => void) => {
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [isAutomating, setIsAutomating] = useState(false);
-  const [uiSettings, setUiSettings] = useState<any>(null);
+  const [uiSettings, setUiSettings] = useState<UiSettings | null>(null);
   const [collectedData, setCollectedData] = useState<any>(dataState);
   const [lastActiveKey, setLastActiveKey] = useState('');
   const [suggestedEquipment, setSuggestedEquipment] = useState<{ id: string; label: string; serial?: string } | null>(null);
@@ -85,7 +86,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
       if (areaName !== 'local' || !isMounted) return;
 
       if (changes['sgp_ui_settings']) {
-        const nextUi = changes['sgp_ui_settings'].newValue as any;
+        const nextUi = changes['sgp_ui_settings'].newValue as UiSettings;
         if (nextUi) {
           setUiSettings(nextUi);
           if (nextUi.comodatoOption) setSelectedOption(nextUi.comodatoOption);
@@ -189,7 +190,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
                   ...currentData,
                   suggestedEquipment: suggested
                 };
-                await storage.setMigrationData(updated as any);
+                await storage.setMigrationData(updated as MigrationData);
                 setCollectedData(updated);
                 setSuggestedEquipment(suggested);
                 console.log("[Comodato] Detectado e atualizado roteador ativo direto do DOM da aba Vendas:", labelRoteador);
@@ -246,7 +247,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
               ...collected,
               contratoIdOrigem: collected.contratoIdOrigem || activeContractId || collectedData.contratoIdOrigem,
             };
-            await storage.setMigrationData(updated as any);
+            await storage.setMigrationData(updated as MigrationData);
             setCollectedData(updated);
           }
         }).catch(err => console.error("Erro na auto-coleta de comodato:", err));
@@ -365,7 +366,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
           ...currentData,
           hasSearchedSuggestion: true
         };
-        await storage.setMigrationData(updated as any);
+        await storage.setMigrationData(updated as MigrationData);
         setCollectedData(updated);
       }
       return;
@@ -377,7 +378,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
         ...collectedData,
         loginOriginal: activeLogin
       };
-      await storage.setMigrationData(updated as any);
+      await storage.setMigrationData(updated as MigrationData);
       setCollectedData(updated);
       console.log("[Comodato Log] Salvo loginOriginal no storage:", activeLogin);
     }
@@ -511,7 +512,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
                     loginOriginal: activeLogin || currentData?.loginOriginal,
                     suggestedEquipment: suggested
                   };
-                  await storage.setMigrationData(updated as any);
+                  await storage.setMigrationData(updated as MigrationData);
                   setCollectedData(updated);
                   console.log("[Comodato Log] Salvo suggestedEquipment no storage:", suggested);
 
@@ -542,7 +543,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
         suggestedEquipment: suggestedEquipmentFound || currentData?.suggestedEquipment || null,
         hasSearchedSuggestion: true
       };
-      await storage.setMigrationData(updated as any);
+      await storage.setMigrationData(updated as MigrationData);
       setCollectedData(updated);
       console.log("[Comodato Log] Análise automática finalizada e salva no storage.");
     }
@@ -633,9 +634,9 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
         }
 
         const btnCadastrar = document.querySelector('a.button.green.kitinstalacao_choice') as HTMLElement;
-        if (btnCadastrar && !(window as any)._kit_choice_clicked) {
-          console.log("[Comodato] Iniciando novo cadastro...");
-          (window as any)._kit_choice_clicked = true;
+        if (btnCadastrar && !window._kit_choice_clicked) {
+
+          window._kit_choice_clicked = true;
           setIsAutomating(true);
           btnCadastrar.click();
         }
@@ -656,7 +657,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
           });
         }
 
-        if ((window as any)._comodato_filled) return;
+        if (window._comodato_filled) return;
 
         console.log("[Comodato] Tela de cadastro detectada. Monitorando carregamento das opções...");
         setIsAutomating(true);
@@ -691,7 +692,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
 
             if (!hasExpectedName && (docText.includes("ADICIONAR COMODATO") || docText.includes("COMODATO"))) {
               clearInterval(checkInterval);
-              (window as any)._comodato_filled = true;
+              window._comodato_filled = true;
               console.error(`[Comodato Segurança] BLOQUEIO DE SEGURANÇA: Nome do cliente "${expectedName}" não foi encontrado na página!`);
               toast.error(`BLOQUEIO DE SEGURANÇA: Esta página pertence a outro cliente! Esperado: ${expectedName}`, 15000);
               setIsAutomating(false);
@@ -715,13 +716,13 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
 
           if (isReady) {
             clearInterval(checkInterval);
-            (window as any)._comodato_filled = true;
+            window._comodato_filled = true;
             console.log(`[Comodato] Formulário carregado e opções disponíveis em ${Date.now() - startCheck}ms. Preenchendo...`);
             handleFillComodato();
           } else if (Date.now() - startCheck > 10000) {
             // Timeout de segurança após 10 segundos
             clearInterval(checkInterval);
-            (window as any)._comodato_filled = true;
+            window._comodato_filled = true;
             console.warn("[Comodato] Timeout aguardando opções. Tentando preenchimento direto...");
             handleFillComodato();
           }
@@ -788,7 +789,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
       ...collected,
       status: 'idle' as const, 
     };
-    await storage.setMigrationData(comodatoData as any);
+    await storage.setMigrationData(comodatoData as MigrationData);
 
     if (!collected.documentoCliente && !collected.loginOriginal) {
       toast.error('Não foi possível identificar o documento ou login do cliente.');
@@ -879,7 +880,7 @@ export const useComodato = (dataState: any, screen: string, _setWorkMode: (mode:
     const current = await storage.getMigrationData();
     if (current) {
       const updated = { ...current, isSaidaClicked: true };
-      await storage.setMigrationData(updated as any);
+      await storage.setMigrationData(updated as MigrationData);
       setCollectedData(updated);
     }
 
