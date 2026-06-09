@@ -235,7 +235,10 @@ export const MigrationModule: React.FC<MigrationModuleProps> = (props) => {
                 handleClearQueue={handleClearQueue}
                 handleNextInQueue={handleNextInQueue}
                 onPlayQueueItem={async (currentId) => {
+                  isProcessing.current = true;
+                  const safetyTimer = setTimeout(() => { isProcessing.current = false; }, 10000);
                   await updateData({ ...INITIAL_DATA, searchContractId: currentId });
+                  clearTimeout(safetyTimer);
                   sgp.autoSearchContract(currentId);
                 }}
               />
@@ -376,7 +379,10 @@ export const MigrationModule: React.FC<MigrationModuleProps> = (props) => {
             handleClearQueue={handleClearQueue}
             handleNextInQueue={handleNextInQueue}
             onPlayQueueItem={async (currentId) => {
+              isProcessing.current = true;
+              const safetyTimer = setTimeout(() => { isProcessing.current = false; }, 10000);
               await updateData({ ...INITIAL_DATA, searchContractId: currentId });
+              clearTimeout(safetyTimer);
               sgp.autoSearchContract(currentId);
             }}
           />
