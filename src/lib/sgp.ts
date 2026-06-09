@@ -855,17 +855,6 @@ export const sgp = {
       // Se estiver na página de DETALHE do contrato (ex: /internet/12345/), não tem campo de busca. Redireciona já!
       if (window.location.pathname.match(/\/internet\/\d+\//)) {
         console.log(`[SGP] Estamos no detalhe do contrato. Redirecionando para buscar: ${contractId}`);
-<<<<<<< Updated upstream
-        window.location.href = `/admin/servicos/internet/list/?id=${contractId}&botao_consulta=Consultar&ext_auto_enter=true`;
-        return;
-      }
-      // Se nem estamos na página de serviços, redireciona de primeira!
-      if (!window.location.pathname.includes("/admin/servicos/internet/")) {
-        console.log(`[SGP] Não estamos na página de serviços. Redirecionando para buscar contrato: ${contractId}`);
-        window.location.href = `/admin/servicos/internet/list/?id=${contractId}&botao_consulta=Consultar&ext_auto_enter=true`;
-        return;
-      }
-=======
         window.location.href = `/admin/servicos/internet/?ext_search_login=${contractId}`;
         return;
       }
@@ -875,7 +864,6 @@ export const sgp = {
         window.location.href = `/admin/servicos/internet/?ext_search_login=${contractId}`;
         return;
       }
->>>>>>> Stashed changes
       // Estamos na list page (tem campo de busca), mas pode estar carregando via AJAX
       console.log(`[SGP] Buscador não encontrado. Tentando novamente em 400ms... (${retry + 1}/8)`);
       setTimeout(() => sgp.autoSearchContract(contractId, retry + 1), 400);

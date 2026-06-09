@@ -357,26 +357,33 @@ export function usePollingLoop({
           }
 
           if (detailLinks.length === 1) {
-            const row = detailLinks[0].closest('tr');
-            const issue = getServiceIssue(row);
-            const steps = (data.completedSteps || []).length;
-            if (issue && data.status === 'idle' && steps === 0) {
-              if (!window._offline_warned_list) {
-                const isMig = issue === 'migrated';
-                window._offline_warned_list = true;
-                const statusStr = isMig ? 'já migrado (skipado)' : 'offline (skipado)';
-                if (searchId) await updateQueueStatus(searchId, statusStr);
-                if (autoSkipOfflineAndMigrated && isFullyAutomatic && queue && queueIndex < queue.length - 1) {
-                  toast.info(isMig ? 'Pulando cliente já migrado...' : 'Pulando cliente offline na fila...', 2000);
-                  setTimeout(handleNextInQueue, 1500);
-                } else {
-                  toast.warning(isMig ? 'Cliente único encontrado, mas já está MIGRADO.' : 'Cliente único encontrado, mas está OFFLINE.');
+            const linkHref = detailLinks[0].getAttribute('href') || '';
+            const linkMatch = linkHref.match(/\/internet\/(\d+)\//);
+            const linkContractId = linkMatch?.[1];
+
+            // Só auto-entra se o resultado bater com o searchId (evita clicar em resultado de busca antiga)
+            if (!searchId || (linkContractId && linkContractId === String(searchId))) {
+              const row = detailLinks[0].closest('tr');
+              const issue = getServiceIssue(row);
+              const steps = (data.completedSteps || []).length;
+              if (issue && data.status === 'idle' && steps === 0) {
+                if (!window._offline_warned_list) {
+                  const isMig = issue === 'migrated';
+                  window._offline_warned_list = true;
+                  const statusStr = isMig ? 'já migrado (skipado)' : 'offline (skipado)';
+                  if (searchId) await updateQueueStatus(searchId, statusStr);
+                  if (autoSkipOfflineAndMigrated && isFullyAutomatic && queue && queueIndex < queue.length - 1) {
+                    toast.info(isMig ? 'Pulando cliente já migrado...' : 'Pulando cliente offline na fila...', 2000);
+                    setTimeout(handleNextInQueue, 1500);
+                  } else {
+                    toast.warning(isMig ? 'Cliente único encontrado, mas já está MIGRADO.' : 'Cliente único encontrado, mas está OFFLINE.');
+                  }
                 }
+              } else {
+                isProcessing.current = true;
+                detailLinks[0].click();
+                return;
               }
-            } else {
-              isProcessing.current = true;
-              detailLinks[0].click();
-              return;
             }
           } else if (detailLinks.length > 1 && searchId) {
             const exactMatch = detailLinks.find(l => l.getAttribute('href')?.includes(`/${searchId}/`));
@@ -466,7 +473,6 @@ export function usePollingLoop({
                 }
               }
             }
-<<<<<<< Updated upstream
           } else {
             // Fallback for pages without #contratos tab (e.g. /edit/ pages).
             // Scan the page for any direct link to /admin/servicos/internet/{searchId}/
@@ -514,8 +520,7 @@ export function usePollingLoop({
               targetLink.click();
               return;
             }
-=======
->>>>>>> Stashed changes
+
           }
         }
       }

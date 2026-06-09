@@ -138,6 +138,9 @@ export function useMigrationQueue({ updateData, initialData, isProcessing }: Use
   const handleNextInQueue = useCallback(async () => {
     if (isProcessing.current) return;
 
+    isProcessing.current = true; // Evita interferência do polling loop durante navegação
+    const safetyTimer = setTimeout(() => { isProcessing.current = false; }, 10000);
+
     if (queue && queueIndex + 1 < queue.length) {
       const nextIndex = queueIndex + 1;
       const nextId = queue[nextIndex];
@@ -161,9 +164,12 @@ export function useMigrationQueue({ updateData, initialData, isProcessing }: Use
       });
 
       await registerTabForQueueId(nextId);
+      clearTimeout(safetyTimer);
       sgp.autoSearchContract(nextId);
     } else {
       toast.success("Fila finalizada! Parabéns pelo trabalho. 🚀");
+      isProcessing.current = false;
+      clearTimeout(safetyTimer);
     }
   }, [queue, queueIndex, initialData, updateData, registerTabForQueueId, isProcessing]);
 
