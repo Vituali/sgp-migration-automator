@@ -2294,8 +2294,6 @@ const Sidebar: React.FC = () => {
               setShowQueueStatus={setShowQueueStatus}
               showWorkPace={showWorkPace}
               isStatusVisible={isStatusVisible}
-              isOffline={isOffline}
-              isMigrated={isMigrated}
               startMigrationCountdown={startMigrationCountdown}
               provisionCountdown={provisionCountdown}
               showDataPreview={showDataPreview}
