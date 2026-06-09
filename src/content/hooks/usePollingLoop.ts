@@ -466,6 +466,7 @@ export function usePollingLoop({
                 }
               }
             }
+<<<<<<< Updated upstream
           } else {
             // Fallback for pages without #contratos tab (e.g. /edit/ pages).
             // Scan the page for any direct link to /admin/servicos/internet/{searchId}/
@@ -513,6 +514,8 @@ export function usePollingLoop({
               targetLink.click();
               return;
             }
+=======
+>>>>>>> Stashed changes
           }
         }
       }
