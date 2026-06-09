@@ -466,6 +466,53 @@ export function usePollingLoop({
                 }
               }
             }
+          } else {
+            // Fallback for pages without #contratos tab (e.g. /edit/ pages).
+            // Scan the page for any direct link to /admin/servicos/internet/{searchId}/
+            const allLinks = Array.from(document.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLElement[];
+            const targetLink = allLinks.find(link => {
+              const href = link.getAttribute('href') || '';
+              const match = href.match(/\/internet\/(\d+)\//);
+              return match && match[1] === String(searchId);
+            });
+            if (targetLink) {
+              const parentRow = targetLink.closest('tr, .inline-related, .form-row');
+              if (parentRow) {
+                const hasLinkedContract = parentRow.textContent?.includes('Contrato:');
+                if (hasLinkedContract) {
+                  if (!isLinkedContractDetected) setIsLinkedContractDetected(true);
+                  if (!window._linked_warned) {
+                    window._linked_warned = true;
+                    toast.error('⚠️ ALERTA: Contrato VINCULADO detectado! Verifique antes de prosseguir.', 10000);
+                  }
+                  return;
+                } else if (isLinkedContractDetected) {
+                  setIsLinkedContractDetected(false);
+                }
+
+                const issue = getServiceIssue(parentRow);
+                const steps = (data.completedSteps || []).length;
+
+                if (issue && data.status === 'idle' && steps === 0) {
+                  if (!window._offline_warned_list) {
+                    const isMig = issue === 'migrated';
+                    window._offline_warned_list = true;
+                    const statusStr = isMig ? 'já migrado (skipado)' : 'offline (skipado)';
+                    if (searchId) await updateQueueStatus(searchId, statusStr);
+                    if (autoSkipOfflineAndMigrated && isFullyAutomatic && queue && queueIndex < queue.length - 1) {
+                      toast.info(isMig ? 'Pulando cliente já migrado...' : 'Pulando cliente offline na fila...', 2000);
+                      setTimeout(handleNextInQueue, 1500);
+                    } else {
+                      toast.warning(isMig ? 'Contrato encontrado, mas já está MIGRADO no servidor .35.' : 'Contrato encontrado, mas está OFFLINE no servidor .35.');
+                    }
+                  }
+                  return;
+                }
+              }
+              isProcessing.current = true;
+              targetLink.click();
+              return;
+            }
           }
         }
       }
