@@ -25,3 +25,6 @@ dist-ssr
 /dist - Copia
 extension.zip
 dicas_boas_praticas.md
+
+# Generated icon files (source is public/gemini-svg.svg)
+public/icon-*.png

@@ -7,3 +7,4 @@ export { SidebarQueue } from "./SidebarQueue";
 export { ContractSearch } from "./ContractSearch";
 export { default as StatusBadge } from "./StatusBadge";
 export { SharedQueuePanel } from "./SharedQueuePanel";
+export { SidebarMenu } from "./SidebarMenu";

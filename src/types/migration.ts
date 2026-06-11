@@ -55,6 +55,44 @@ export interface MigrationData {
   hasSearchedSuggestion?: boolean;
 }
 
+export const INITIAL_MIGRATION_DATA: MigrationData = {
+  loginOriginal: "",
+  loginAlterado: "",
+  serial: "",
+  oltNome: "",
+  oltId: "",
+  ponLabel: "",
+  ponId: "",
+  templateNome: "",
+  ident: "",
+  servicoIdOrigem: "",
+  onuIdOrigem: "",
+  onuLogin: "",
+  onuPassword: "",
+  wifiSsid: "",
+  wifiPassword: "",
+  wifiChannel: "",
+  wifiSsid5: "",
+  wifiPassword5: "",
+  wifiChannel5: "",
+  status: "idle",
+  completedSteps: [],
+  timestamp: Date.now(),
+  servicoIdDestino: "",
+  session_disconnected: false,
+  contratoIdOrigem: "",
+  contratoIdDestino: "",
+  nomeCliente: "",
+  ip: "",
+  clienteIdOrigem: "",
+  documentoCliente: "",
+  searchContractId: "",
+  contratoInfoOrigem: undefined,
+  isSaidaClicked: false,
+  suggestedEquipment: null,
+  hasSearchedSuggestion: false,
+};
+
 type MigrationStatus =
   | "idle"
   | "collecting"

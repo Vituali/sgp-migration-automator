@@ -1,10 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { detectScreen } from "../../../lib/detect";
-import {
-  storage,
-  type MigrationHistoryItem,
-  type WorkMode,
-} from "../../../lib/storage";
+import { storage, type WorkMode } from "../../../lib/storage";
 import { sgp, clickOrSimulate } from "../../../lib/sgp";
 import { toast } from "../../../lib/toast";
 import { SELECTORS } from "../../../lib/selectors";
@@ -39,9 +35,8 @@ interface UseMigrationProps {
   queueIndex: number;
   updateQueueStatus: (id: string, status: string) => Promise<void>;
   getMyQueueId: () => Promise<string | null>;
-  handleNextInQueue: () => void;
+  handleNextInQueue: () => Promise<void>;
   isProcessing: React.MutableRefObject<boolean>;
-  isProcessingVal: boolean;
   workMode: WorkMode;
   initialData: MigrationData;
 }
@@ -68,13 +63,12 @@ export const useMigration = ({
   getMyQueueId,
   handleNextInQueue,
   isProcessing,
-  isProcessingVal,
   workMode,
   initialData,
 }: UseMigrationProps) => {
   const [provisionCountdown, setProvisionCountdown] = useState(0);
-  const [hasSignal, setHasSignal] = useState(false);
-  const [isSgpLoadingPower, setIsSgpLoadingPower] = useState(false);
+  const [hasSignal] = useState(false);
+  const [isSgpLoadingPower] = useState(false);
   const [refreshCountdown, setRefreshCountdown] = useState(0);
   const [startMigrationCountdown, setStartMigrationCountdown] = useState(0);
   const [isNavigatingToTl1, setIsNavigatingToTl1] = useState(false);
@@ -1121,6 +1115,20 @@ export const useMigration = ({
         if (provisionCountdown !== 0) setProvisionCountdown(0);
       }
 
+      // =========================================================================
+      // 📡 DETECÇÃO DE POTÊNCIA E TERMINAL TL1
+      // =========================================================================
+      // Lógica separada por tela:
+      //
+      // [destino_fttx] → Detecta potência óptica para HABILITAR o botão TL1.
+      //   Nunca marca o passo tl1 aqui. A tela FTTx exibe dados ópticos estáticos
+      //   antes de qualquer comando TL1 ser enviado.
+      //
+      // [destino_onu_tl1] → Aguarda resposta do terminal (COMPLD).
+      //   Quando COMPLD detectado: marca tl1 como concluído + navega para verificar online.
+      //   Quando erro detectado (DENY/SARB/etc): faz refresh após 8s para tentar novamente.
+      // =========================================================================
+
       if (
         activeScreen === "destino_onu_tl1" ||
         activeScreen === "destino_fttx"
@@ -1131,14 +1139,19 @@ export const useMigration = ({
             try {
               const doc = f.contentDocument || f.contentWindow?.document;
               if (doc) deepText += " " + getTextDeep(doc.body);
-            } catch {}
+            } catch (e) {
+              void e;
+            }
           });
-        } catch {}
+        } catch (e) {
+          void e;
+        }
 
         const bodyTextTerminal = deepText;
         const lowText = bodyTextTerminal.toLowerCase();
         const tl1Done = (data.completedSteps || []).includes("tl1");
 
+        // Dados ópticos presentes na página (potência da ONU)
         const hasOpticsData_val =
           bodyTextTerminal.includes("optics table") ||
           bodyTextTerminal.includes("rx-signal-level") ||
@@ -1147,6 +1160,7 @@ export const useMigration = ({
           bodyTextTerminal.includes("ont-olt-distance") ||
           bodyTextTerminal.includes("COMPLD");
 
+        // Erros reportados pelo terminal TL1
         const hasTerminalError_local =
           lowText.includes("deny") ||
           lowText.includes("sarb") ||
@@ -1159,47 +1173,190 @@ export const useMigration = ({
         if (hasTerminalError_local !== hasTerminalError) {
           setHasTerminalError(hasTerminalError_local);
         }
-
         if (hasOpticsData_val !== hasOpticsData) {
           setHasOpticsData(hasOpticsData_val);
         }
 
+        // --- Auto-refresh da tela FTTx enquanto aguarda potência (modo automático) ---
         if (
-          hasOpticsData_val &&
-          !tl1Done &&
-          (data.status === "destino_provisionando" ||
-            data.status === "destino_ready")
+          activeScreen === "destino_fttx" &&
+          isEnabled &&
+          isMasterEnabled &&
+          isFullyAutomatic &&
+          !(data.completedSteps || []).includes("tl1")
         ) {
-          console.log("[Sidebar] Sinal de fibra detectado via terminal TL1.");
-          const newSteps = Array.from(
-            new Set([...(data.completedSteps || []), "tl1"])
-          ) as StepId[];
+          if (!hasOpticsData_val) {
+            // Sem potência: inicia/mantém o timer de refresh
+            if (!window._fttx_timer_started) {
+              window._fttx_timer_started = Date.now();
+              console.log(
+                "[Sidebar] Aguardando potência ONU. Auto-refresh em 15s..."
+              );
+            }
+            const elapsed = Math.floor(
+              (Date.now() - window._fttx_timer_started) / 1000
+            );
+            const remaining = Math.max(0, 15 - elapsed);
+            if (remaining !== refreshCountdown) setRefreshCountdown(remaining);
 
-          await updateData({
-            completedSteps: newSteps,
-          });
+            if (elapsed >= 15) {
+              console.log(
+                "[Sidebar] Auto-refresh FTTx: recarregando para verificar potência..."
+              );
+              delete window._fttx_timer_started;
+              window.location.reload();
+            }
+          } else {
+            // Potência detectada: limpa o timer
+            if (window._fttx_timer_started) {
+              delete window._fttx_timer_started;
+              setRefreshCountdown(0);
+            }
+          }
+        }
 
-          toast.success("Fibra detectada e ativa no terminal!", 5000);
+        if (activeScreen === "destino_onu_tl1" && !tl1Done) {
+          // SUCESSO: COMPLD detectado → marca tl1 concluído e navega para verificar online
+          const hasCOMPLD = bodyTextTerminal.includes("COMPLD");
+
+          if (
+            hasCOMPLD &&
+            (data.status === "destino_provisionando" ||
+              data.status === "destino_ready")
+          ) {
+            delete window._tl1_error_refresh_attempted;
+            console.log(
+              "[Sidebar] TL1: COMPLD detectado. Marcando passo e navegando para verificar online..."
+            );
+            const newSteps = Array.from(
+              new Set([...(data.completedSteps || []), "tl1"])
+            ) as StepId[];
+            await updateData({ completedSteps: newSteps });
+            toast.success(
+              "✅ TL1 concluído com COMPLD! Verificando conexão...",
+              5000
+            );
+
+            // Navega de volta para a tela de serviço para verificar se está online
+            const serviceId = data.servicoIdDestino;
+            if (serviceId) {
+              window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${serviceId}/?tab=1`;
+            } else {
+              window.history.back();
+            }
+          }
+
+          // ERRO: terminal retornou erro → tenta UM reload (8s). Se já tentou, não adianta repetir.
+          if (
+            hasTerminalError_local &&
+            !hasCOMPLD &&
+            !isProcessing.current &&
+            !window._tl1_error_refresh_scheduled &&
+            !window._tl1_error_refresh_attempted
+          ) {
+            window._tl1_error_refresh_scheduled = true;
+            window._tl1_error_refresh_attempted = true;
+            console.log(
+              "[Sidebar] TL1: Erro detectado. Recarregando terminal em 8s..."
+            );
+            toast.warning(
+              "⚠️ Terminal TL1 retornou erro. Recarregando em 8s...",
+              8000
+            );
+            setTimeout(() => {
+              window.location.reload();
+            }, 8000);
+          } else if (
+            hasTerminalError_local &&
+            !hasCOMPLD &&
+            window._tl1_error_refresh_attempted &&
+            !window._tl1_error_refresh_scheduled
+          ) {
+            toast.error(
+              "❌ Terminal TL1: erro persistiu após reload. Verifique manualmente e clique em Migrar para continuar.",
+              0
+            );
+          }
+        }
+      }
+      // Limpa flags de erro quando sair da tela do terminal
+      if (activeScreen !== "destino_onu_tl1") {
+        delete window._tl1_error_refresh_scheduled;
+        delete window._tl1_error_refresh_attempted;
+      }
+
+      // =========================================================================
+      // 🤖 AUTOMAÇÃO: Navegar para o terminal TL1 automaticamente (Modo Full Auto)
+      // =========================================================================
+      // Quando isFullyAutomatic está ativo, assim que potência é detectada na tela
+      // FTTx, clica automaticamente no link do terminal TL1 sem aguardar o usuário.
+      if (
+        isEnabled &&
+        isMasterEnabled &&
+        isFullyAutomatic &&
+        activeScreen === "destino_fttx" &&
+        !isProcessing.current &&
+        !(data.completedSteps || []).includes("tl1") &&
+        (data.status === "destino_provisionando" ||
+          data.status === "destino_ready")
+      ) {
+        const isFHTT_auto = (data.serial || "")
+          .toUpperCase()
+          .startsWith("FHTT");
+        const isNBEL_auto = (data.serial || "")
+          .toUpperCase()
+          .startsWith("NBEL");
+
+        if (!isNBEL_auto) {
+          // Verifica se há potência (hasOpticsData já foi atualizado neste ciclo)
+          if (hasOpticsData) {
+            if (isFHTT_auto) {
+              const resetBtn = document.querySelector(
+                SELECTORS.resetOnu.btnReset
+              ) as HTMLElement;
+              if (resetBtn && !isProcessing.current) {
+                console.log(
+                  "[Sidebar] Automação (Full): Potência detectada. Resetando ONU FHTT..."
+                );
+                isProcessing.current = true;
+                resetBtn.setAttribute("target", "_self");
+                resetBtn.click();
+              }
+            } else {
+              const tl1Btn = document.querySelector(
+                'a[href*="/tl1/cmd/"]'
+              ) as HTMLElement;
+              if (tl1Btn && !isProcessing.current) {
+                console.log(
+                  "[Sidebar] Automação (Full): Potência detectada. Indo para o terminal TL1..."
+                );
+                isProcessing.current = true;
+                tl1Btn.setAttribute("target", "_self");
+                tl1Btn.click();
+              }
+            }
+          }
         }
       }
 
       const isOnuAuthDone = (data.completedSteps || []).includes("auth_onu");
       const isTl1Concluded = (data.completedSteps || []).includes("tl1");
-      const isAlcatel = (data.oltNome || "")
-        .toUpperCase()
-        .includes("ALCATEL");
-      const isFHTT = (data.serial || "")
-        .toUpperCase()
-        .startsWith("FHTT");
+      const isFHTT = (data.serial || "").toUpperCase().startsWith("FHTT");
+      const isNBEL = (data.serial || "").toUpperCase().startsWith("NBEL");
+
+      // O TL1 só pode ser pulado automaticamente em dois casos específicos:
+      // 1. NBEL: o comando TL1 é completamente desnecessário neste modelo.
+      // 2. FHTT: o passo é o "Reset de ONU", que só é pulado se o usuário ativou "Pular Reset ONU".
+      // ALCL/Alcatel e qualquer outra marca: o TL1 é OBRIGATÓRIO e nunca deve ser pulado.
+      const shouldSkipTl1 = isNBEL || (isFHTT && skipResetOnu);
 
       if (
         isOnuAuthDone &&
         !(data.completedSteps || []).includes("tl1") &&
-        !isAlcatel &&
-        (!isFHTT || skipResetOnu)
+        shouldSkipTl1
       ) {
         console.log(
-          "[Sidebar] Automação: Reset/TL1 pulado por configuração/modelo. Marcando 'tl1' como concluído."
+          `[Sidebar] Automação: TL1 pulado (modelo=${isNBEL ? "NBEL" : "FHTT+skipReset"}). Marcando como concluído.`
         );
         const newSteps = Array.from(
           new Set([...(data.completedSteps || []), "tl1"])
@@ -1534,9 +1691,7 @@ export const useMigration = ({
           !isProcessing.current &&
           !(data.completedSteps || []).includes("auth_onu")
         ) {
-          console.log(
-            "[Sidebar] Tentando entrar no contrato no destino..."
-          );
+          console.log("[Sidebar] Tentando entrar no contrato no destino...");
           const linkSelectors = [
             'a[href*="/admin/servicos/internet/"]',
             'a[href*="/admin/servicos/internet/detail/"]',
@@ -1584,9 +1739,7 @@ export const useMigration = ({
               console.log("[SGP] Redirecionando automaticamente para:", href);
               window.location.href = href;
             } else {
-              console.log(
-                "[SGP] Alvo possui link javascript. Usando ponte..."
-              );
+              console.log("[SGP] Alvo possui link javascript. Usando ponte...");
               const selector = targetLink.id
                 ? `#${targetLink.id}`
                 : 'a[href*="/admin/servicos/internet/"]';
@@ -1714,13 +1867,24 @@ export const useMigration = ({
             );
           }
         } else if (
-          screen === "destino_ip_add" &&
+          (screen === "destino_ip_add" ||
+            screen === "destino_servico" ||
+            screen === "destino_servico_info") &&
           data.ip &&
           (data.completedSteps || []).includes("activate_client") &&
           !(data.completedSteps || []).includes("set_fixed_ip")
         ) {
-          console.log("[AutoConfirm] Preenchendo IP Fixo...");
-          automation.handleSetFixedIp();
+          const hasField = document.querySelector(SELECTORS.destinoIp.ip);
+          if (hasField) {
+            console.log("[AutoConfirm] Preenchendo IP Fixo...");
+            automation.handleSetFixedIp();
+          } else if (autoConfirm && !isProcessing.current) {
+            console.log(
+              "[AutoConfirm] Redirecionando para aba 0 para setar IP Fixo..."
+            );
+            isProcessing.current = true;
+            window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
+          }
         } else if (
           (screen === "destino_servico" ||
             screen === "destino_ip_add" ||
@@ -1887,27 +2051,30 @@ export const useMigration = ({
     updateData,
   ]);
 
-  const handleToggleStep = useCallback(async (id: StepId) => {
-    const isDone = (data.completedSteps || []).includes(id);
-    let newSteps: StepId[];
-    let newStatus = data.status;
+  const handleToggleStep = useCallback(
+    async (id: StepId) => {
+      const isDone = (data.completedSteps || []).includes(id);
+      let newSteps: StepId[];
+      let newStatus = data.status;
 
-    if (isDone) {
-      newSteps = (data.completedSteps || []).filter((s) => s !== id);
-      if (id === "collect") newStatus = "idle";
-      if (id === "activate_client") newStatus = "destino_ready";
-      if (id === "auth_onu") newStatus = "destino_ready";
-    } else {
-      newSteps = [...(data.completedSteps || []), id];
-      if (id === "collect") newStatus = "collecting";
-      if (id === "auth_onu") newStatus = "destino_provisionando";
-    }
+      if (isDone) {
+        newSteps = (data.completedSteps || []).filter((s) => s !== id);
+        if (id === "collect") newStatus = "idle";
+        if (id === "activate_client") newStatus = "destino_ready";
+        if (id === "auth_onu") newStatus = "destino_ready";
+      } else {
+        newSteps = [...(data.completedSteps || []), id];
+        if (id === "collect") newStatus = "collecting";
+        if (id === "auth_onu") newStatus = "destino_provisionando";
+      }
 
-    await updateData({
-      completedSteps: Array.from(new Set(newSteps)) as StepId[],
-      status: newStatus,
-    });
-  }, [data, updateData]);
+      await updateData({
+        completedSteps: Array.from(new Set(newSteps)) as StepId[],
+        status: newStatus,
+      });
+    },
+    [data, updateData]
+  );
 
   return {
     provisionCountdown,

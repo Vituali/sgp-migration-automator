@@ -1,60 +1,44 @@
 import React from "react";
 import { storage } from "../../lib/storage";
 
+import type { UseSidebarSettings } from "../hooks/useSidebarSettings";
+
 interface SidebarSettingsProps {
   showSettings: boolean;
   setShowSettings: (val: boolean) => void;
-  isSimulationMode: boolean;
   toggleSimulation: () => void;
-  disableOltAltoAlert: boolean;
-  setDisableOltAltoAlert: (val: boolean) => void;
-  showDataPreview: boolean;
-  setShowDataPreview: (val: boolean) => void;
   isDeveloperMode: boolean;
-  showWorkPace: boolean;
-  setShowWorkPace: (val: boolean) => void;
-  isFullyAutomatic: boolean;
-  setIsFullyAutomatic: (val: boolean) => void;
-  disableAutoStartTimer: boolean;
-  setDisableAutoStartTimer: (val: boolean) => void;
-  autoNextInQueue: boolean;
-  setAutoNextInQueue: (val: boolean) => void;
-  autoConfirm: boolean;
-  setAutoConfirm: (val: boolean) => void;
-  autoSkipOfflineAndMigrated: boolean;
-  setAutoSkipOfflineAndMigrated: (val: boolean) => void;
-  autoSkipCompletedComodato: boolean;
-  setAutoSkipCompletedComodato: (val: boolean) => void;
-  skipResetOnu: boolean;
-  setSkipResetOnu: (val: boolean) => void;
+  settings: UseSidebarSettings;
 }
 
 export const SidebarSettings: React.FC<SidebarSettingsProps> = ({
   showSettings,
   setShowSettings,
-  isSimulationMode,
   toggleSimulation,
-  disableOltAltoAlert,
-  setDisableOltAltoAlert,
-  showDataPreview,
-  setShowDataPreview,
   isDeveloperMode,
-  showWorkPace,
-  setShowWorkPace,
-  isFullyAutomatic,
-  setIsFullyAutomatic,
-  disableAutoStartTimer,
-  setDisableAutoStartTimer,
-  autoNextInQueue,
-  setAutoNextInQueue,
-  autoConfirm,
-  setAutoConfirm,
-  autoSkipOfflineAndMigrated,
-  setAutoSkipOfflineAndMigrated,
-  autoSkipCompletedComodato,
-  setAutoSkipCompletedComodato,
-  skipResetOnu,
-  setSkipResetOnu,
+  settings: {
+    isSimulationMode,
+    disableOltAltoAlert,
+    setDisableOltAltoAlert,
+    showDataPreview,
+    setShowDataPreview,
+    showWorkPace,
+    setShowWorkPace,
+    isFullyAutomatic,
+    setIsFullyAutomatic,
+    disableAutoStartTimer,
+    setDisableAutoStartTimer,
+    autoNextInQueue,
+    setAutoNextInQueue,
+    autoConfirm,
+    setAutoConfirm,
+    autoSkipOfflineAndMigrated,
+    setAutoSkipOfflineAndMigrated,
+    autoSkipCompletedComodato,
+    setAutoSkipCompletedComodato,
+    skipResetOnu,
+    setSkipResetOnu,
+  },
 }) => {
   if (!showSettings) return null;
 

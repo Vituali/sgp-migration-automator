@@ -30,7 +30,6 @@ import {
   ContractSearch,
   SharedQueuePanel,
 } from "../../content/components";
-import { detectScreen } from "../../lib/detect";
 import { findContractLink } from "../../lib/domHelpers";
 
 interface MigrationModuleProps {
@@ -160,7 +159,6 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
   showDataPreview,
   isProcessing,
   isProcessingRef,
-  hasSignal,
   isNavigatingToTl1,
   setIsNavigatingToTl1,
   refreshCountdown,
@@ -411,14 +409,74 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
           <WorkPace currentCount={count} />
         )}
 
-        {isStatusVisible && (
-          <div className="sgp-card animate-fade">
-            <div className="sgp-card-title">
-              Status: {(data.status || "idle").toUpperCase()}
+        {isStatusVisible && data.status !== "idle" && (
+          <div className="sgp-status-debug-panel animate-fade">
+            <div className="sgp-status-debug-row">
+              <span className="sgp-debug-label">Status:</span>
+              <span
+                className={`sgp-status-badge ${(data.status || "idle").startsWith("destino_") ? "destino_" : data.status}`}
+              >
+                {(
+                  {
+                    idle: "AGUARDANDO INÍCIO",
+                    collecting: "COLETANDO DADOS",
+                    confirming: "CONFIRMANDO COLETA",
+                    origem_cancelando: "CANCELANDO CONTRATO (.35)",
+                    origem_login: "ALTERANDO LOGIN (.35)",
+                    origem_editando_onu: "EDITANDO ONU (.35)",
+                    origem_descadastrando: "DESCADASTRANDO ONU (.35)",
+                    destino_ready: "PRONTO P/ DESTINO (.53)",
+                    destino_ativando: "ATIVANDO CLIENTE (.53)",
+                    destino_provisionando: "PROVISIONANDO (.53)",
+                    done: "MIGRAÇÃO CONCLUÍDA ✅",
+                  } as Record<string, string>
+                )[data.status || "idle"] ||
+                  (data.status || "idle").toUpperCase()}
+              </span>
             </div>
-            <div className="sgp-status-subtext">
-              Tela detectada:{" "}
-              <span className="sgp-accent-color">{detectScreen()}</span>
+            <div className="sgp-status-debug-row">
+              <span className="sgp-debug-label">Tela:</span>
+              <span className="sgp-debug-value">
+                {(
+                  {
+                    origem_cliente: "Contrato de internet no .35",
+                    origem_servico: "Serviço no .35",
+                    origem_contrato_cancel: "Cancelamento de contrato (.35)",
+                    origem_login_change: "Alteração de login (.35)",
+                    origem_onu_edit: "Edição de ONU (.35)",
+                    origem_onu_deauth: "Descadastro de ONU (.35)",
+                    destino_cliente_list: "Lista de clientes (.53)",
+                    destino_cliente: "Ficha do cliente (.53)",
+                    destino_servico: "Serviço no .53",
+                    destino_servico_info: "Informações do serviço (.53)",
+                    destino_fttx: "FTTx Detalhes (.53)",
+                    destino_onu_tl1: "Terminal TL1 (.53)",
+                    destino_status_add: "Ativação de status (.53)",
+                    destino_ip_add: "Adicionar IP Fixo (.53)",
+                    destino_auth_onu: "Cadastro de ONU (.53)",
+                  } as Record<string, string>
+                )[screen] ||
+                  screen ||
+                  "—"}
+              </span>
+            </div>
+            <div className="sgp-log-timeline">
+              <div className="sgp-log-timeline-title">📋 LOG DE ATIVIDADES</div>
+              {steps.map((s) => {
+                const isDone = (data.completedSteps || []).includes(s.id);
+                const isActive = s.id === currentStep;
+                return (
+                  <div
+                    key={s.id}
+                    className={`sgp-log-entry ${isDone ? "done" : isActive ? "active" : "pending"}`}
+                  >
+                    <span className="sgp-log-icon">
+                      {isDone ? "✅" : isActive ? "▶️" : "⏳"}
+                    </span>
+                    <span>{s.label}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -565,7 +623,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
       <div className="animate-fade sgp-mt-24">
         {screen === "origem_cliente" && data.status !== "idle" && (
           <div className="sgp-card sgp-card-action-in-progress animate-fade">
-            <div className="sgp-card-title">AÇÃO EM ANDAMENTO</div>
+            <div className="sgp-card-title">📌 ENTRAR NO CONTRATO</div>
             <button
               disabled={isProcessing || undefined}
               className="sgp-btn sgp-btn-primary"
@@ -594,7 +652,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
         {(screen === "destino_cliente_list" || screen === "destino_cliente") &&
           data.status !== "idle" && (
             <div className="sgp-card sgp-card-action-in-progress animate-fade">
-              <div className="sgp-card-title">AÇÃO EM ANDAMENTO</div>
+              <div className="sgp-card-title">📌 ENTRAR NO CONTRATO</div>
               <button
                 disabled={isProcessing || undefined}
                 className="sgp-btn sgp-btn-success"
@@ -694,7 +752,9 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
           data.status === "destino_ready") &&
           !(screen || "").startsWith("destino_") && (
             <div className="sgp-card sgp-action-card-origem">
-              <div className="sgp-card-title">AÇÕES NO .35</div>
+              <div className="sgp-card-title sgp-section-header-origem">
+                🛠️ AÇÕES NO .35
+              </div>
 
               <div className="sgp-flex-col-gap-8">
                 {!(data.completedSteps || []).includes("cancel_contract") && (
@@ -804,7 +864,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
 
         {screen === "origem_contrato_cancel" && (
           <div className="sgp-card sgp-card-highlight animate-fade">
-            <div className="sgp-card-title">AÇÃO EM ANDAMENTO</div>
+            <div className="sgp-card-title">📌 CANCELAR CONTRATO</div>
             <button className="sgp-btn sgp-btn-primary" onClick={handleCancel}>
               🚀 Executar Cancelamento (Automático)
             </button>
@@ -846,7 +906,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
 
         {screen === "origem_login_change" && (
           <div className="sgp-card sgp-card-highlight animate-fade">
-            <div className="sgp-card-title">AÇÃO EM ANDAMENTO</div>
+            <div className="sgp-card-title">📌 ALTERAR LOGIN</div>
             <button
               className="sgp-btn sgp-btn-primary"
               onClick={handleChangeLogin}
@@ -867,7 +927,9 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
             data.status === "origem_descadastrando") &&
           !(data.completedSteps || []).includes("check_online") && (
             <div className="sgp-card sgp-action-card-destino">
-              <div className="sgp-card-title">AÇÕES NO .53</div>
+              <div className="sgp-card-title sgp-section-header-destino">
+                🚀 AÇÕES NO .53
+              </div>
 
               <div className="sgp-flex-col-gap-8">
                 {!(data.completedSteps || []).includes(
@@ -962,9 +1024,10 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                     </button>
                   )}
 
-                {((data.completedSteps || []).includes("auth_onu") ||
-                  screen === "destino_fttx" ||
-                  screen === "destino_onu_tl1") &&
+                {!tl1Done &&
+                  ((data.completedSteps || []).includes("auth_onu") ||
+                    screen === "destino_fttx" ||
+                    screen === "destino_onu_tl1") &&
                   (!isSensitiveModel || (isFHTT && !skipResetOnu)) && (
                     <>
                       {screen !== "destino_fttx" &&
@@ -992,10 +1055,12 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                       {screen === "destino_fttx" && (
                         <button
                           disabled={
-                            (!hasSignal && !tl1Done) || isNavigatingToTl1
+                            (!hasOpticsData && !tl1Done) || isNavigatingToTl1
                           }
-                          className={`sgp-btn ${hasSignal || tl1Done ? "sgp-btn-success" : "sgp-btn-secondary"} ${isNavigatingToTl1 ? "sgp-btn-loading" : ""}`}
-                          style={{ opacity: hasSignal || tl1Done ? 1 : 0.7 }}
+                          className={`sgp-btn ${hasOpticsData || tl1Done ? "sgp-btn-success" : "sgp-btn-secondary"} ${isNavigatingToTl1 ? "sgp-btn-loading" : ""}`}
+                          style={{
+                            opacity: hasOpticsData || tl1Done ? 1 : 0.7,
+                          }}
                           onClick={() => {
                             if (isFHTT) {
                               const resetBtn = document.querySelector(
@@ -1035,7 +1100,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                                 ? "Resetando ONU..."
                                 : "Abrindo Terminal..."}
                             </>
-                          ) : hasSignal || tl1Done ? (
+                          ) : hasOpticsData || tl1Done ? (
                             isFHTT ? (
                               "🚀 4. Resetar ONU (FHTT)"
                             ) : (
@@ -1047,24 +1112,28 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                         </button>
                       )}
 
-                      {screen === "destino_fttx" && !hasSignal && !tl1Done && (
-                        <button
-                          disabled={refreshCountdown > 0}
-                          className={`sgp-btn ${refreshCountdown > 0 ? "sgp-btn-secondary" : "sgp-btn-refresh-page"}`}
-                          style={{
-                            opacity: refreshCountdown > 0 ? 0.5 : 0.8,
-                            cursor:
-                              refreshCountdown > 0 ? "not-allowed" : "pointer",
-                          }}
-                          onClick={() => {
-                            window.location.reload();
-                          }}
-                        >
-                          {refreshCountdown > 0
-                            ? `⏳ Aguardando p/ Recarregar (${refreshCountdown}s)`
-                            : "🔄 Recarregar Página"}
-                        </button>
-                      )}
+                      {screen === "destino_fttx" &&
+                        !hasOpticsData &&
+                        !tl1Done && (
+                          <button
+                            disabled={refreshCountdown > 0}
+                            className={`sgp-btn ${refreshCountdown > 0 ? "sgp-btn-secondary" : "sgp-btn-refresh-page"}`}
+                            style={{
+                              opacity: refreshCountdown > 0 ? 0.5 : 0.8,
+                              cursor:
+                                refreshCountdown > 0
+                                  ? "not-allowed"
+                                  : "pointer",
+                            }}
+                            onClick={() => {
+                              window.location.reload();
+                            }}
+                          >
+                            {refreshCountdown > 0
+                              ? `⏳ Aguardando p/ Recarregar (${refreshCountdown}s)`
+                              : "🔄 Recarregar Página"}
+                          </button>
+                        )}
 
                       {screen === "destino_onu_tl1" && (
                         <div className="sgp-flex-col-gap-8">
@@ -1094,7 +1163,19 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
 
                           <button
                             className="sgp-btn sgp-btn-success sgp-btn-medium"
-                            onClick={() => {
+                            onClick={async () => {
+                              // Marca o passo tl1 como concluído antes de navegar
+                              if (
+                                !(data.completedSteps || []).includes("tl1")
+                              ) {
+                                const newSteps = Array.from(
+                                  new Set([
+                                    ...(data.completedSteps || []),
+                                    "tl1" as StepId,
+                                  ])
+                                ) as StepId[];
+                                await updateData({ completedSteps: newSteps });
+                              }
                               const serviceId = data.servicoIdDestino;
                               if (serviceId)
                                 window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${serviceId}/?tab=1`;
@@ -1220,7 +1301,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
 
         {screen === "destino_status_add" && data.status !== "idle" && (
           <div className="sgp-card sgp-card-highlight animate-fade">
-            <div className="sgp-card-title">AÇÃO EM ANDAMENTO</div>
+            <div className="sgp-card-title">📌 ATIVAR NO .53</div>
             <button
               className="sgp-btn sgp-btn-primary"
               onClick={handleActivate}
@@ -1234,7 +1315,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
           data.ip &&
           !(data.completedSteps || []).includes("set_fixed_ip") && (
             <div className="sgp-card sgp-card-highlight animate-fade">
-              <div className="sgp-card-title">AÇÃO EM ANDAMENTO</div>
+              <div className="sgp-card-title">📌 IP FIXO</div>
               <button
                 disabled={
                   isProcessing ||
@@ -1290,8 +1371,15 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
                   <button
                     className="sgp-btn sgp-btn-alert-pulse"
                     onClick={() => {
-                      const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
-                      window.location.href = url;
+                      const hasField = document.querySelector(
+                        SELECTORS.destinoIp.ip
+                      );
+                      if (hasField) {
+                        handleSetFixedIp();
+                      } else {
+                        const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
+                        window.location.href = url;
+                      }
                     }}
                   >
                     🌐 Adicionar IP Fixo no .53

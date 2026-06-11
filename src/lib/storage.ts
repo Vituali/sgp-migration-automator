@@ -27,6 +27,7 @@ export interface UiSettings {
   comodatoOption: string | null;
   autoSkipCompletedComodato?: boolean;
   skipResetOnu?: boolean;
+  showHistory?: boolean;
 }
 
 export interface MigrationStats {

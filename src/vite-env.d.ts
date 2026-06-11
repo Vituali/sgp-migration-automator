@@ -28,6 +28,8 @@ declare global {
     _status_warned_origem?: boolean;
     _status_warned_destino_comodato?: boolean;
     _isDeauthing?: boolean;
+    _tl1_error_refresh_scheduled?: boolean;
+    _tl1_error_refresh_attempted?: boolean;
   }
 }
 export {};
