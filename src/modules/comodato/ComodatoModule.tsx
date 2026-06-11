@@ -248,6 +248,7 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
                 handleClearQueue={handleClearQueue}
                 handleNextInQueue={handleNextInQueue}
                 onPlayQueueItem={async (currentId) => {
+                  await storage.setUiSettings({ isFullyAutomatic: false });
                   await storage.clearMigrationData();
                   const baseData = {
                     searchContractId: currentId,

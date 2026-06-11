@@ -280,13 +280,18 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
   }
   const handlePlayQueueItem = React.useCallback(
     async (currentId: string) => {
+      // Desativa o modo automático para evitar loops de auto-skip e permitir inspeção manual
+      await storage.setUiSettings({ isFullyAutomatic: false });
+
       const backupKey = `sgp_migration_backup_${currentId}`;
       const result = await chrome.storage.local.get(backupKey);
       const backupData = result[backupKey] as MigrationData | undefined;
 
       if (backupData && backupData.loginOriginal) {
         await updateData(backupData);
-        toast.success(`Progresso restaurado para o contrato ${currentId}!`);
+        toast.success(
+          `Progresso restaurado para o contrato ${currentId}! (Modo Auto Pausado)`
+        );
 
         const isOrigemDone =
           backupData.status.startsWith("destino_") ||
@@ -298,6 +303,9 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
         }
       } else {
         await updateData({ ...INITIAL_DATA, searchContractId: currentId });
+        toast.info(
+          `Iniciando busca do contrato ${currentId}... (Modo Auto Pausado)`
+        );
         sgp.autoSearchContract(currentId);
       }
     },
