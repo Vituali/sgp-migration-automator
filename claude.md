@@ -56,5 +56,15 @@ A migração é dividida em etapas sequenciais para garantir segurança e integr
 3.  `npm run dev` (Inicia o modo de desenvolvimento com hot-reload)
 4.  No Chrome, vá em `chrome://extensions`, ative o "Modo do desenvolvedor" e carregue a pasta `dist`.
 
+## 📜 Diretrizes de Desenvolvimento (Para IAs e Devs)
+
+Para manter a saúde e consistência da base de código, sempre siga estas regras:
+
+- **Verificação Obrigatória**: Antes de concluir qualquer tarefa, certifique-se de que `npm run format`, `npm run lint` e `npm run build` passem com sucesso sem nenhum erro.
+- **Exportações Limpas (Pendência Futura)**: Evite a duplicidade de exportações (exportação nomeada + `export default`). Prefira exportações nomeadas (`export const Component = ...`) e elimine exportações default. Ajuste as reexportações em `index.ts` de forma correspondente.
+- **Segurança contra Nulos no DOM**: Toda manipulação ou leitura do DOM através de seletores deve prever a ausência do elemento. Use fallbacks de string vazia (`|| ""`) ou checagens condicionais.
+- **Persistência Centralizada**: Use sempre a abstração `storage` em `src/lib/storage.ts` para leitura e gravação de dados em vez de chamar diretamente a API `chrome.storage.local`.
+
 ---
 *Este documento serve como guia de contexto para assistentes de IA e novos desenvolvedores no projeto.*
+

@@ -1,27 +1,37 @@
-import React from 'react';
+import React from "react";
 
 interface StatusBadgeProps {
-  status: 'pending' | 'running' | 'done' | 'error' | 'manual';
+  status: "pending" | "running" | "done" | "error" | "manual";
 }
 
 const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
   const getIcon = () => {
     switch (status) {
-      case 'done': return '✅';
-      case 'error': return '❌';
-      case 'running': return '⏳';
-      case 'manual': return '👤';
-      default: return '⚪';
+      case "done":
+        return "✅";
+      case "error":
+        return "❌";
+      case "running":
+        return "⏳";
+      case "manual":
+        return "👤";
+      default:
+        return "⚪";
     }
   };
 
   const getLabel = () => {
     switch (status) {
-      case 'done': return 'Concluido';
-      case 'error': return 'Erro';
-      case 'running': return 'Andamento';
-      case 'manual': return 'Ação Manual';
-      default: return 'Pendente';
+      case "done":
+        return "Concluido";
+      case "error":
+        return "Erro";
+      case "running":
+        return "Andamento";
+      case "manual":
+        return "Ação Manual";
+      default:
+        return "Pendente";
     }
   };
 

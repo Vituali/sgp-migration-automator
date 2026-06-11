@@ -1,11 +1,11 @@
-import type { MigrationData } from '../types/migration';
-import type { ServicosData } from '../types/servicos';
+import type { MigrationData } from "../types/migration";
+import type { ServicosData } from "../types/servicos";
 
 const getTabKey = (tabId: number) => `sgp_migration_${tabId}`;
-const MIGRATION_COUNT = 'sgp_migration_count';
-const UI_SETTINGS = 'sgp_ui_settings';
+const MIGRATION_COUNT = "sgp_migration_count";
+const UI_SETTINGS = "sgp_ui_settings";
 
-export type WorkMode = 'migration' | 'comodato' | 'servicos' | 'menu';
+export type WorkMode = "migration" | "comodato" | "servicos" | "menu";
 
 export interface UiSettings {
   isStepsVisible: boolean;
@@ -106,46 +106,63 @@ export const storage = {
   },
 
   getMigrationStats: async (): Promise<MigrationStats> => {
-    const result = await chrome.storage.local.get('sgp_migration_stats');
-    return (result['sgp_migration_stats'] as MigrationStats | undefined) || { totalSeconds: 0, count: 0 };
+    const result = await chrome.storage.local.get("sgp_migration_stats");
+    return (
+      (result["sgp_migration_stats"] as MigrationStats | undefined) || {
+        totalSeconds: 0,
+        count: 0,
+      }
+    );
   },
 
   setMigrationStats: async (stats: MigrationStats): Promise<void> => {
-    await chrome.storage.local.set({ 'sgp_migration_stats': stats });
+    await chrome.storage.local.set({ sgp_migration_stats: stats });
   },
 
   resetMigrationStats: async (): Promise<void> => {
-    await chrome.storage.local.remove('sgp_migration_stats');
+    await chrome.storage.local.remove("sgp_migration_stats");
   },
 
   getMigrationHistory: async (): Promise<MigrationHistoryItem[]> => {
-    const result = await chrome.storage.local.get('sgp_migration_history');
-    return (result['sgp_migration_history'] as MigrationHistoryItem[] | undefined) || [];
+    const result = await chrome.storage.local.get("sgp_migration_history");
+    return (
+      (result["sgp_migration_history"] as MigrationHistoryItem[] | undefined) ||
+      []
+    );
   },
 
-  addMigrationHistoryItem: async (item: MigrationHistoryItem): Promise<void> => {
+  addMigrationHistoryItem: async (
+    item: MigrationHistoryItem
+  ): Promise<void> => {
     const history = await storage.getMigrationHistory();
     // Evita duplicata exata no topo (mesmo login)
     if (history.length > 0 && history[0].login === item.login) return;
 
     const newHistory = [item, ...history].slice(0, 10);
-    await chrome.storage.local.set({ 'sgp_migration_history': newHistory });
+    await chrome.storage.local.set({ sgp_migration_history: newHistory });
   },
 
   clearMigrationHistory: async (): Promise<void> => {
-    await chrome.storage.local.remove('sgp_migration_history');
+    await chrome.storage.local.remove("sgp_migration_history");
   },
 
-  isAlreadyMigratedOrActive: async (login: string, currentTabId?: number | null): Promise<{ migrated: boolean; active: boolean; otherTabId?: number }> => {
+  isAlreadyMigratedOrActive: async (
+    login: string,
+    currentTabId?: number | null
+  ): Promise<{ migrated: boolean; active: boolean; otherTabId?: number }> => {
     if (!login) return { migrated: false, active: false };
 
     const normLogin = login.trim().toLowerCase();
 
     // 1. Verificar histórico de migrações concluídas
     const history = await storage.getMigrationHistory();
-    const isMigrated = history.some(item => {
+    const isMigrated = history.some((item) => {
       const hLogin = (item.login || "").trim().toLowerCase();
-      return hLogin === normLogin || hLogin === normLogin + "1" || (normLogin.endsWith("1") && hLogin === normLogin.slice(0, -1));
+      return (
+        hLogin === normLogin ||
+        hLogin === normLogin + "1" ||
+        (normLogin.endsWith("1") && hLogin === normLogin.slice(0, -1))
+      );
     });
 
     if (isMigrated) {
@@ -154,22 +171,29 @@ export const storage = {
 
     // 2. Verificar se está ativa em outra aba
     const all = await chrome.storage.local.get(null);
-    const selfTabId = currentTabId || await getCurrentTabId();
+    const selfTabId = currentTabId || (await getCurrentTabId());
 
     for (const key of Object.keys(all)) {
-      if (key.startsWith('sgp_migration_')) {
-        const tabIdStr = key.replace('sgp_migration_', '');
+      if (key.startsWith("sgp_migration_")) {
+        const tabIdStr = key.replace("sgp_migration_", "");
         const tabId = parseInt(tabIdStr, 10);
 
         if (isNaN(tabId)) continue;
         if (selfTabId && tabId === selfTabId) continue;
 
         const otherData = all[key] as MigrationData;
-        if (otherData && otherData.status !== 'idle') {
-          const otherOrig = (otherData.loginOriginal || "").trim().toLowerCase();
+        if (otherData && otherData.status !== "idle") {
+          const otherOrig = (otherData.loginOriginal || "")
+            .trim()
+            .toLowerCase();
           const otherAlt = (otherData.loginAlterado || "").trim().toLowerCase();
 
-          if (otherOrig === normLogin || otherAlt === normLogin || otherOrig + "1" === normLogin || otherOrig === normLogin + "1") {
+          if (
+            otherOrig === normLogin ||
+            otherAlt === normLogin ||
+            otherOrig + "1" === normLogin ||
+            otherOrig === normLogin + "1"
+          ) {
             return { migrated: false, active: true, otherTabId: tabId };
           }
         }
@@ -197,35 +221,42 @@ export const storage = {
       autoNextInQueue: false,
       autoConfirm: false,
       autoSkipOfflineAndMigrated: true,
-      currentMode: 'menu' as WorkMode,
+      currentMode: "menu" as WorkMode,
       comodatoOption: null,
       autoSkipCompletedComodato: true,
-      skipResetOnu: true
+      skipResetOnu: true,
     };
     return { ...defaults, ...(result[UI_SETTINGS] as UiSettings | undefined) };
   },
 
   setUiSettings: async (settings: Partial<UiSettings>): Promise<void> => {
     const current = await storage.getUiSettings();
-    await chrome.storage.local.set({ [UI_SETTINGS]: { ...current, ...settings } });
+    await chrome.storage.local.set({
+      [UI_SETTINGS]: { ...current, ...settings },
+    });
   },
 
   getWorkSettings: async (): Promise<WorkSettings> => {
-    const result = await chrome.storage.local.get('sgp_work_settings');
+    const result = await chrome.storage.local.get("sgp_work_settings");
     const defaults: WorkSettings = {
-      startTime: '08:00',
-      endTime: '18:00',
-      lunchStart: '12:00',
-      lunchEnd: '13:00',
+      startTime: "08:00",
+      endTime: "18:00",
+      lunchStart: "12:00",
+      lunchEnd: "13:00",
       dailyGoal: 100,
-      isLunchTaken: false
+      isLunchTaken: false,
     };
-    return { ...defaults, ...(result['sgp_work_settings'] as WorkSettings | undefined) };
+    return {
+      ...defaults,
+      ...(result["sgp_work_settings"] as WorkSettings | undefined),
+    };
   },
 
   setWorkSettings: async (settings: Partial<WorkSettings>): Promise<void> => {
     const current = await storage.getWorkSettings();
-    await chrome.storage.local.set({ 'sgp_work_settings': { ...current, ...settings } });
+    await chrome.storage.local.set({
+      sgp_work_settings: { ...current, ...settings },
+    });
   },
 
   getCurrentTabId: async (): Promise<number | null> => {
@@ -233,14 +264,22 @@ export const storage = {
   },
 
   getGlobalQueue: async (): Promise<{
-    queue: string[],
-    index: number,
-    statuses?: Record<string, string>,
-    tabAssignments?: Record<number, string>,
-    contractToTaskMap?: Record<string, string> // Novo: Mapeia ID de contrato para um ID único de tarefa
+    queue: string[];
+    index: number;
+    statuses?: Record<string, string>;
+    tabAssignments?: Record<number, string>;
+    contractToTaskMap?: Record<string, string>; // Novo: Mapeia ID de contrato para um ID único de tarefa
   } | null> => {
-    const result = await chrome.storage.local.get('sgp_migration_queue');
-    return (result['sgp_migration_queue'] as any) || null;
+    const result = await chrome.storage.local.get("sgp_migration_queue");
+    return (
+      (result["sgp_migration_queue"] as {
+        queue: string[];
+        index: number;
+        statuses?: Record<string, string>;
+        tabAssignments?: Record<number, string>;
+        contractToTaskMap?: Record<string, string>;
+      }) || null
+    );
   },
 
   setGlobalQueue: async (
@@ -251,19 +290,19 @@ export const storage = {
     contractToTaskMap?: Record<string, string>
   ): Promise<void> => {
     await chrome.storage.local.set({
-      'sgp_migration_queue': {
+      sgp_migration_queue: {
         queue,
         index,
         statuses: statuses || {},
         tabAssignments: tabAssignments || {},
-        contractToTaskMap: contractToTaskMap || {}
-      }
+        contractToTaskMap: contractToTaskMap || {},
+      },
     });
   },
 
   clearGlobalQueue: async (): Promise<void> => {
-    await chrome.storage.local.remove('sgp_migration_queue');
-  }
+    await chrome.storage.local.remove("sgp_migration_queue");
+  },
 };
 
 let cachedTabId: number | null = null;
@@ -273,7 +312,7 @@ async function getCurrentTabId(): Promise<number | null> {
 
   return new Promise((resolve) => {
     try {
-      chrome.runtime.sendMessage({ type: 'GET_TAB_ID' }, (response) => {
+      chrome.runtime.sendMessage({ type: "GET_TAB_ID" }, (response) => {
         if (chrome.runtime.lastError) {
           resolve(null);
           return;
@@ -284,7 +323,7 @@ async function getCurrentTabId(): Promise<number | null> {
         }
         resolve(tabId);
       });
-    } catch (e) {
+    } catch {
       resolve(null);
     }
   });

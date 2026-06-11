@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
-import { storage } from '../../lib/storage';
-import { toast } from '../../lib/toast';
+import { useState, useEffect } from "react";
+import { storage, type UiSettings } from "../../lib/storage";
+import { toast } from "../../lib/toast";
 
 export function useDeveloperMode() {
   const [isDeveloperMode, setIsDeveloperMode] = useState(false);
@@ -11,7 +11,10 @@ export function useDeveloperMode() {
     async function loadSettings() {
       const saved = await storage.getUiSettings();
       if (isMounted) {
-        setIsDeveloperMode(!!saved.isDeveloperMode);
+        setIsDeveloperMode(
+          !!(saved as UiSettings & { isDeveloperMode?: boolean })
+            .isDeveloperMode
+        );
       }
     }
     loadSettings();
@@ -20,9 +23,11 @@ export function useDeveloperMode() {
       changes: { [key: string]: chrome.storage.StorageChange },
       areaName: string
     ) => {
-      if (areaName !== 'local') return;
-      if (changes['sgp_ui_settings']) {
-        const nextUi = changes['sgp_ui_settings'].newValue as any;
+      if (areaName !== "local") return;
+      if (changes["sgp_ui_settings"]) {
+        const nextUi = changes["sgp_ui_settings"].newValue as UiSettings & {
+          isDeveloperMode?: boolean;
+        };
         if (nextUi && isMounted) {
           setIsDeveloperMode(!!nextUi.isDeveloperMode);
         }
@@ -42,7 +47,11 @@ export function useDeveloperMode() {
       const nextDevMode = !isDeveloperMode;
       setIsDeveloperMode(nextDevMode);
       await storage.setUiSettings({ isDeveloperMode: nextDevMode });
-      toast.info(nextDevMode ? "Modo Desenvolvedor Ativado! (Auto ON)" : "Modo Desenvolvedor Desativado.");
+      toast.info(
+        nextDevMode
+          ? "Modo Desenvolvedor Ativado! (Auto ON)"
+          : "Modo Desenvolvedor Desativado."
+      );
       setClickCount(0);
     } else {
       setClickCount(nextCount);
@@ -53,6 +62,6 @@ export function useDeveloperMode() {
     isDeveloperMode,
     setIsDeveloperMode,
     clickCount,
-    handleVersionClick
+    handleVersionClick,
   };
 }

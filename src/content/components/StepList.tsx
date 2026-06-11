@@ -1,6 +1,6 @@
-import React from 'react';
-import type { StepId } from '../../types/migration';
-import StatusBadge from './StatusBadge';
+import React from "react";
+import type { StepId } from "../../types/migration";
+import StatusBadge from "./StatusBadge";
 
 interface StepItem {
   id: StepId;
@@ -14,18 +14,23 @@ interface StepListProps {
   onToggleStep?: (id: StepId) => void;
 }
 
-const StepList: React.FC<StepListProps> = ({ steps, completedSteps, currentStepId, onToggleStep }) => {
+const StepList: React.FC<StepListProps> = ({
+  steps,
+  completedSteps,
+  currentStepId,
+  onToggleStep,
+}) => {
   return (
     <ul className="sgp-step-list">
       {steps.map((step) => {
         const isDone = (completedSteps || []).includes(step.id);
         const isRunning = currentStepId === step.id;
-        const status = isDone ? 'done' : isRunning ? 'running' : 'pending';
+        const status = isDone ? "done" : isRunning ? "running" : "pending";
 
         return (
-          <li 
-            key={step.id} 
-            className={`sgp-step-item ${status === 'running' ? 'active' : ''} ${status === 'done' ? 'completed' : ''}`}
+          <li
+            key={step.id}
+            className={`sgp-step-item ${status === "running" ? "active" : ""} ${status === "done" ? "completed" : ""}`}
             onClick={() => onToggleStep?.(step.id)}
             title="Clique para alternar status manualmente"
           >

@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react'
-import './App.css'
-import { storage } from './lib/storage'
-import type { UiSettings } from './lib/storage'
-import { useDeveloperMode } from './content/hooks/useDeveloperMode'
+import { useState, useEffect } from "react";
+import "./App.css";
+import { storage } from "./lib/storage";
+import type { UiSettings } from "./lib/storage";
+import { useDeveloperMode } from "./content/hooks/useDeveloperMode";
 
 function App() {
-  const { isDeveloperMode, handleVersionClick } = useDeveloperMode()
+  const { isDeveloperMode, handleVersionClick } = useDeveloperMode();
   const [settings, setSettings] = useState<UiSettings>({
     isStepsVisible: true,
     isStatusVisible: true,
@@ -24,107 +24,107 @@ function App() {
     autoSkipOfflineAndMigrated: true,
     autoSkipCompletedComodato: true,
     skipResetOnu: true,
-    currentMode: 'menu',
-    comodatoOption: null
-  })
+    currentMode: "menu",
+    comodatoOption: null,
+  });
 
   useEffect(() => {
     async function loadSettings() {
-      const saved = await storage.getUiSettings()
-      setSettings(saved)
+      const saved = await storage.getUiSettings();
+      setSettings(saved);
     }
-    loadSettings()
-  }, [])
+    loadSettings();
+  }, []);
 
   const updateOpacity = (val: number) => {
-    setSettings(prev => ({ ...prev, opacity: val }))
-    storage.setUiSettings({ opacity: val })
-  }
+    setSettings((prev) => ({ ...prev, opacity: val }));
+    storage.setUiSettings({ opacity: val });
+  };
 
   const toggleSteps = () => {
-    const next = !settings.isStepsVisible
-    setSettings(prev => ({ ...prev, isStepsVisible: next }))
-    storage.setUiSettings({ isStepsVisible: next })
-  }
+    const next = !settings.isStepsVisible;
+    setSettings((prev) => ({ ...prev, isStepsVisible: next }));
+    storage.setUiSettings({ isStepsVisible: next });
+  };
 
   const toggleStatus = () => {
-    const next = !settings.isStatusVisible
-    setSettings(prev => ({ ...prev, isStatusVisible: next }))
-    storage.setUiSettings({ isStatusVisible: next })
-  }
+    const next = !settings.isStatusVisible;
+    setSettings((prev) => ({ ...prev, isStatusVisible: next }));
+    storage.setUiSettings({ isStatusVisible: next });
+  };
 
   const toggleMasterEnabled = () => {
-    const next = !settings.isMasterEnabled
-    setSettings(prev => ({ 
-      ...prev, 
+    const next = !settings.isMasterEnabled;
+    setSettings((prev) => ({
+      ...prev,
       isMasterEnabled: next,
-      isEnabled: next ? prev.isEnabled : false
-    }))
-    storage.setUiSettings({ 
+      isEnabled: next ? prev.isEnabled : false,
+    }));
+    storage.setUiSettings({
       isMasterEnabled: next,
-      isEnabled: next ? settings.isEnabled : false
-    })
-  }
+      isEnabled: next ? settings.isEnabled : false,
+    });
+  };
 
   const toggleEnabled = () => {
-    const next = !settings.isEnabled
-    setSettings(prev => ({ ...prev, isEnabled: next }))
-    storage.setUiSettings({ isEnabled: next })
-  }
+    const next = !settings.isEnabled;
+    setSettings((prev) => ({ ...prev, isEnabled: next }));
+    storage.setUiSettings({ isEnabled: next });
+  };
 
   const toggleFullyAutomatic = () => {
-    const next = !settings.isFullyAutomatic
-    setSettings(prev => ({ ...prev, isFullyAutomatic: next }))
-    storage.setUiSettings({ isFullyAutomatic: next })
-  }
+    const next = !settings.isFullyAutomatic;
+    setSettings((prev) => ({ ...prev, isFullyAutomatic: next }));
+    storage.setUiSettings({ isFullyAutomatic: next });
+  };
 
   const toggleDataPreview = () => {
-    const next = !settings.showDataPreview
-    setSettings(prev => ({ ...prev, showDataPreview: next }))
-    storage.setUiSettings({ showDataPreview: next })
-  }
+    const next = !settings.showDataPreview;
+    setSettings((prev) => ({ ...prev, showDataPreview: next }));
+    storage.setUiSettings({ showDataPreview: next });
+  };
 
   const toggleOltAltoAlert = () => {
-    const next = !settings.disableOltAltoAlert
-    setSettings(prev => ({ ...prev, disableOltAltoAlert: next }))
-    storage.setUiSettings({ disableOltAltoAlert: next })
-  }
+    const next = !settings.disableOltAltoAlert;
+    setSettings((prev) => ({ ...prev, disableOltAltoAlert: next }));
+    storage.setUiSettings({ disableOltAltoAlert: next });
+  };
 
   const toggleAutoTimer = () => {
-    const next = !settings.disableAutoStartTimer
-    setSettings(prev => ({ ...prev, disableAutoStartTimer: next }))
-    storage.setUiSettings({ disableAutoStartTimer: next })
-  }
+    const next = !settings.disableAutoStartTimer;
+    setSettings((prev) => ({ ...prev, disableAutoStartTimer: next }));
+    storage.setUiSettings({ disableAutoStartTimer: next });
+  };
 
   const toggleAutoNext = () => {
-    const next = !settings.autoNextInQueue
-    setSettings(prev => ({ ...prev, autoNextInQueue: next }))
-    storage.setUiSettings({ autoNextInQueue: next })
-  }
+    const next = !settings.autoNextInQueue;
+    setSettings((prev) => ({ ...prev, autoNextInQueue: next }));
+    storage.setUiSettings({ autoNextInQueue: next });
+  };
 
   const toggleAutoConfirm = () => {
-    const next = !settings.autoConfirm
-    setSettings(prev => ({ ...prev, autoConfirm: next }))
-    storage.setUiSettings({ autoConfirm: next })
-  }
- 
+    const next = !settings.autoConfirm;
+    setSettings((prev) => ({ ...prev, autoConfirm: next }));
+    storage.setUiSettings({ autoConfirm: next });
+  };
+
   const toggleAutoSkip = () => {
-    const next = !settings.autoSkipOfflineAndMigrated
-    setSettings(prev => ({ ...prev, autoSkipOfflineAndMigrated: next }))
-    storage.setUiSettings({ autoSkipOfflineAndMigrated: next })
-  }
+    const next = !settings.autoSkipOfflineAndMigrated;
+    setSettings((prev) => ({ ...prev, autoSkipOfflineAndMigrated: next }));
+    storage.setUiSettings({ autoSkipOfflineAndMigrated: next });
+  };
 
   const toggleAutoSkipCompletedComodato = () => {
-    const next = !settings.autoSkipCompletedComodato
-    setSettings(prev => ({ ...prev, autoSkipCompletedComodato: next }))
-    storage.setUiSettings({ autoSkipCompletedComodato: next })
-  }
+    const next = !settings.autoSkipCompletedComodato;
+    setSettings((prev) => ({ ...prev, autoSkipCompletedComodato: next }));
+    storage.setUiSettings({ autoSkipCompletedComodato: next });
+  };
 
   const toggleSkipResetOnu = () => {
-    const next = !settings.skipResetOnu
-    setSettings(prev => ({ ...prev, skipResetOnu: next }))
-    storage.setUiSettings({ skipResetOnu: next })
-  }
+    const next = !settings.skipResetOnu;
+    setSettings((prev) => ({ ...prev, skipResetOnu: next }));
+    storage.setUiSettings({ skipResetOnu: next });
+  };
 
   return (
     <div className="popup-container">
@@ -135,31 +135,49 @@ function App() {
       {/* CATEGORIA: GERAL */}
       <div className="setting-group">
         <span className="setting-label">⚙️ Geral</span>
-        <div className={`setting-control master-control ${!settings.isMasterEnabled ? 'disabled' : ''} popup-settings-list`}>
+        <div
+          className={`setting-control master-control ${!settings.isMasterEnabled ? "disabled" : ""} popup-settings-list`}
+        >
           <div className="popup-settings-row">
             <div className="popup-settings-info-col">
-              <span className={`popup-title-text ${settings.isMasterEnabled ? 'active' : 'inactive'}`}>
-                {settings.isMasterEnabled ? 'Extensão Ativa' : 'Extensão Desativada'}
+              <span
+                className={`popup-title-text ${settings.isMasterEnabled ? "active" : "inactive"}`}
+              >
+                {settings.isMasterEnabled
+                  ? "Extensão Ativa"
+                  : "Extensão Desativada"}
               </span>
               <span className="popup-subtitle-text">
-                {settings.isMasterEnabled ? 'Sidebar e Automação disponíveis' : '100% oculto'}
+                {settings.isMasterEnabled
+                  ? "Sidebar e Automação disponíveis"
+                  : "100% oculto"}
               </span>
             </div>
             <label className="switch">
-              <input type="checkbox" checked={settings.isMasterEnabled} onChange={toggleMasterEnabled} />
+              <input
+                type="checkbox"
+                checked={settings.isMasterEnabled}
+                onChange={toggleMasterEnabled}
+              />
               <span className="slider"></span>
             </label>
           </div>
 
           <div className="popup-settings-row-divider">
             <div className="popup-settings-info-col">
-              <span className={`popup-status-text ${settings.isEnabled ? 'enabled' : 'disabled'}`}>
-                {settings.isEnabled ? 'Automação Rodando' : 'Automação Parada'}
+              <span
+                className={`popup-status-text ${settings.isEnabled ? "enabled" : "disabled"}`}
+              >
+                {settings.isEnabled ? "Automação Rodando" : "Automação Parada"}
               </span>
               <span className="popup-desc-text">Cliques e preenchimento</span>
             </div>
             <label className="switch">
-              <input type="checkbox" checked={settings.isEnabled} onChange={toggleEnabled} />
+              <input
+                type="checkbox"
+                checked={settings.isEnabled}
+                onChange={toggleEnabled}
+              />
               <span className="slider"></span>
             </label>
           </div>
@@ -167,13 +185,23 @@ function App() {
           {isDeveloperMode && (
             <div className="popup-settings-row-divider">
               <div className="popup-settings-info-col">
-                <span className={`popup-status-text ${settings.isFullyAutomatic ? 'enabled' : 'disabled'}`}>
-                  {settings.isFullyAutomatic ? 'Automação Total' : 'Automação Manual'}
+                <span
+                  className={`popup-status-text ${settings.isFullyAutomatic ? "enabled" : "disabled"}`}
+                >
+                  {settings.isFullyAutomatic
+                    ? "Automação Total"
+                    : "Automação Manual"}
                 </span>
-                <span className="popup-desc-text">Mãos Livres (100% Automático)</span>
+                <span className="popup-desc-text">
+                  Mãos Livres (100% Automático)
+                </span>
               </div>
               <label className="switch">
-                <input type="checkbox" checked={settings.isFullyAutomatic} onChange={toggleFullyAutomatic} />
+                <input
+                  type="checkbox"
+                  checked={settings.isFullyAutomatic}
+                  onChange={toggleFullyAutomatic}
+                />
                 <span className="slider"></span>
               </label>
             </div>
@@ -182,7 +210,9 @@ function App() {
       </div>
 
       {/* CATEGORIA: MIGRAÇÃO */}
-      <div className={`setting-group ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
+      <div
+        className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
+      >
         <span className="setting-label">🚀 Migração</span>
         <div className="setting-control popup-settings-list">
           {/* Opções de Visibilidade de Migração */}
@@ -223,7 +253,9 @@ function App() {
             />
           </div>
           <div className="popup-settings-row-divider">
-            <span className="popup-item-label">Pular Reset ONU (Fiberhome)</span>
+            <span className="popup-item-label">
+              Pular Reset ONU (Fiberhome)
+            </span>
             <input
               type="checkbox"
               checked={settings.skipResetOnu !== false}
@@ -235,14 +267,16 @@ function App() {
           {isDeveloperMode && (
             <>
               <div className="popup-settings-row-divider">
-                <span className="popup-item-label-advanced">Mostrar Meta Diária</span>
+                <span className="popup-item-label-advanced">
+                  Mostrar Meta Diária
+                </span>
                 <input
                   type="checkbox"
                   checked={settings.showWorkPace}
                   onChange={async () => {
-                     const next = !settings.showWorkPace;
-                     setSettings(prev => ({ ...prev, showWorkPace: next }));
-                     await storage.setUiSettings({ showWorkPace: next });
+                    const next = !settings.showWorkPace;
+                    setSettings((prev) => ({ ...prev, showWorkPace: next }));
+                    await storage.setUiSettings({ showWorkPace: next });
                   }}
                   className="popup-checkbox"
                 />
@@ -250,7 +284,9 @@ function App() {
 
               {/* Opções Avançadas de Automação */}
               <div className="popup-settings-row-divider">
-                <span className="popup-item-label-advanced">Desativar Timer 2s (Auto)</span>
+                <span className="popup-item-label-advanced">
+                  Desativar Timer 2s (Auto)
+                </span>
                 <input
                   type="checkbox"
                   checked={settings.disableAutoStartTimer}
@@ -259,7 +295,9 @@ function App() {
                 />
               </div>
               <div className="popup-settings-row-divider">
-                <span className="popup-item-label-advanced">Próximo da Fila Auto</span>
+                <span className="popup-item-label-advanced">
+                  Próximo da Fila Auto
+                </span>
                 <input
                   type="checkbox"
                   checked={settings.autoNextInQueue}
@@ -268,7 +306,9 @@ function App() {
                 />
               </div>
               <div className="popup-settings-row-divider">
-                <span className="popup-item-label-advanced">Pular Offline/Migrado Auto</span>
+                <span className="popup-item-label-advanced">
+                  Pular Offline/Migrado Auto
+                </span>
                 <input
                   type="checkbox"
                   checked={settings.autoSkipOfflineAndMigrated}
@@ -277,7 +317,9 @@ function App() {
                 />
               </div>
               <div className="popup-settings-row-divider">
-                <span className="popup-item-label-advanced">Confirmação Automática</span>
+                <span className="popup-item-label-advanced">
+                  Confirmação Automática
+                </span>
                 <input
                   type="checkbox"
                   checked={settings.autoConfirm}
@@ -291,11 +333,15 @@ function App() {
       </div>
 
       {/* CATEGORIA: COMODATO */}
-      <div className={`setting-group ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
+      <div
+        className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
+      >
         <span className="setting-label">📦 Comodato</span>
         <div className="setting-control popup-settings-list">
           <div className="popup-settings-row">
-            <span className="popup-item-label">Pular Comodato Concluído Auto</span>
+            <span className="popup-item-label">
+              Pular Comodato Concluído Auto
+            </span>
             <input
               type="checkbox"
               checked={settings.autoSkipCompletedComodato}
@@ -307,21 +353,45 @@ function App() {
       </div>
 
       {/* CATEGORIA: SERVIÇOS */}
-      <div className={`setting-group ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
+      <div
+        className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
+      >
         <span className="setting-label">🛠️ Serviços</span>
         <div className="setting-control popup-settings-list">
-          <div style={{ fontSize: "11px", color: "var(--sgp-text-muted)", fontStyle: "italic", padding: "8px" }}>
+          <div
+            style={{
+              fontSize: "11px",
+              color: "var(--sgp-text-muted)",
+              fontStyle: "italic",
+              padding: "8px",
+            }}
+          >
             Sem opções disponíveis no momento.
           </div>
         </div>
       </div>
 
       {/* CATEGORIA: INTERFACE */}
-      <div className={`setting-group ${!settings.isMasterEnabled ? 'disabled-context' : ''}`}>
+      <div
+        className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
+      >
         <span className="setting-label">🎨 Interface</span>
         <div className="setting-control popup-settings-list">
-          <div className="popup-settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px', padding: '8px' }}>
-            <span className="popup-item-label" style={{ fontSize: '12px', fontWeight: 'bold' }}>Opacidade da Sidebar</span>
+          <div
+            className="popup-settings-row"
+            style={{
+              flexDirection: "column",
+              alignItems: "stretch",
+              gap: "8px",
+              padding: "8px",
+            }}
+          >
+            <span
+              className="popup-item-label"
+              style={{ fontSize: "12px", fontWeight: "bold" }}
+            >
+              Opacidade da Sidebar
+            </span>
             <input
               type="range"
               min="0.3"
@@ -329,25 +399,32 @@ function App() {
               step="0.05"
               value={settings.opacity}
               onChange={(e) => updateOpacity(parseFloat(e.target.value))}
-              style={{ width: '100%', margin: '4px 0' }}
+              style={{ width: "100%", margin: "4px 0" }}
             />
-            <div className="setting-info" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--sgp-text-muted)' }}>
+            <div
+              className="setting-info"
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: "10px",
+                color: "var(--sgp-text-muted)",
+              }}
+            >
               <span>Transparente</span>
-              <span style={{ color: 'var(--sgp-accent)', fontWeight: 'bold' }}>{Math.round(settings.opacity * 100)}%</span>
+              <span style={{ color: "var(--sgp-accent)", fontWeight: "bold" }}>
+                {Math.round(settings.opacity * 100)}%
+              </span>
               <span>Sólido</span>
             </div>
           </div>
         </div>
       </div>
 
-      <div
-        onClick={handleVersionClick}
-        className="version-footer"
-      >
+      <div onClick={handleVersionClick} className="version-footer">
         Nexus SGP v1.0.0 {isDeveloperMode && "🛠️"}
       </div>
     </div>
-  )
+  );
 }
 
-export default App
+export default App;

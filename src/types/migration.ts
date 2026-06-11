@@ -1,23 +1,23 @@
 export interface MigrationData {
   // Identidade
-  loginOriginal: string;       // ex: "vhdeoliveira"
-  loginAlterado: string;       // ex: "vhdeoliveira1"
-  servicoIdOrigem: string;     // ID numérico do serviço no .35
-  onuIdOrigem: string;         // ID da ONU no .35 (da URL /onu/<ID>/edit/)
-  
+  loginOriginal: string; // ex: "vhdeoliveira"
+  loginAlterado: string; // ex: "vhdeoliveira1"
+  servicoIdOrigem: string; // ID numérico do serviço no .35
+  onuIdOrigem: string; // ID da ONU no .35 (da URL /onu/<ID>/edit/)
+
   // OLT
-  oltId: string;               // ID da OLT (da URL /olt/<ID>/auth/onu/)
-  oltNome: string;             // Nome da OLT
-  ponId: string;               // ID do PON (value do select #id_pon)
-  ponLabel: string;            // Label do PON (Slot X - PON Y)
-  
+  oltId: string; // ID da OLT (da URL /olt/<ID>/auth/onu/)
+  oltNome: string; // Nome da OLT
+  ponId: string; // ID do PON (value do select #id_pon)
+  ponLabel: string; // Label do PON (Slot X - PON Y)
+
   // ONU
-  serial: string;              // phy_addr / serial da ONU (ex: "ALCLFC527CDC")
-  templateNome: string;        // nome do template
+  serial: string; // phy_addr / serial da ONU (ex: "ALCLFC527CDC")
+  templateNome: string; // nome do template
   ident: string;
   onuLogin: string;
   onuPassword: string;
-  
+
   // Wi-Fi
   wifiSsid: string;
   wifiPassword: string;
@@ -25,16 +25,16 @@ export interface MigrationData {
   wifiSsid5: string;
   wifiPassword5: string;
   wifiChannel5: string;
-  
+
   // Controle
   status: MigrationStatus;
   completedSteps: StepId[];
   timestamp: number;
-  servicoIdDestino: string;    // ID numérico do serviço no .53
+  servicoIdDestino: string; // ID numérico do serviço no .53
   session_disconnected?: boolean; // Se a sessão duplicada foi desconectada antes de descadastrar
   checkOnlineStartTime?: number; // Timestamp de quando começou a vigia online
-  retryCount?: number;         // Contador de tentativas de uma etapa
-  lastAttemptStep?: string;    // Nome da última etapa tentada
+  retryCount?: number; // Contador de tentativas de uma etapa
+  lastAttemptStep?: string; // Nome da última etapa tentada
   contratoIdOrigem?: string;
   contratoIdDestino?: string;
   clienteIdOrigem?: string;
@@ -55,30 +55,30 @@ export interface MigrationData {
   hasSearchedSuggestion?: boolean;
 }
 
-export type MigrationStatus = 
-  | 'idle' 
-  | 'collecting'
-  | 'confirming'
-  | 'origem_cancelando'
-  | 'origem_login'
-  | 'origem_editando_onu'
-  | 'origem_descadastrando'
-  | 'destino_ready'
-  | 'destino_ativando'
-  | 'destino_provisionando'
-  | 'done'
-  | 'error';
+type MigrationStatus =
+  | "idle"
+  | "collecting"
+  | "confirming"
+  | "origem_cancelando"
+  | "origem_login"
+  | "origem_editando_onu"
+  | "origem_descadastrando"
+  | "destino_ready"
+  | "destino_ativando"
+  | "destino_provisionando"
+  | "done"
+  | "error";
 
-export type StepId = 
-  | 'collect'
-  | 'cancel_contract'
-  | 'change_login'
-  | 'edit_onu'
-  | 'deauth_onu'
-  | 'find_client_destino'
-  | 'activate_client'
-  | 'auth_onu'
-  | 'tl1'
-  | 'check_signal'
-  | 'check_online'
-  | 'set_fixed_ip';
+export type StepId =
+  | "collect"
+  | "cancel_contract"
+  | "change_login"
+  | "edit_onu"
+  | "deauth_onu"
+  | "find_client_destino"
+  | "activate_client"
+  | "auth_onu"
+  | "tl1"
+  | "check_signal"
+  | "check_online"
+  | "set_fixed_ip";

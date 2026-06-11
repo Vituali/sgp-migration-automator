@@ -16,26 +16,29 @@ function injectMainScript() {
 async function init() {
   if (document.getElementById(ROOT_ID)) return;
 
-  const result = await chrome.storage.local.get('sgp_ui_settings') as { sgp_ui_settings?: UiSettings };
+  const result = (await chrome.storage.local.get("sgp_ui_settings")) as {
+    sgp_ui_settings?: UiSettings;
+  };
   const isEnabled = result.sgp_ui_settings?.isMasterEnabled !== false;
 
   if (isEnabled) {
     // Prefixar timestamps nos logs do content script para facilitar debug
     // Evita prefixar se a primeira string já começa com um timestamp ISO (para não duplicar)
-    (function() {
+    (function () {
       const origLog = console.log.bind(console);
       const origWarn = console.warn.bind(console);
       const origError = console.error.bind(console);
-      const looksLikeIso = (s: any) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s);
-      console.log = (...args: any[]) => {
+      const looksLikeIso = (s: unknown) =>
+        typeof s === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s);
+      console.log = (...args: unknown[]) => {
         if (args.length > 0 && looksLikeIso(args[0])) return origLog(...args);
         return origLog(new Date().toISOString(), ...args);
       };
-      console.warn = (...args: any[]) => {
+      console.warn = (...args: unknown[]) => {
         if (args.length > 0 && looksLikeIso(args[0])) return origWarn(...args);
         return origWarn(new Date().toISOString(), ...args);
       };
-      console.error = (...args: any[]) => {
+      console.error = (...args: unknown[]) => {
         if (args.length > 0 && looksLikeIso(args[0])) return origError(...args);
         return origError(new Date().toISOString(), ...args);
       };
@@ -44,7 +47,7 @@ async function init() {
     injectMainScript();
   }
 
-  window.addEventListener('pageshow', (event) => {
+  window.addEventListener("pageshow", (event) => {
     if (event.persisted) {
       window.location.reload();
     }
@@ -69,7 +72,7 @@ async function init() {
   reactRoot.render(
     <React.StrictMode>
       <Sidebar />
-    </React.StrictMode>,
+    </React.StrictMode>
   );
 }
 

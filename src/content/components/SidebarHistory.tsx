@@ -26,7 +26,12 @@ export const SidebarHistory: React.FC<SidebarHistoryProps> = ({
             <div key={id} className="sgp-history-item">
               <div className="sgp-history-item-main">
                 <span className="sgp-history-item-login">{item.login}</span>
-                <span className="sgp-history-item-time">{new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                <span className="sgp-history-item-time">
+                  {new Date(item.timestamp).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
               </div>
               <div className="sgp-history-item-name">{item.nome}</div>
             </div>

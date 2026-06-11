@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { storage } from "../../lib/storage";
 import { useServicos } from "./hooks/useServicos";
 
@@ -23,19 +23,18 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
 }) => {
   const { data, startAutomation, pauseAutomation, resetAutomation } =
     useServicos();
-  const [contractId, setContractId] = useState("");
+  const [manualContractId, setManualContractId] = useState("");
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
 
-  // Tenta auto-detectar o contrato ID da URL do SGP
-  useEffect(() => {
-    const path = window.location.pathname;
-    const match = path.match(/\/(?:clientecontrato|contrato)\/(\d+)\//);
-    if (match && match[1]) {
-      setContractId(match[1]);
-    } else if (data.contractId) {
-      setContractId(data.contractId);
-    }
-  }, [data.contractId]);
+  // Derived state to avoid calling setState in useEffect
+  const contractId =
+    data.contractId ||
+    manualContractId ||
+    (() => {
+      const path = window.location.pathname;
+      const match = path.match(/\/(?:clientecontrato|contrato)\/(\d+)\//);
+      return match && match[1] ? match[1] : "";
+    })();
 
   const handleToggleService = (id: string) => {
     if (selectedServices.includes(id)) {
@@ -144,7 +143,9 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
             pattern="[0-9]*"
             disabled={isRunning}
             value={contractId}
-            onChange={(e) => setContractId(e.target.value.replace(/\D/g, ""))}
+            onChange={(e) =>
+              setManualContractId(e.target.value.replace(/\D/g, ""))
+            }
             placeholder="Ex: 138848"
             style={{
               width: "100%",
@@ -160,7 +161,7 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
             }}
           />
           {window.location.pathname.match(
-            /\/(?:clientecontrato|contrato)\/(\d+)\//,
+            /\/(?:clientecontrato|contrato)\/(\d+)\//
           ) && (
             <span
               style={{
@@ -462,5 +463,3 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
     </div>
   );
 };
-
-export default ServicosModule;
