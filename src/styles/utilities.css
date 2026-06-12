@@ -1,0 +1,142 @@
+/* ══════════════════════════════════════════
+   Flexbox Utilities
+   ══════════════════════════════════════════ */
+
+.sgp-flex-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sgp-flex-row-baseline {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.sgp-flex-row-gap-4 {
+  display: flex;
+  gap: 4px;
+}
+
+.sgp-flex-row-gap-8 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sgp-flex-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.sgp-flex-col-gap-4 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sgp-flex-col-gap-6 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sgp-flex-col-gap-8 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sgp-flex-1 {
+  flex: 1;
+}
+
+.sgp-grid-2-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* ══════════════════════════════════════════
+   Spacing Utilities
+   ══════════════════════════════════════════ */
+
+.sgp-mt-4 {
+  margin-top: var(--sgp-space-1);
+}
+.sgp-mt-12 {
+  margin-top: var(--sgp-space-3);
+}
+.sgp-mt-24 {
+  margin-top: var(--sgp-space-6);
+}
+.sgp-mb-12 {
+  margin-bottom: var(--sgp-space-3);
+}
+.sgp-mb-16 {
+  margin-bottom: var(--sgp-space-4);
+}
+
+.sgp-p-4 {
+  padding: var(--sgp-space-4);
+}
+.sgp-p-3 {
+  padding: var(--sgp-space-3);
+}
+.sgp-p-2 {
+  padding: var(--sgp-space-2);
+}
+
+.sgp-cursor-pointer {
+  cursor: pointer;
+}
+.sgp-cursor-wait {
+  cursor: wait;
+}
+
+/* ══════════════════════════════════════════
+   Text Utilities
+   ══════════════════════════════════════════ */
+
+.sgp-text-center {
+  text-align: center;
+}
+.sgp-text-left {
+  text-align: left;
+}
+.sgp-text-right {
+  text-align: right;
+}
+
+.sgp-text-muted {
+  color: var(--sgp-text-muted);
+}
+.sgp-accent-color {
+  color: var(--sgp-accent) !important;
+}
+.sgp-success {
+  color: var(--sgp-success) !important;
+}
+.sgp-error {
+  color: var(--sgp-error) !important;
+}
+
+/* ══════════════════════════════════════════
+   Focus & Interaction
+   ══════════════════════════════════════════ */
+
+.sgp-focus-ring:focus-visible {
+  outline: none;
+  box-shadow: var(--sgp-focus-ring);
+}
+
+/* ══════════════════════════════════════════
+   Misc
+   ══════════════════════════════════════════ */
+
+.sgp-truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

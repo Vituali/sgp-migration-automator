@@ -184,7 +184,7 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
           📊 {showMilestones ? "Tabela" : "Meta Diária"}{" "}
           {showMilestones ? "◀" : "▶"}
         </span>
-        <div className="sgp-flex-gap-8-center">
+        <div className="sgp-flex-row-gap-8">
           <button
             onClick={() => setIsEditing(!isEditing)}
             className="sgp-pace-edit-btn"

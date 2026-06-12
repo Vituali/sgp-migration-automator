@@ -57,7 +57,7 @@ export function useMigrationAutomation({
         ) as StepId[],
       });
 
-      await new Promise((r) => setTimeout(r, 600));
+      await new Promise((r) => setTimeout(r, 2200));
 
       console.log("[Sidebar] Dados salvos. Voltando para o serviço...");
       if (document.referrer) {

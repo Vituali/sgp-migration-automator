@@ -313,23 +313,74 @@ export const fillComodatoForm = (
   ) {
     fillItem(0, "ONU FIBERHOME");
 
-    const addRowBtn = doc.querySelector(".add-row a") as HTMLAnchorElement;
-    if (addRowBtn) {
-      addRowBtn.click();
+    let attempts = 0;
+    const maxAttempts = 15; // Tenta por até 3 segundos (15 * 200ms)
 
-      setTimeout(() => {
-        const produtoSecundario =
-          selectedOption === "fiberhome_tplink"
-            ? "ROTEADOR PREMIUM TP-LINK"
-            : "ROTEADOR HUAWEI WIFI WS7001";
+    const tryClickAddRow = () => {
+      const currentDoc = getDocument();
+      const addRowBtn = currentDoc.querySelector(
+        ".add-row a"
+      ) as HTMLAnchorElement;
 
-        fillItem(1, produtoSecundario);
-        finalizeComodatoForm(collectedData, uiSettings, hasErrors);
-      }, 300); // Dá um tempo para o script do Django clonar a linha
-      return; // Retorna para não executar a finalização síncrona duplicada
-    } else {
-      toast.error('Botão "Adicionar outro(a) Produto" não encontrado.');
-    }
+      if (addRowBtn) {
+        addRowBtn.click();
+
+        let rowAttempts = 0;
+        const maxRowAttempts = 15; // Tenta por até 3 segundos (15 * 200ms)
+
+        const tryFillSecondRow = () => {
+          const checkDoc = getDocument();
+          const secondRowSelect = checkDoc.getElementById(
+            "id_comodatoitens_set-1-produto"
+          );
+
+          if (secondRowSelect) {
+            const produtoSecundario =
+              selectedOption === "fiberhome_tplink"
+                ? "ROTEADOR PREMIUM TP-LINK"
+                : "ROTEADOR HUAWEI WIFI WS7001";
+
+            fillItem(1, produtoSecundario);
+            finalizeComodatoForm(collectedData, uiSettings, hasErrors);
+          } else {
+            rowAttempts++;
+            if (rowAttempts < maxRowAttempts) {
+              console.log(
+                `[Comodato] Segunda linha não encontrada no DOM. Tentativa ${rowAttempts}/${maxRowAttempts}. Retentando em 200ms...`
+              );
+              setTimeout(tryFillSecondRow, 200);
+            } else {
+              console.error(
+                "[Comodato] Timeout aguardando segunda linha de produto ser criada."
+              );
+              toast.error(
+                "Não foi possível preencher o segundo produto (Timeout)."
+              );
+              finalizeComodatoForm(collectedData, uiSettings, true);
+            }
+          }
+        };
+
+        setTimeout(tryFillSecondRow, 200);
+      } else {
+        attempts++;
+        if (attempts < maxAttempts) {
+          console.log(
+            `[Comodato] Botão "Adicionar outro(a) Produto" não encontrado. Tentativa ${attempts}/${maxAttempts}. Retentando em 200ms...`
+          );
+          setTimeout(tryClickAddRow, 200);
+        } else {
+          console.error(
+            '[Comodato] Botão "Adicionar outro(a) Produto" não encontrado após retentativas.'
+          );
+          toast.error('Botão "Adicionar outro(a) Produto" não encontrado.');
+          finalizeComodatoForm(collectedData, uiSettings, true);
+        }
+      }
+    };
+
+    tryClickAddRow();
+    return; // Retorna para não executar a finalização síncrona duplicada
   }
 
   // --- LÓGICA DE FINALIZAÇÃO (PÓS-PREENCHIMENTO SÍNCRONO) ---

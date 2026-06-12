@@ -1,8 +1,9 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import Sidebar from "./Sidebar";
-import styles from "./sidebar.css?inline";
 import type { UiSettings } from "../lib/storage";
+
+import sidebarCss from "./sidebar.css?inline";
 
 const ROOT_ID = "sgp-migration-ext-root";
 
@@ -63,7 +64,7 @@ async function init() {
 
   // Create style element for the shadow root
   const styleEl = document.createElement("style");
-  styleEl.textContent = styles;
+  styleEl.textContent = sidebarCss;
   shadowRoot.appendChild(styleEl);
 
   document.body.appendChild(root);

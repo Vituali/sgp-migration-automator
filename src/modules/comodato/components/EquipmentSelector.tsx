@@ -212,7 +212,7 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
               }}
               onClick={() => onSelectOption(suggestedEquipment.id)}
             >
-              🎯 Usar Palpite
+              🎯 1. Usar Palpite
             </button>
           )}
         </div>

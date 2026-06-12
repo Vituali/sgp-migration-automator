@@ -30,6 +30,8 @@ export type UseSidebarSettings = {
   setIsStatusVisible: (v: boolean) => void;
   showHistory: boolean;
   setShowHistory: (v: boolean) => void;
+  sidebarWidth: "compact" | "default" | "expanded";
+  setSidebarWidth: (v: "compact" | "default" | "expanded") => void;
   applyUiSettings: (ui: UiSettings) => void;
 };
 
@@ -50,6 +52,9 @@ export function useSidebarSettings() {
   const [isStepsVisible, setIsStepsVisible] = useState(false);
   const [isStatusVisible, setIsStatusVisible] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState<
+    "compact" | "default" | "expanded"
+  >("default");
 
   const applyUiSettings = useCallback((ui: UiSettings) => {
     setIsFullyAutomatic(!!ui.isFullyAutomatic);
@@ -66,6 +71,7 @@ export function useSidebarSettings() {
     setIsStepsVisible(ui.isStepsVisible !== false);
     setIsStatusVisible(ui.isStatusVisible !== false);
     setShowHistory(!!ui.showHistory);
+    setSidebarWidth(ui.sidebarWidth || "default");
   }, []);
 
   return {
@@ -97,6 +103,8 @@ export function useSidebarSettings() {
     setIsStatusVisible,
     showHistory,
     setShowHistory,
+    sidebarWidth,
+    setSidebarWidth,
     applyUiSettings,
   } as const;
 }

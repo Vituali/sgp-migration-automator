@@ -22,7 +22,12 @@ import { MigrationContainer } from "../modules/migracao/MigrationContainer";
 import { ServicosModule } from "../modules/servicos/ServicosModule";
 
 const Sidebar: React.FC = () => {
-  const [isMinimized, setIsMinimized] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(() => {
+    return /\/admin\/atendimento\/cliente\/\d+\/ocorrencias\/?/.test(
+      window.location.href
+    );
+  });
   const [opacity, setOpacity] = useState(0.95);
   const [showSettings, setShowSettings] = useState(false);
   const [isMasterEnabled, setIsMasterEnabled] = useState(true);
@@ -32,7 +37,12 @@ const Sidebar: React.FC = () => {
   const { isDeveloperMode, handleVersionClick, setIsDeveloperMode } =
     useDeveloperMode();
   const settings = useSidebarSettings();
-  const { isSimulationMode, setIsSimulationMode, applyUiSettings } = settings;
+  const {
+    isSimulationMode,
+    setIsSimulationMode,
+    applyUiSettings,
+    sidebarWidth,
+  } = settings;
   const cachedTabId = useRef<number | null>(null);
 
   const updateData = useCallback(
@@ -138,6 +148,7 @@ const Sidebar: React.FC = () => {
           setData(INITIAL_MIGRATION_DATA);
         } else setData(saved);
       }
+      setIsInitialized(true);
     }
     init();
 
@@ -153,6 +164,7 @@ const Sidebar: React.FC = () => {
         setIsEnabled(n.isEnabled !== false);
         setWorkMode(n.currentMode || "menu");
         setIsDeveloperMode(!!n.isDeveloperMode);
+        setOpacity(n.opacity !== undefined ? n.opacity : 0.95);
         applyUiSettings(n);
       }
       const tabKey = `sgp_migration_${cachedTabId.current}`;
@@ -172,6 +184,58 @@ const Sidebar: React.FC = () => {
     };
   }, [setIsDeveloperMode, applyUiSettings]);
 
+  // Listener global para atalhos numéricos (1 a 9)
+  useEffect(() => {
+    const handleGlobalKeydown = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement;
+
+      // Ignora atalhos se o foco estiver em campos de texto/seleção
+      if (
+        activeEl &&
+        (activeEl.tagName === "INPUT" ||
+          activeEl.tagName === "TEXTAREA" ||
+          activeEl.tagName === "SELECT" ||
+          activeEl.getAttribute("contenteditable") === "true")
+      ) {
+        return;
+      }
+
+      // Captura teclas de 1 a 9 sem modificadores (Alt, Ctrl, Meta)
+      if (
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        e.key >= "1" &&
+        e.key <= "9"
+      ) {
+        const digit = e.key;
+        const host = document.querySelector("#sgp-migration-ext-root");
+        const root = host?.shadowRoot;
+        if (!root) return;
+
+        const buttons = Array.from(
+          root.querySelectorAll("button")
+        ) as HTMLButtonElement[];
+
+        const targetBtn = buttons.find((btn) => {
+          const txt = btn.textContent || "";
+          return txt.includes(`${digit}.`) || txt.includes(`${digit} .`);
+        });
+
+        if (targetBtn) {
+          if (!targetBtn.disabled) {
+            e.preventDefault();
+            targetBtn.click();
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalKeydown);
+    return () => window.removeEventListener("keydown", handleGlobalKeydown);
+  }, []);
+
+  if (!isInitialized) return null;
   if (!isMasterEnabled) return null;
 
   const queueProps = {
@@ -191,7 +255,15 @@ const Sidebar: React.FC = () => {
       <button
         onClick={() => setIsMinimized(!isMinimized)}
         className="sgp-minimize-handle"
-        style={{ right: isMinimized ? 0 : 350 }}
+        style={{
+          right: isMinimized
+            ? 0
+            : sidebarWidth === "compact"
+              ? 300
+              : sidebarWidth === "expanded"
+                ? 400
+                : 350,
+        }}
         title={isMinimized ? "Expandir" : "Recolher"}
       >
         {isMinimized ? "◀" : "▶"}
@@ -199,10 +271,18 @@ const Sidebar: React.FC = () => {
 
       <div
         id="sgp-migration-root"
-        style={{
-          transform: isMinimized ? "translateX(100%)" : "none",
-          opacity: isMinimized ? 0 : opacity,
-        }}
+        style={
+          {
+            transform: isMinimized ? "translateX(100%)" : "none",
+            opacity: isMinimized ? 0 : opacity,
+            "--sgp-sidebar-width":
+              sidebarWidth === "compact"
+                ? "300px"
+                : sidebarWidth === "expanded"
+                  ? "400px"
+                  : "350px",
+          } as React.CSSProperties
+        }
       >
         <div className="sgp-sidebar-header">
           <button

@@ -22,9 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-/dist - Copia
+
+dist_NexusSGP.zip
 extension.zip
 dicas_boas_praticas.md
 
 # Generated icon files (source is public/gemini-svg.svg)
 public/icon-*.png
+NexusSGP.zip

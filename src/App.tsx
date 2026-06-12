@@ -127,7 +127,7 @@ function App() {
   };
 
   return (
-    <div className="popup-container">
+    <div className="popup-container popup-vars">
       <div className="popup-header">
         <h1>Nexus SGP Configurações</h1>
       </div>
@@ -377,13 +377,98 @@ function App() {
       >
         <span className="setting-label">🎨 Interface</span>
         <div className="setting-control popup-settings-list">
+          {/* Largura da Sidebar */}
           <div
             className="popup-settings-row"
+            style={{
+              padding: "8px",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <div className="popup-settings-info-col">
+              <span className="popup-item-label" style={{ fontWeight: "bold" }}>
+                Largura da Sidebar
+              </span>
+              <span className="popup-desc-text" style={{ fontSize: "11px" }}>
+                Largura compacta (300px), padrão (350px) ou expandida (400px)
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: "6px" }}>
+              <button
+                type="button"
+                className={`sgp-btn ${
+                  settings.sidebarWidth === "compact"
+                    ? "sgp-btn-primary"
+                    : "sgp-btn-secondary"
+                }`}
+                style={{
+                  padding: "4px 8px",
+                  fontSize: "11px",
+                  width: "auto",
+                  margin: 0,
+                }}
+                onClick={async () => {
+                  setSettings((prev) => ({ ...prev, sidebarWidth: "compact" }));
+                  await storage.setUiSettings({ sidebarWidth: "compact" });
+                }}
+              >
+                Compacto
+              </button>
+              <button
+                type="button"
+                className={`sgp-btn ${
+                  settings.sidebarWidth === "default" || !settings.sidebarWidth
+                    ? "sgp-btn-primary"
+                    : "sgp-btn-secondary"
+                }`}
+                style={{
+                  padding: "4px 8px",
+                  fontSize: "11px",
+                  width: "auto",
+                  margin: 0,
+                }}
+                onClick={async () => {
+                  setSettings((prev) => ({ ...prev, sidebarWidth: "default" }));
+                  await storage.setUiSettings({ sidebarWidth: "default" });
+                }}
+              >
+                Padrão
+              </button>
+              <button
+                type="button"
+                className={`sgp-btn ${
+                  settings.sidebarWidth === "expanded"
+                    ? "sgp-btn-primary"
+                    : "sgp-btn-secondary"
+                }`}
+                style={{
+                  padding: "4px 8px",
+                  fontSize: "11px",
+                  width: "auto",
+                  margin: 0,
+                }}
+                onClick={async () => {
+                  setSettings((prev) => ({
+                    ...prev,
+                    sidebarWidth: "expanded",
+                  }));
+                  await storage.setUiSettings({ sidebarWidth: "expanded" });
+                }}
+              >
+                Expandido
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="popup-settings-row popup-settings-row-divider"
             style={{
               flexDirection: "column",
               alignItems: "stretch",
               gap: "8px",
               padding: "8px",
+              paddingTop: "12px",
             }}
           >
             <span

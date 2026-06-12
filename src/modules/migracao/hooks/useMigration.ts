@@ -1160,15 +1160,32 @@ export const useMigration = ({
           bodyTextTerminal.includes("ont-olt-distance") ||
           bodyTextTerminal.includes("COMPLD");
 
-        // Erros reportados pelo terminal TL1
-        const hasTerminalError_local =
-          lowText.includes("deny") ||
-          lowText.includes("sarb") ||
-          lowText.includes("plna") ||
-          lowText.includes("ipms") ||
-          lowText.includes("sares") ||
-          lowText.includes("eof") ||
-          lowText.includes("falha");
+        // Erros reportados pelo terminal TL1 (dividido por blocos para ignorar erros não-críticos de canais de Wi-Fi)
+        let hasTerminalError_local = false;
+        const terminalBlocks = lowText.split(";");
+        for (const block of terminalBlocks) {
+          const hasBlockError =
+            block.includes("deny") ||
+            block.includes("sarb") ||
+            block.includes("plna") ||
+            block.includes("ipms") ||
+            block.includes("sares") ||
+            block.includes("eof") ||
+            block.includes("falha");
+
+          if (hasBlockError) {
+            // Ignoramos erros do parâmetro de canal de Wi-Fi, já que o roteador fica online com sucesso
+            if (block.includes("channel")) {
+              console.log(
+                "[Sidebar] Ignorando erro não-crítico de canal de Wi-Fi:",
+                block.trim()
+              );
+              continue;
+            }
+            hasTerminalError_local = true;
+            break;
+          }
+        }
 
         if (hasTerminalError_local !== hasTerminalError) {
           setHasTerminalError(hasTerminalError_local);
@@ -1216,8 +1233,9 @@ export const useMigration = ({
         }
 
         if (activeScreen === "destino_onu_tl1" && !tl1Done) {
-          // SUCESSO: COMPLD detectado → marca tl1 concluído e navega para verificar online
-          const hasCOMPLD = bodyTextTerminal.includes("COMPLD");
+          // SUCESSO: COMPLD detectado → marca tl1 concluído (apenas se não houver erro no terminal)
+          const hasCOMPLD =
+            bodyTextTerminal.includes("COMPLD") && !hasTerminalError_local;
 
           if (
             hasCOMPLD &&
@@ -1226,56 +1244,74 @@ export const useMigration = ({
           ) {
             delete window._tl1_error_refresh_attempted;
             console.log(
-              "[Sidebar] TL1: COMPLD detectado. Marcando passo e navegando para verificar online..."
+              "[Sidebar] TL1: COMPLD detectado. Marcando passo como concluído..."
             );
             const newSteps = Array.from(
               new Set([...(data.completedSteps || []), "tl1"])
             ) as StepId[];
             await updateData({ completedSteps: newSteps });
-            toast.success(
-              "✅ TL1 concluído com COMPLD! Verificando conexão...",
-              5000
-            );
 
-            // Navega de volta para a tela de serviço para verificar se está online
-            const serviceId = data.servicoIdDestino;
-            if (serviceId) {
-              window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${serviceId}/?tab=1`;
+            if (isEnabled && isMasterEnabled && isFullyAutomatic) {
+              toast.success(
+                "✅ TL1 concluído com COMPLD! Verificando conexão...",
+                5000
+              );
+              // Navega de volta para a tela de serviço para verificar se está online
+              const serviceId = data.servicoIdDestino;
+              if (serviceId) {
+                window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${serviceId}/?tab=1`;
+              } else {
+                window.history.back();
+              }
             } else {
-              window.history.back();
+              toast.success("✅ TL1 concluído com COMPLD!", 5000);
             }
           }
 
-          // ERRO: terminal retornou erro → tenta UM reload (8s). Se já tentou, não adianta repetir.
-          if (
-            hasTerminalError_local &&
-            !hasCOMPLD &&
-            !isProcessing.current &&
-            !window._tl1_error_refresh_scheduled &&
-            !window._tl1_error_refresh_attempted
-          ) {
-            window._tl1_error_refresh_scheduled = true;
-            window._tl1_error_refresh_attempted = true;
-            console.log(
-              "[Sidebar] TL1: Erro detectado. Recarregando terminal em 8s..."
-            );
-            toast.warning(
-              "⚠️ Terminal TL1 retornou erro. Recarregando em 8s...",
-              8000
-            );
-            setTimeout(() => {
-              window.location.reload();
-            }, 8000);
-          } else if (
-            hasTerminalError_local &&
-            !hasCOMPLD &&
-            window._tl1_error_refresh_attempted &&
-            !window._tl1_error_refresh_scheduled
-          ) {
-            toast.error(
-              "❌ Terminal TL1: erro persistiu após reload. Verifique manualmente e clique em Migrar para continuar.",
-              0
-            );
+          // ERRO: terminal retornou erro
+          if (hasTerminalError_local && !hasCOMPLD) {
+            if (isEnabled && isMasterEnabled && isFullyAutomatic) {
+              if (
+                !isProcessing.current &&
+                !window._tl1_error_refresh_scheduled &&
+                !window._tl1_error_refresh_attempted
+              ) {
+                window._tl1_error_refresh_scheduled = true;
+                window._tl1_error_refresh_attempted = true;
+                console.log(
+                  "[Sidebar] TL1: Erro detectado (Fase de Testes). Recarregando terminal em 8s..."
+                );
+                toast.warning(
+                  "⚠️ Terminal TL1 retornou erro (Fase de Testes). Recarregando em 8s...",
+                  8000
+                );
+                setTimeout(() => {
+                  window.location.reload();
+                }, 8000);
+              } else if (
+                window._tl1_error_refresh_attempted &&
+                !window._tl1_error_refresh_scheduled
+              ) {
+                toast.error(
+                  "❌ Terminal TL1: erro persistiu após reload (Fase de Testes). Verifique manualmente.",
+                  0
+                );
+              }
+            } else {
+              // Modo Manual
+              if (
+                !(window as unknown as Record<string, unknown>)
+                  ._tl1_manual_error_toast_shown
+              ) {
+                (
+                  window as unknown as Record<string, unknown>
+                )._tl1_manual_error_toast_shown = true;
+                toast.error(
+                  "⚠️ Terminal TL1 retornou erro (Fase de Testes). Verifique manualmente.",
+                  5000
+                );
+              }
+            }
           }
         }
       }
@@ -1283,6 +1319,8 @@ export const useMigration = ({
       if (activeScreen !== "destino_onu_tl1") {
         delete window._tl1_error_refresh_scheduled;
         delete window._tl1_error_refresh_attempted;
+        delete (window as unknown as Record<string, unknown>)
+          ._tl1_manual_error_toast_shown;
       }
 
       // =========================================================================
@@ -1970,8 +2008,6 @@ export const useMigration = ({
   // Listener para Atalhos de Teclado
   useEffect(() => {
     const handleKeydown = async (e: KeyboardEvent) => {
-      const activeEl = document.activeElement;
-
       if (e.altKey && e.key === "Enter") {
         if (screen === "origem_servico" && data.status === "collecting") {
           console.log("[Shortcut] Confirmando dados da coleta (Alt+Enter)...");
@@ -1996,45 +2032,6 @@ export const useMigration = ({
               "Salvar Edição ONU",
               "input[type='submit']"
             );
-          }
-        }
-      }
-
-      if (
-        activeEl &&
-        (activeEl.tagName === "INPUT" ||
-          activeEl.tagName === "TEXTAREA" ||
-          activeEl.tagName === "SELECT" ||
-          activeEl.getAttribute("contenteditable") === "true")
-      ) {
-        return;
-      }
-
-      if (
-        !e.altKey &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        e.key >= "1" &&
-        e.key <= "9"
-      ) {
-        const digit = e.key;
-        const host = document.querySelector("#sgp-migration-ext-root");
-        const root = host?.shadowRoot;
-        if (!root) return;
-
-        const buttons = Array.from(
-          root.querySelectorAll("button")
-        ) as HTMLButtonElement[];
-
-        const targetBtn = buttons.find((btn) => {
-          const txt = btn.textContent || "";
-          return txt.includes(`${digit}.`) || txt.includes(`${digit} .`);
-        });
-
-        if (targetBtn) {
-          if (!targetBtn.disabled) {
-            e.preventDefault();
-            targetBtn.click();
           }
         }
       }

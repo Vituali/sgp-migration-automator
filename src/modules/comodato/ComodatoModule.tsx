@@ -49,7 +49,7 @@ const options = [
   { id: "nbel", label: "NBEL" },
   {
     id: "fiberhome_roteador",
-    label: "FIBERHOME + Roteador Próprio do Cliente",
+    label: "FIBERHOME + Próprio",
   },
   { id: "fiberhome_tplink", label: "FIBERHOME + TP-Link" },
   { id: "fiberhome_huawei", label: "FIBERHOME + Huawei" },

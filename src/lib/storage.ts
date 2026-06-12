@@ -28,6 +28,7 @@ export interface UiSettings {
   autoSkipCompletedComodato?: boolean;
   skipResetOnu?: boolean;
   showHistory?: boolean;
+  sidebarWidth?: "compact" | "default" | "expanded";
 }
 
 export interface MigrationStats {
@@ -226,6 +227,7 @@ export const storage = {
       comodatoOption: null,
       autoSkipCompletedComodato: true,
       skipResetOnu: true,
+      sidebarWidth: "default" as "compact" | "default",
     };
     return { ...defaults, ...(result[UI_SETTINGS] as UiSettings | undefined) };
   },

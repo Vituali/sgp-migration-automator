@@ -16,7 +16,7 @@
   },
   "action": {
     "default_popup": "index.html",
-    "default_title": "SGP Migration",
+    "default_title": "Nexus SGP",
     "default_icon": {
       "16": "icon-16.png",
       "32": "icon-32.png",
@@ -30,10 +30,7 @@
   },
   "content_scripts": [
     {
-      "matches": [
-        "http://201.158.20.35:8000/*",
-        "http://201.158.20.53:8000/*"
-      ],
+      "matches": ["http://201.158.20.35:8000/*", "http://201.158.20.53:8000/*"],
       "js": ["src/content/index.tsx"]
     }
   ],

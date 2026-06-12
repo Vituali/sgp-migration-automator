@@ -1,0 +1,165 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800;900&display=swap");
+
+:root {
+  /* ══════════════════════════════════════════
+     🎨 Background & Surface
+     ══════════════════════════════════════════ */
+  --sgp-bg: rgba(10, 10, 18, 0.94);
+  --sgp-surface: rgba(22, 22, 37, 0.45);
+  --sgp-surface-solid: #11111e;
+  --sgp-surface-bright: #1b1b2f;
+
+  /* ══════════════════════════════════════════
+     💜 Accent / Primary
+     ══════════════════════════════════════════ */
+  --sgp-accent: #708bfd;
+  --sgp-accent-hsl: 229, 97%, 72%;
+  --sgp-accent-soft: rgba(112, 139, 253, 0.12);
+  --sgp-glow: rgba(112, 139, 253, 0.25);
+
+  /* ══════════════════════════════════════════
+     ✅ Status Colors
+     ══════════════════════════════════════════ */
+  --sgp-success: #22c55e;
+  --sgp-success-hsl: 142, 72%, 45%;
+  --sgp-success-bg: rgba(34, 197, 94, 0.12);
+  --sgp-error: #f43f5e;
+  --sgp-error-hsl: 349, 89%, 60%;
+  --sgp-error-bg: rgba(244, 63, 94, 0.12);
+  --sgp-warning: #eab308;
+  --sgp-warning-hsl: 48, 96%, 47%;
+  --sgp-warning-bg: rgba(234, 179, 8, 0.1);
+
+  /* ══════════════════════════════════════════
+     📝 Text Hierarchy
+     ══════════════════════════════════════════ */
+  --sgp-text: #cdd6f4;
+  --sgp-text-bold: #ffffff;
+  --sgp-text-muted: #939ab7;
+
+  /* ══════════════════════════════════════════
+     🔲 Borders, Dividers & Focus
+     ══════════════════════════════════════════ */
+  --sgp-border: rgba(255, 255, 255, 0.08);
+  --sgp-border-accent: rgba(112, 139, 253, 0.3);
+  --sgp-focus-ring:
+    0 0 0 2px rgba(10, 10, 18, 0.9), 0 0 0 4px rgba(112, 139, 253, 0.4);
+
+  /* ══════════════════════════════════════════
+     🪟 Glassmorphism
+     ══════════════════════════════════════════ */
+  --sgp-blur-sm: 8px;
+  --sgp-blur-md: 12px;
+  --sgp-blur-lg: 16px;
+  --sgp-blur-xl: 24px;
+
+  /* ══════════════════════════════════════════
+     📐 Radii
+     ══════════════════════════════════════════ */
+  --sgp-radius-xs: 4px;
+  --sgp-radius-sm: 8px;
+  --sgp-radius-md: 12px;
+  --sgp-radius-lg: 16px;
+  --sgp-radius-xl: 24px;
+  --sgp-radius-full: 9999px;
+
+  /* ══════════════════════════════════════════
+     🌓 Shadows
+     ══════════════════════════════════════════ */
+  --sgp-shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --sgp-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --sgp-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --sgp-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --sgp-shadow-xl: 0 24px 60px rgba(0, 0, 0, 0.6);
+  --sgp-shadow-glow: 0 0 20px rgba(112, 139, 253, 0.25);
+
+  /* ══════════════════════════════════════════
+     📏 Spacing Scale
+     ══════════════════════════════════════════ */
+  --sgp-space-1: 4px;
+  --sgp-space-2: 8px;
+  --sgp-space-3: 12px;
+  --sgp-space-4: 16px;
+  --sgp-space-5: 20px;
+  --sgp-space-6: 24px;
+  --sgp-space-8: 32px;
+  --sgp-space-10: 40px;
+  --sgp-space-12: 48px;
+
+  /* ══════════════════════════════════════════
+     🌀 Gradients
+     ══════════════════════════════════════════ */
+  --sgp-gradient-accent: linear-gradient(135deg, #708bfd, #00d2ff);
+  --sgp-gradient-success: linear-gradient(135deg, #22c55e, #10b981);
+  --sgp-gradient-error: linear-gradient(135deg, #f43f5e, #e11d48);
+  --sgp-gradient-header: linear-gradient(
+    135deg,
+    rgba(112, 139, 253, 0.08),
+    rgba(167, 139, 250, 0.08)
+  );
+  --sgp-gradient-text: linear-gradient(135deg, #708bfd, #a78bfa);
+
+  /* ══════════════════════════════════════════
+     🔤 Typography
+     ══════════════════════════════════════════ */
+  --sgp-font:
+    "Outfit", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+  --sgp-font-mono: "Outfit Mono", "Cascadia Code", Consolas, monospace;
+  --sgp-font-size-xs: 0.7rem;
+  --sgp-font-size-sm: 0.8rem;
+  --sgp-font-size-base: 0.9rem;
+  --sgp-font-size-md: 1.05rem;
+  --sgp-font-size-lg: 1.3rem;
+  --sgp-font-size-xl: 1.6rem;
+  --sgp-font-weight-normal: 400;
+  --sgp-font-weight-medium: 500;
+  --sgp-font-weight-semibold: 600;
+  --sgp-font-weight-bold: 700;
+  --sgp-font-weight-extrabold: 800;
+  --sgp-font-weight-black: 900;
+  --sgp-line-height-tight: 1.25;
+  --sgp-line-height-base: 1.6;
+  --sgp-letter-spacing-tight: -0.01em;
+  --sgp-letter-spacing-wide: 0.03em;
+  --sgp-letter-spacing-wider: 0.08em;
+
+  /* ══════════════════════════════════════════
+     ⚡ Transitions
+     ══════════════════════════════════════════ */
+  --sgp-transition-fast: 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+  --sgp-transition-base: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  --sgp-transition-slow: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
+  --sgp-transition-spring: 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  --sgp-transition-bounce: 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ══════════════════════════════════════════
+     📦 Layout
+     ══════════════════════════════════════════ */
+  --sgp-sidebar-width: 350px;
+  --sgp-popup-width: 320px;
+
+  /* ══════════════════════════════════════════
+     📊 Z-Index Scale
+     ══════════════════════════════════════════ */
+  --sgp-z-sidebar: 9999999;
+  --sgp-z-modal: 20000000;
+  --sgp-z-minimize: 10000000;
+
+  /* ══════════════════════════════════════════
+     🌐 Base Rendering
+     ══════════════════════════════════════════ */
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+/* ── Popup Overrides ── */
+.popup-vars {
+  --sgp-bg: #07070d;
+  --sgp-surface: #121221;
+  --sgp-surface-bright: #1b1b2f;
+  --sgp-border: rgba(255, 255, 255, 0.07);
+}

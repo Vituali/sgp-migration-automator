@@ -1,7 +1,7 @@
 {
-  "name": "extens-o-teste-para-migra-o",
+  "name": "nexus-sgp",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",
     "preview": "vite preview",
-    "zip": "powershell -Command \"Compress-Archive -Path dist/* -DestinationPath extension.zip -Force\""
+    "zip:linux": "zip -r NexusSGP.zip dist",
+    "zip:windows": "powershell -Command \"Compress-Archive -Path dist/* -DestinationPath ./NexusSGP.zip -Force\""
   },
   "dependencies": {
     "react": "^19.2.4",
