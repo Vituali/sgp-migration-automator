@@ -1175,9 +1175,14 @@ export const useMigration = ({
 
           if (hasBlockError) {
             // Ignoramos erros do parâmetro de canal de Wi-Fi, já que o roteador fica online com sucesso
-            if (block.includes("channel")) {
+            // Também ignoramos erros de entidade já existente (IEAE / already exists)
+            if (
+              block.includes("channel") ||
+              block.includes("already exists") ||
+              block.includes("ieae")
+            ) {
               console.log(
-                "[Sidebar] Ignorando erro não-crítico de canal de Wi-Fi:",
+                "[Sidebar] Ignorando erro não-crítico (canal ou já cadastrado):",
                 block.trim()
               );
               continue;
