@@ -1,0 +1,90 @@
+/* ══════════════════════════════════════════
+   🔲 Cards
+   ══════════════════════════════════════════ */
+
+.sgp-card {
+  background: linear-gradient(
+    135deg,
+    rgba(22, 22, 37, 0.45) 0%,
+    rgba(10, 10, 18, 0.35) 100%
+  );
+  backdrop-filter: blur(var(--sgp-blur-md));
+  -webkit-backdrop-filter: blur(var(--sgp-blur-md));
+  border-radius: var(--sgp-radius-md);
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--sgp-border);
+  box-shadow: var(--sgp-shadow-sm);
+  transition: all var(--sgp-transition-base);
+}
+
+.sgp-card:hover {
+  border-color: var(--sgp-border-accent);
+  box-shadow:
+    var(--sgp-shadow-md),
+    0 0 16px rgba(112, 139, 253, 0.1);
+  transform: translateY(-2px);
+}
+
+.sgp-card-title {
+  font-weight: var(--sgp-font-weight-bold);
+  font-size: 0.8rem;
+  color: var(--sgp-accent);
+  text-transform: uppercase;
+  letter-spacing: var(--sgp-letter-spacing-wider);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sgp-card-highlight {
+  border: 1.5px solid var(--sgp-accent);
+  box-shadow: 0 0 15px rgba(112, 139, 253, 0.15);
+}
+
+.sgp-card-action-in-progress {
+  border: 1.5px solid var(--sgp-accent);
+  animation: sgp-pulse 2s infinite;
+}
+
+/* ── Waiting Start ── */
+.sgp-card-waiting-start {
+  border-left: 4px solid var(--sgp-accent);
+  background: rgba(112, 139, 253, 0.05);
+}
+
+.sgp-card-waiting-title {
+  color: var(--sgp-accent);
+  font-size: 0.85rem;
+  font-weight: var(--sgp-font-weight-semibold);
+}
+
+.sgp-card-waiting-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--sgp-text-muted);
+}
+
+/* ══════════════════════════════════════════
+   IP Alert
+   ══════════════════════════════════════════ */
+
+.sgp-card-ip-alert {
+  border: 1.5px solid var(--sgp-warning);
+  background: rgba(234, 179, 8, 0.04);
+  margin-bottom: 8px;
+  padding: 12px;
+}
+
+.sgp-card-ip-alert .sgp-card-title {
+  color: var(--sgp-warning);
+  margin-bottom: 8px;
+}
+
+.sgp-ip-alert-desc {
+  font-size: 0.8rem;
+  margin-bottom: 10px;
+  opacity: 0.9;
+}

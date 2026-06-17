@@ -20,17 +20,23 @@ import React from "react";
 import { storage, type MigrationHistoryItem } from "../../lib/storage";
 import { sgp } from "../../lib/sgp";
 import { toast } from "../../lib/toast";
-import { SELECTORS } from "../../lib/selectors";
 import type { MigrationData, StepId } from "../../types/migration";
 import {
   StepList,
   DataPreview,
-  WorkPace,
-  SidebarHistory,
   ContractSearch,
   SharedQueuePanel,
 } from "../../content/components";
-import { findContractLink } from "../../lib/domHelpers";
+import { getModelFlags, buildSteps, getCurrentStep } from "./utils/stepConfig";
+import type { SGPScreen } from "../../lib/detect";
+import {
+  MigrationHeader,
+  StatusDebugPanel,
+  OrigemServicoCards,
+  DestinoAuthCard,
+  FinishSection,
+  DestinoServicoCards,
+} from "./components";
 
 interface MigrationModuleProps {
   setWorkMode: (mode: "menu" | "migration" | "comodato") => void;
@@ -193,89 +199,17 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
   handleProvision,
   handleActivate,
   handleFinishAndReset,
-  handleFinishAndGoToComodato,
 }) => {
-  void handleFinishAndGoToComodato;
-
-  // =========================================================================
-  // 🧠 MAPEAMENTO CONDICIONAL DE ETAPAS (ALCATEL vs FHTT vs NBEL)
-  // =========================================================================
-  // ONUs sensíveis (FHTT e NBEL) possuem fluxos diferenciados:
-  // - ONUs FHTT e NBEL pulam a etapa de edição de ONU no .35 (edit_onu) para evitar loops/bugs.
-  // - ONUs FHTT realizam "Reset de ONU" no lugar do TL1 convencional.
-  // - ONUs NBEL pulam o envio do comando de terminal TL1 completamente.
-  const isFHTT = (data.serial || "").toUpperCase().startsWith("FHTT");
-  const isNBEL = (data.serial || "").toUpperCase().startsWith("NBEL");
-  const isSensitiveModel = isFHTT || isNBEL;
-
-  // Lista dinâmica de passos a serem exibidos no painel lateral
-  const steps: { id: StepId; label: string }[] = [
-    { id: "collect" as StepId, label: "Coleta de dados" },
-    { id: "cancel_contract" as StepId, label: "Cancelar contrato no .35" },
-    { id: "change_login" as StepId, label: "Alterar login no .35" },
-    ...(!isSensitiveModel
-      ? [{ id: "edit_onu" as StepId, label: "Editar ONU no .35" }]
-      : []),
-    { id: "deauth_onu" as StepId, label: "Descadastrar ONU no .35" },
-    { id: "find_client_destino" as StepId, label: "Encontrar cliente no .53" },
-    { id: "activate_client" as StepId, label: "Ativar o cliente no .53" },
-    ...(data.ip
-      ? [{ id: "set_fixed_ip" as StepId, label: "Setar IP Fixo no .53" }]
-      : []),
-    { id: "auth_onu" as StepId, label: "Provisionar no .53" },
-    {
-      id: "tl1" as StepId,
-      label: isFHTT
-        ? "Resetar ONU (FHTT)"
-        : isNBEL
-          ? "Pular TL1 (NBEL)"
-          : "Comando TL1 (Alcatel)",
-    },
-    { id: "check_online" as StepId, label: "Verificar Conexão (Online)" },
-  ];
-
+  const { isFHTT, isSensitiveModel } = getModelFlags(data.serial || "");
+  const steps = buildSteps(data);
+  const currentStep = getCurrentStep(
+    steps,
+    data.completedSteps || [],
+    screen as SGPScreen,
+    data
+  );
   const isDestino = window.location.host.includes("53");
   const tl1Done = (data.completedSteps || []).includes("tl1");
-
-  // =========================================================================
-  // ⏳ CÁLCULO E OVERRIDES DA ETAPA ATUAL (CURRENT STEP)
-  // =========================================================================
-  // Identifica dinamicamente a primeira etapa não concluída ou força
-  // a etapa ativa com base na detecção da tela atual do navegador.
-  let currentStep = steps.find(
-    (s) => !(data.completedSteps || []).includes(s.id)
-  )?.id;
-
-  // Força etapa corrente baseada na tela/URL do SGP carregada no momento
-  if (screen === "destino_onu_tl1") currentStep = "tl1";
-  if (screen === "destino_status_add") currentStep = "activate_client";
-  if (screen === "origem_contrato_cancel") currentStep = "cancel_contract";
-  if (screen === "origem_login_change") currentStep = "change_login";
-  if (screen === "origem_onu_edit") currentStep = "edit_onu";
-  if (screen === "destino_fttx") currentStep = "tl1";
-  if (
-    screen === "destino_ip_add" &&
-    data.ip &&
-    !(data.completedSteps || []).includes("set_fixed_ip")
-  )
-    currentStep = "set_fixed_ip";
-
-  // Se o usuário está fisicamente no servidor .53 de destino, o indicador do painel lateral
-  // pula etapas pendentes de origem para focar nas ações do destino de forma intuitiva
-  if (
-    (isDestino && currentStep && currentStep.toString().includes("origem_")) ||
-    currentStep === "cancel_contract" ||
-    currentStep === "change_login" ||
-    currentStep === "edit_onu" ||
-    currentStep === "deauth_onu"
-  ) {
-    currentStep = steps.find(
-      (s) =>
-        s.id.startsWith("find_client_") ||
-        s.id === "activate_client" ||
-        s.id === "auth_onu"
-    )?.id;
-  }
   const handlePlayQueueItem = React.useCallback(
     async (currentId: string) => {
       // Desativa o modo automático para evitar loops de auto-skip e permitir inspeção manual
@@ -313,173 +247,28 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
   return (
     <>
       <div className="sgp-migration-module animate-fade">
-        {/* Cabeçalho do Módulo de Migração */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "4px 12px 16px 12px",
-          }}
-        >
-          <span
-            style={{
-              fontSize: "0.7rem",
-              fontWeight: "bold",
-              color: "var(--sgp-accent)",
-              opacity: 0.8,
-              textTransform: "uppercase",
-              letterSpacing: "1px",
-            }}
-          >
-            🚀 Módulo: Migração
-          </span>
-          {data.status === "idle" && (
-            <button
-              className="sgp-btn sgp-btn-secondary"
-              style={{
-                padding: "4px 8px",
-                fontSize: "0.65rem",
-                width: "auto",
-                background: "rgba(255,255,255,0.05)",
-                opacity: 0.6,
-              }}
-              onClick={async () => {
-                setWorkMode("menu");
-                await storage.setUiSettings({ currentMode: "menu" });
-              }}
-            >
-              Mudar Módulo
-            </button>
-          )}
-        </div>
+        <MigrationHeader
+          setWorkMode={setWorkMode}
+          screen={screen}
+          data={data}
+          count={count}
+          stats={stats}
+          showHistory={showHistory}
+          setShowHistory={setShowHistory}
+          history={history}
+          handleDecrement={handleDecrement}
+          handleIncrement={handleIncrement}
+          handleResetCount={handleResetCount}
+          showWorkPace={showWorkPace}
+        />
 
-        {screen !== "destino_auth_onu" && (
-          <div className="sgp-counter-card animate-fade">
-            <div className="sgp-counter-title">Migrações Concluídas</div>
-            <div className="sgp-counter-main">
-              <div className="sgp-counter-value">{count}</div>
-
-              {stats.count > 0 && (
-                <div className="sgp-stats-mini">
-                  <div className="sgp-stats-label">Tempo Médio</div>
-                  <div className="sgp-stats-value">
-                    {Math.floor(stats.totalSeconds / stats.count / 60)}m{" "}
-                    {Math.floor((stats.totalSeconds / stats.count) % 60)}s
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="sgp-counter-controls">
-              <button
-                title="Reduzir"
-                className="sgp-counter-btn sgp-counter-btn-minus"
-                onClick={handleDecrement}
-              >
-                −
-              </button>
-              <button
-                title="Aumentar"
-                className="sgp-counter-btn sgp-counter-btn-plus"
-                onClick={() => handleIncrement(true)}
-              >
-                +
-              </button>
-              <button
-                title="Lista de Clientes"
-                className={`sgp-counter-btn ${showHistory ? "active" : ""}`}
-                onClick={() => setShowHistory(!showHistory)}
-              >
-                📜
-              </button>
-              <button
-                title="Zerar Tudo"
-                className="sgp-counter-btn sgp-counter-btn-reset"
-                onClick={handleResetCount}
-              >
-                ↺
-              </button>
-            </div>
-
-            <SidebarHistory showHistory={showHistory} history={history} />
-          </div>
-        )}
-
-        {data.status === "idle" && showWorkPace && (
-          <WorkPace currentCount={count} />
-        )}
-
-        {isStatusVisible && data.status !== "idle" && (
-          <div className="sgp-status-debug-panel animate-fade">
-            <div className="sgp-status-debug-row">
-              <span className="sgp-debug-label">Status:</span>
-              <span
-                className={`sgp-status-badge ${(data.status || "idle").startsWith("destino_") ? "destino_" : data.status}`}
-              >
-                {(
-                  {
-                    idle: "AGUARDANDO INÍCIO",
-                    collecting: "COLETANDO DADOS",
-                    confirming: "CONFIRMANDO COLETA",
-                    origem_cancelando: "CANCELANDO CONTRATO (.35)",
-                    origem_login: "ALTERANDO LOGIN (.35)",
-                    origem_editando_onu: "EDITANDO ONU (.35)",
-                    origem_descadastrando: "DESCADASTRANDO ONU (.35)",
-                    destino_ready: "PRONTO P/ DESTINO (.53)",
-                    destino_ativando: "ATIVANDO CLIENTE (.53)",
-                    destino_provisionando: "PROVISIONANDO (.53)",
-                    done: "MIGRAÇÃO CONCLUÍDA ✅",
-                  } as Record<string, string>
-                )[data.status || "idle"] ||
-                  (data.status || "idle").toUpperCase()}
-              </span>
-            </div>
-            <div className="sgp-status-debug-row">
-              <span className="sgp-debug-label">Tela:</span>
-              <span className="sgp-debug-value">
-                {(
-                  {
-                    origem_cliente: "Contrato de internet no .35",
-                    origem_servico: "Serviço no .35",
-                    origem_contrato_cancel: "Cancelamento de contrato (.35)",
-                    origem_login_change: "Alteração de login (.35)",
-                    origem_onu_edit: "Edição de ONU (.35)",
-                    origem_onu_deauth: "Descadastro de ONU (.35)",
-                    destino_cliente_list: "Lista de clientes (.53)",
-                    destino_cliente: "Ficha do cliente (.53)",
-                    destino_servico: "Serviço no .53",
-                    destino_servico_info: "Informações do serviço (.53)",
-                    destino_fttx: "FTTx Detalhes (.53)",
-                    destino_onu_tl1: "Terminal TL1 (.53)",
-                    destino_status_add: "Ativação de status (.53)",
-                    destino_ip_add: "Adicionar IP Fixo (.53)",
-                    destino_auth_onu: "Cadastro de ONU (.53)",
-                  } as Record<string, string>
-                )[screen] ||
-                  screen ||
-                  "—"}
-              </span>
-            </div>
-            <div className="sgp-log-timeline">
-              <div className="sgp-log-timeline-title">📋 LOG DE ATIVIDADES</div>
-              {steps.map((s) => {
-                const isDone = (data.completedSteps || []).includes(s.id);
-                const isActive = s.id === currentStep;
-                return (
-                  <div
-                    key={s.id}
-                    className={`sgp-log-entry ${isDone ? "done" : isActive ? "active" : "pending"}`}
-                  >
-                    <span className="sgp-log-icon">
-                      {isDone ? "✅" : isActive ? "▶️" : "⏳"}
-                    </span>
-                    <span>{s.label}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <StatusDebugPanel
+          isStatusVisible={isStatusVisible}
+          data={data}
+          screen={screen}
+          steps={steps}
+          currentStep={currentStep}
+        />
 
         {/* 
           🔒 SALVAGUARDA DE SEGURANÇA: HOST DE DESTINO
@@ -589,8 +378,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
         {/* Visualização Opcional: Ativada pelo toggle */}
         {showDataPreview &&
           data.status !== "idle" &&
-          !(screen === "origem_servico" && data.status === "collecting") &&
-          screen !== "destino_auth_onu" && (
+          !(screen === "origem_servico" && data.status === "collecting") && (
             <div className="animate-fade sgp-mb-16">
               <DataPreview data={data} onUpdate={updateData} />
             </div>
@@ -621,128 +409,18 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
       </div>
 
       <div className="animate-fade sgp-mt-24">
-        {screen === "origem_cliente" && data.status !== "idle" && (
-          <div className="sgp-card sgp-card-action-in-progress animate-fade">
-            <div className="sgp-card-title">📌 ENTRAR NO CONTRATO</div>
-            <button
-              disabled={isProcessing || undefined}
-              className="sgp-btn sgp-btn-primary"
-              onClick={() => {
-                const links = Array.from(
-                  document.querySelectorAll(
-                    'a[href*="/admin/servicos/internet/"]'
-                  )
-                ) as HTMLElement[];
-                const targetLink = findContractLink(links, data);
-                if (targetLink) targetLink.click();
-                else alert("Nenhum contrato de internet encontrado.");
-              }}
-            >
-              {isProcessing ? (
-                <>
-                  <span className="sgp-spin">⚙️</span> Localizando e entrando...
-                </>
-              ) : (
-                <>🚀 1. Entrar no Contrato (Internet) (Auto)</>
-              )}
-            </button>
-          </div>
-        )}
-
-        {(screen === "destino_cliente_list" || screen === "destino_cliente") &&
-          data.status !== "idle" && (
-            <div className="sgp-card sgp-card-action-in-progress animate-fade">
-              <div className="sgp-card-title">📌 ENTRAR NO CONTRATO</div>
-              <button
-                disabled={isProcessing || undefined}
-                className="sgp-btn sgp-btn-success"
-                onClick={() => {
-                  const links = Array.from(
-                    document.querySelectorAll(
-                      'a[href*="/admin/servicos/internet/"], a[href*="/admin/cliente/"]'
-                    )
-                  ) as HTMLElement[];
-                  const targetLink = findContractLink(links, data);
-                  if (targetLink) {
-                    console.log(
-                      "[SGP] Clicando manualmente no contrato encontrado..."
-                    );
-                    const selector = targetLink.id
-                      ? `#${targetLink.id}`
-                      : 'a[href*="/admin/servicos/internet/"]';
-                    sgp.clickInMainWorld(targetLink, selector);
-                    if (
-                      !(data.completedSteps || []).includes(
-                        "find_client_destino"
-                      )
-                    ) {
-                      updateData({
-                        completedSteps: Array.from(
-                          new Set([
-                            ...(data.completedSteps || []),
-                            "find_client_destino",
-                          ])
-                        ) as StepId[],
-                      });
-                    }
-                  } else {
-                    toast.error(
-                      "Não identifiquei o cliente nesta lista. Por favor, entre manualmente."
-                    );
-                  }
-                }}
-              >
-                {isProcessing ? (
-                  <>
-                    <span className="sgp-spin">⚙️</span> Localizando e
-                    entrando...
-                  </>
-                ) : (
-                  <>🚀 1. Entrar no Contrato de Destino (Auto/Manual)</>
-                )}
-              </button>
-            </div>
-          )}
-
-        {screen === "origem_servico" && data.status === "idle" && (
-          <button
-            className={`sgp-btn ${isOffline || isMigrated ? "sgp-btn-warning" : "sgp-btn-primary"} ${startMigrationCountdown > 0 && !(isOffline || isMigrated) ? "sgp-btn-auto-countdown" : ""}`}
-            onClick={() => handleStartMigration(true)}
-          >
-            {isOffline ? (
-              <>⚠️ Offline (Continuar?)</>
-            ) : isMigrated ? (
-              <>⚠️ Já Migrado (Continuar?)</>
-            ) : startMigrationCountdown > 0 ? (
-              <>⚡ Iniciando Automático em {startMigrationCountdown}s...</>
-            ) : (
-              <>🚀 1. Iniciar Migração</>
-            )}
-          </button>
-        )}
-
-        {screen === "origem_servico" && data.status === "collecting" && (
-          <>
-            <DataPreview data={data} onUpdate={updateData} />
-            <button
-              className="sgp-btn sgp-btn-primary"
-              onClick={handleConfirmGathered}
-              title="Atalho: Alt + Enter"
-            >
-              🚀 1. Confirmar e Iniciar Automação
-            </button>
-            <div className="sgp-gather-feedback-text">
-              Próximo passo: <b>1. Cancelar</b> e <b>2. Trocar Login</b> <br />
-              (Serão feitos <b>AUTOMATICAMENTE</b> pela extensão)
-            </div>
-            <button
-              className="sgp-btn sgp-btn-secondary sgp-btn-reset-sidebar"
-              onClick={handleReset}
-            >
-              Recusar / Tentar Novamente
-            </button>
-          </>
-        )}
+        <OrigemServicoCards
+          screen={screen}
+          data={data}
+          updateData={updateData}
+          isProcessing={isProcessing}
+          isOffline={isOffline}
+          isMigrated={isMigrated}
+          startMigrationCountdown={startMigrationCountdown}
+          handleStartMigration={handleStartMigration}
+          handleConfirmGathered={handleConfirmGathered}
+          handleReset={handleReset}
+        />
 
         {screen === "origem_contrato_cancel" && (
           <div className="sgp-card sgp-card-highlight animate-fade">
@@ -820,73 +498,14 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
         )}
 
         {screen === "destino_auth_onu" && (
-          <div className="sgp-flex-col-gap-8">
-            <div className="sgp-mb-8">
-              <DataPreview data={data} onUpdate={updateData} />
-            </div>
-
-            {!(data.completedSteps || []).includes("auth_onu") &&
-              ((window as unknown as Record<string, boolean>)
-                ._auth_fill_triggered ||
-                provisionCountdown > 0) && (
-                <button
-                  disabled={provisionCountdown > 0}
-                  className={`sgp-btn ${provisionCountdown > 0 ? "sgp-btn-secondary" : "sgp-btn-success"} sgp-btn-provision-confirm`}
-                  title={
-                    provisionCountdown > 0
-                      ? "Aguarde o temporizador..."
-                      : "Atalho: Alt + Enter"
-                  }
-                  style={{
-                    cursor: provisionCountdown > 0 ? "not-allowed" : "pointer",
-                    opacity: provisionCountdown > 0 ? 0.7 : 1,
-                  }}
-                  onClick={() => {
-                    const btn = document.querySelector(
-                      SELECTORS.destinoAuth.btnCadastrar
-                    ) as HTMLElement;
-                    if (btn) {
-                      const completed = Array.from(
-                        new Set([...(data.completedSteps || []), "auth_onu"])
-                      ) as StepId[];
-                      updateData({
-                        completedSteps: completed,
-                        status: "destino_provisionando",
-                      });
-                      btn.click();
-                    } else {
-                      toast.error("Botão Cadastrar não encontrado na página.");
-                    }
-                  }}
-                >
-                  {provisionCountdown > 0 ? (
-                    <>⏳ Verifique os dados ({provisionCountdown}s)...</>
-                  ) : (
-                    <>🛠️ ✅ Confirmar Cadastro (Manual)</>
-                  )}
-                </button>
-              )}
-
-            {provisionCountdown === 0 && (
-              <button
-                className="sgp-btn sgp-btn-primary"
-                onClick={() => {
-                  if (isFullyAutomatic) {
-                    handleProvision();
-                  } else {
-                    if (isProcessingRef.current) return;
-                    // Força sincronia do ref de processamento
-                    isProcessingRef.current = true;
-                    sgp.fillAuthOnu(data, false).finally(() => {
-                      isProcessingRef.current = false;
-                    });
-                  }
-                }}
-              >
-                🚀 3. Auto-Preencher Formulário
-              </button>
-            )}
-          </div>
+          <DestinoAuthCard
+            data={data}
+            updateData={updateData}
+            provisionCountdown={provisionCountdown}
+            isFullyAutomatic={isFullyAutomatic}
+            isProcessingRef={isProcessingRef}
+            handleProvision={handleProvision}
+          />
         )}
 
         {screen === "destino_status_add" && data.status !== "idle" && (
@@ -947,44 +566,11 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
             </div>
           )}
 
-        {(data.completedSteps || []).includes("check_online") && (
-          <div className="sgp-finish-section">
-            {data.ip &&
-              !(data.completedSteps || []).includes("set_fixed_ip") && (
-                <div className="sgp-card sgp-card-ip-alert animate-fade">
-                  <div className="sgp-card-title">⚠️ IP FIXO DETECTADO</div>
-                  <div className="sgp-ip-alert-desc">
-                    O cliente possui o IP fixo:{" "}
-                    <b style={{ color: "#fff" }}>{data.ip}</b>. <br />
-                    Não esqueça de vinculá-lo no destino!
-                  </div>
-                  <button
-                    className="sgp-btn sgp-btn-alert-pulse"
-                    onClick={() => {
-                      const hasField = document.querySelector(
-                        SELECTORS.destinoIp.ip
-                      );
-                      if (hasField) {
-                        handleSetFixedIp();
-                      } else {
-                        const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
-                        window.location.href = url;
-                      }
-                    }}
-                  >
-                    🌐 Adicionar IP Fixo no .53
-                  </button>
-                </div>
-              )}
-
-            <button
-              className="sgp-btn sgp-btn-success sgp-finish-pulse sgp-btn-large"
-              onClick={() => handleFinishAndReset(true)}
-            >
-              ✨ Finalizar Migração ✨
-            </button>
-          </div>
-        )}
+        <FinishSection
+          data={data}
+          handleSetFixedIp={handleSetFixedIp}
+          handleFinishAndReset={handleFinishAndReset}
+        />
 
         {/* --- Card Ações no .35 --- */}
         {(data.status === "confirming" ||
@@ -1093,317 +679,25 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
             </div>
           )}
 
-        {/* --- Card Ações no .53 --- */}
-        {(screen === "destino_servico" ||
-          screen === "destino_servico_info" ||
-          screen === "destino_ip_add" ||
-          screen === "destino_cliente" ||
-          screen === "destino_cliente_list" ||
-          screen === "destino_fttx" ||
-          screen === "destino_onu_tl1") &&
-          !(data.completedSteps || []).includes("check_online") && (
-            <div className="sgp-card sgp-action-card-destino animate-fade">
-              <div className="sgp-card-title sgp-section-header-destino">
-                🚀 AÇÕES NO .53
-              </div>
-
-              <div className="sgp-flex-col-gap-8">
-                {!(data.completedSteps || []).includes(
-                  "find_client_destino"
-                ) && (
-                  <button
-                    className="sgp-btn sgp-btn-primary"
-                    onClick={() => {
-                      const newSteps = Array.from(
-                        new Set([
-                          ...(data.completedSteps || []),
-                          "find_client_destino",
-                        ])
-                      ) as StepId[];
-                      updateData({ completedSteps: newSteps });
-                      toast.success("Cliente marcado como encontrado!");
-                    }}
-                  >
-                    🛠️ 1. Confirmar: Cliente Encontrado (.53)
-                  </button>
-                )}
-                {!(data.completedSteps || []).includes("activate_client") && (
-                  <button
-                    className="sgp-btn sgp-btn-primary"
-                    onClick={() => {
-                      updateData({ status: "destino_ativando" });
-                      const btn = document.querySelector(
-                        'a[href*="/status/add/"]'
-                      );
-                      if (btn) (btn as HTMLElement).click();
-                      else
-                        toast.error("Botão de Status (Ativar) não encontrado.");
-                    }}
-                  >
-                    🛠️ 1. Ir para Ativar Cliente (Manual)
-                  </button>
-                )}
-
-                {(data.completedSteps || []).includes("activate_client") &&
-                  data.ip &&
-                  !(data.completedSteps || []).includes("set_fixed_ip") && (
-                    <button
-                      className="sgp-btn sgp-btn-alert-pulse"
-                      onClick={() => {
-                        const hasField = document.querySelector(
-                          SELECTORS.destinoIp.ip
-                        );
-                        if (hasField) {
-                          handleSetFixedIp();
-                        } else {
-                          const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
-                          window.location.href = url;
-                        }
-                      }}
-                    >
-                      🌐 2. Setar IP Fixo ({data.ip})
-                    </button>
-                  )}
-
-                {window.location.host.includes("53") &&
-                  (currentServiceStatus === "inativo" ||
-                    currentServiceStatus === "desativado") && (
-                    <div className="sgp-alert sgp-alert-error animate-pulse sgp-mb-12">
-                      ❌ CLIENTE INATIVO NO .53
-                      <br />
-                      Ative o cliente antes de provisionar.
-                    </div>
-                  )}
-
-                {(data.completedSteps || []).includes("activate_client") &&
-                  !(data.completedSteps || []).includes("auth_onu") && (
-                    <button
-                      disabled={
-                        isSearchingOnu ||
-                        (window.location.host.includes("53") &&
-                          (currentServiceStatus === "inativo" ||
-                            currentServiceStatus === "desativado"))
-                      }
-                      className={`sgp-btn sgp-btn-primary ${isSearchingOnu ? "sgp-btn-loading" : ""}`}
-                      onClick={handleSearchOnu}
-                    >
-                      {isSearchingOnu ? (
-                        <>
-                          <span className="sgp-spin">⚙️</span> Buscando
-                          OLT/Serial...
-                        </>
-                      ) : (
-                        <>
-                          🛠️ {data.ip ? "3" : "2"}. Buscar OLT e Serial (Manual)
-                        </>
-                      )}
-                    </button>
-                  )}
-
-                {(!tl1Done || screen === "destino_onu_tl1") &&
-                  ((data.completedSteps || []).includes("auth_onu") ||
-                    screen === "destino_fttx" ||
-                    screen === "destino_onu_tl1") &&
-                  (!isSensitiveModel || (isFHTT && !skipResetOnu)) && (
-                    <>
-                      {screen !== "destino_fttx" &&
-                        screen !== "destino_onu_tl1" && (
-                          <button
-                            className="sgp-btn sgp-btn-success"
-                            onClick={() => {
-                              const tabLink = document.querySelector(
-                                'a[href*="/detail/"]'
-                              ) as HTMLElement;
-                              if (tabLink) {
-                                tabLink.setAttribute("target", "_self");
-                                tabLink.click();
-                              } else
-                                toast.error(
-                                  "Aba FTTx Detalhes não encontrada."
-                                );
-                            }}
-                          >
-                            🚀 {data.ip ? "4" : "3"}. Ir para FTTx Detalhes
-                            (Reset/Potência)
-                          </button>
-                        )}
-
-                      {screen === "destino_fttx" && (
-                        <button
-                          disabled={
-                            (!hasOpticsData && !tl1Done) || isNavigatingToTl1
-                          }
-                          className={`sgp-btn ${hasOpticsData || tl1Done ? "sgp-btn-success" : "sgp-btn-secondary"} ${isNavigatingToTl1 ? "sgp-btn-loading" : ""}`}
-                          style={{
-                            opacity: hasOpticsData || tl1Done ? 1 : 0.7,
-                          }}
-                          onClick={() => {
-                            if (isFHTT) {
-                              const resetBtn = document.querySelector(
-                                SELECTORS.resetOnu.btnReset
-                              ) as HTMLElement;
-                              if (resetBtn) {
-                                console.log("[Sidebar] Resetando ONU FHTT...");
-                                setIsNavigatingToTl1(true);
-                                resetBtn.setAttribute("target", "_self");
-                                resetBtn.click();
-                              } else {
-                                toast.error("Botão Reset ONU não encontrado.");
-                              }
-                            } else {
-                              const tl1Btn = document.querySelector(
-                                'a[href*="/tl1/cmd/"]'
-                              ) as HTMLElement;
-                              if (tl1Btn) {
-                                console.log(
-                                  "[Sidebar] Indo para o terminal TL1..."
-                                );
-                                setIsNavigatingToTl1(true);
-                                tl1Btn.setAttribute("target", "_self");
-                                tl1Btn.click();
-                              } else {
-                                toast.error(
-                                  "Botão do Terminal TL1 não encontrado."
-                                );
-                              }
-                            }
-                          }}
-                        >
-                          {isNavigatingToTl1 ? (
-                            <>
-                              <span className="sgp-spin">⚙️</span>{" "}
-                              {isFHTT
-                                ? "Resetando ONU..."
-                                : "Abrindo Terminal..."}
-                            </>
-                          ) : hasOpticsData || tl1Done ? (
-                            isFHTT ? (
-                              "🚀 4. Resetar ONU (FHTT)"
-                            ) : (
-                              "🚀 4. Ir para Terminal TL1"
-                            )
-                          ) : (
-                            "⏳ 4. Aguardando Potência..."
-                          )}
-                        </button>
-                      )}
-
-                      {screen === "destino_fttx" &&
-                        !hasOpticsData &&
-                        !tl1Done && (
-                          <button
-                            disabled={refreshCountdown > 0}
-                            className={`sgp-btn ${refreshCountdown > 0 ? "sgp-btn-secondary" : "sgp-btn-refresh-page"}`}
-                            style={{
-                              opacity: refreshCountdown > 0 ? 0.5 : 0.8,
-                              cursor:
-                                refreshCountdown > 0
-                                  ? "not-allowed"
-                                  : "pointer",
-                            }}
-                            onClick={() => {
-                              window.location.reload();
-                            }}
-                          >
-                            {refreshCountdown > 0
-                              ? `⏳ Aguardando p/ Recarregar (${refreshCountdown}s)`
-                              : "🔄 Recarregar Página"}
-                          </button>
-                        )}
-
-                      {screen === "destino_onu_tl1" && (
-                        <div className="sgp-flex-col-gap-8">
-                          {hasOpticsData && (
-                            <div
-                              className={`sgp-feedback-banner ${hasTerminalError ? "sgp-feedback-error" : "sgp-feedback-success"}`}
-                            >
-                              {hasTerminalError ? (
-                                <>
-                                  ⚠️ Parece que não funcionou (Erro detectado)
-                                  EM FASE DE TESTES
-                                </>
-                              ) : (
-                                <>
-                                  ✅ Parece que tá tudo OK (Comando processado)
-                                  EM FASE DE TESTES
-                                </>
-                              )}
-                            </div>
-                          )}
-
-                          {!hasOpticsData && (
-                            <div className="sgp-terminal-waiting-banner">
-                              ⏳ Aguardando retorno do terminal...
-                            </div>
-                          )}
-
-                          <button
-                            className="sgp-btn sgp-btn-success sgp-btn-medium"
-                            onClick={async () => {
-                              // Marca o passo tl1 como concluído antes de navegar
-                              if (
-                                !(data.completedSteps || []).includes("tl1")
-                              ) {
-                                const newSteps = Array.from(
-                                  new Set([
-                                    ...(data.completedSteps || []),
-                                    "tl1" as StepId,
-                                  ])
-                                ) as StepId[];
-                                await updateData({ completedSteps: newSteps });
-                              }
-                              const serviceId = data.servicoIdDestino;
-                              if (serviceId)
-                                window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${serviceId}/?tab=1`;
-                              else window.history.back();
-                            }}
-                          >
-                            ✅ TL1 Enviado / Voltar p/ Contrato
-                          </button>
-
-                          <button
-                            className="sgp-btn sgp-btn-error"
-                            onClick={() => {
-                              const btnPrincipal =
-                                document.querySelector(
-                                  'button[type="submit"]'
-                                ) ||
-                                document.querySelector(
-                                  'input[type="submit"]'
-                                ) ||
-                                Array.from(
-                                  document.querySelectorAll("button, a.button")
-                                ).find(
-                                  (el) =>
-                                    el.textContent
-                                      ?.toLowerCase()
-                                      .includes("consultar") ||
-                                    el.textContent
-                                      ?.toLowerCase()
-                                      .includes("enviar") ||
-                                    el.textContent
-                                      ?.toLowerCase()
-                                      .includes("executar")
-                                );
-
-                              if (btnPrincipal) {
-                                toast.info("Enviando comando TL1...");
-                                (btnPrincipal as HTMLElement).click();
-                              } else {
-                                toast.info("Atualizando página do terminal...");
-                                window.location.reload();
-                              }
-                            }}
-                          >
-                            🔄 5. Tentar Novamente / Atualizar Terminal
-                          </button>
-                        </div>
-                      )}
-                    </>
-                  )}
-              </div>
-            </div>
-          )}
+        <DestinoServicoCards
+          screen={screen}
+          data={data}
+          updateData={updateData}
+          isProcessing={isProcessing}
+          isSearchingOnu={isSearchingOnu}
+          isNavigatingToTl1={isNavigatingToTl1}
+          setIsNavigatingToTl1={setIsNavigatingToTl1}
+          refreshCountdown={refreshCountdown}
+          hasOpticsData={hasOpticsData}
+          hasTerminalError={hasTerminalError}
+          currentServiceStatus={currentServiceStatus}
+          isSensitiveModel={isSensitiveModel}
+          isFHTT={isFHTT}
+          skipResetOnu={skipResetOnu}
+          tl1Done={tl1Done}
+          handleSetFixedIp={handleSetFixedIp}
+          handleSearchOnu={handleSearchOnu}
+        />
 
         {!(data.completedSteps || []).includes("check_online") &&
           data.status !== "idle" &&

@@ -23,6 +23,7 @@ function App() {
     autoConfirm: false,
     autoSkipOfflineAndMigrated: true,
     autoSkipCompletedComodato: true,
+    autoSkipIfComodatoLaunched: true,
     skipResetOnu: true,
     currentMode: "menu",
     comodatoOption: null,
@@ -118,6 +119,12 @@ function App() {
     const next = !settings.autoSkipCompletedComodato;
     setSettings((prev) => ({ ...prev, autoSkipCompletedComodato: next }));
     storage.setUiSettings({ autoSkipCompletedComodato: next });
+  };
+
+  const toggleAutoSkipIfComodatoLaunched = () => {
+    const next = !settings.autoSkipIfComodatoLaunched;
+    setSettings((prev) => ({ ...prev, autoSkipIfComodatoLaunched: next }));
+    storage.setUiSettings({ autoSkipIfComodatoLaunched: next });
   };
 
   const toggleSkipResetOnu = () => {
@@ -349,6 +356,17 @@ function App() {
               className="popup-checkbox"
             />
           </div>
+          <div className="popup-settings-row popup-settings-row-divider">
+            <span className="popup-item-label">
+              Pular se já Lançado ao Entrar
+            </span>
+            <input
+              type="checkbox"
+              checked={settings.autoSkipIfComodatoLaunched}
+              onChange={toggleAutoSkipIfComodatoLaunched}
+              className="popup-checkbox"
+            />
+          </div>
         </div>
       </div>
 
@@ -381,83 +399,75 @@ function App() {
           <div
             className="popup-settings-row"
             style={{
+              flexDirection: "column",
+              alignItems: "stretch",
+              gap: "8px",
               padding: "8px",
-              justifyContent: "space-between",
-              alignItems: "center",
             }}
           >
-            <div className="popup-settings-info-col">
+            <div
+              className="popup-settings-info-col"
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
               <span className="popup-item-label" style={{ fontWeight: "bold" }}>
                 Largura da Sidebar
               </span>
-              <span className="popup-desc-text" style={{ fontSize: "11px" }}>
-                Largura compacta (300px), padrão (350px) ou expandida (400px)
+              <span
+                className="popup-desc-text"
+                style={{
+                  color: "var(--sgp-accent)",
+                  fontWeight: "bold",
+                  fontSize: "12px",
+                }}
+              >
+                {settings.sidebarWidth === "compact"
+                  ? "300px"
+                  : settings.sidebarWidth === "expanded"
+                    ? "400px"
+                    : "350px"}
               </span>
             </div>
-            <div style={{ display: "flex", gap: "6px" }}>
-              <button
-                type="button"
-                className={`sgp-btn ${
-                  settings.sidebarWidth === "compact"
-                    ? "sgp-btn-primary"
-                    : "sgp-btn-secondary"
-                }`}
-                style={{
-                  padding: "4px 8px",
-                  fontSize: "11px",
-                  width: "auto",
-                  margin: 0,
-                }}
-                onClick={async () => {
-                  setSettings((prev) => ({ ...prev, sidebarWidth: "compact" }));
-                  await storage.setUiSettings({ sidebarWidth: "compact" });
-                }}
-              >
-                Compacto
-              </button>
-              <button
-                type="button"
-                className={`sgp-btn ${
-                  settings.sidebarWidth === "default" || !settings.sidebarWidth
-                    ? "sgp-btn-primary"
-                    : "sgp-btn-secondary"
-                }`}
-                style={{
-                  padding: "4px 8px",
-                  fontSize: "11px",
-                  width: "auto",
-                  margin: 0,
-                }}
-                onClick={async () => {
-                  setSettings((prev) => ({ ...prev, sidebarWidth: "default" }));
-                  await storage.setUiSettings({ sidebarWidth: "default" });
-                }}
-              >
-                Padrão
-              </button>
-              <button
-                type="button"
-                className={`sgp-btn ${
-                  settings.sidebarWidth === "expanded"
-                    ? "sgp-btn-primary"
-                    : "sgp-btn-secondary"
-                }`}
-                style={{
-                  padding: "4px 8px",
-                  fontSize: "11px",
-                  width: "auto",
-                  margin: 0,
-                }}
-                onClick={async () => {
-                  setSettings((prev) => ({
-                    ...prev,
-                    sidebarWidth: "expanded",
-                  }));
-                  await storage.setUiSettings({ sidebarWidth: "expanded" });
-                }}
-              >
-                Expandido
-              </button>
+            <input
+              type="range"
+              min="0"
+              max="2"
+              step="1"
+              value={
+                settings.sidebarWidth === "compact"
+                  ? 0
+                  : settings.sidebarWidth === "expanded"
+                    ? 2
+                    : 1
+              }
+              onChange={async (e) => {
+                const idx = parseInt(e.target.value, 10);
+                const map: Array<"compact" | "default" | "expanded"> = [
+                  "compact",
+                  "default",
+                  "expanded",
+                ];
+                const val = map[idx];
+                setSettings((prev) => ({ ...prev, sidebarWidth: val }));
+                await storage.setUiSettings({ sidebarWidth: val });
+              }}
+              style={{ width: "100%", margin: "4px 0" }}
+            />
+            <div
+              className="setting-info"
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: "10px",
+                color: "var(--sgp-text-muted)",
+              }}
+            >
+              <span>Compacto 300px</span>
+              <span>Padrão 350px</span>
+              <span>Expandido 400px</span>
             </div>
           </div>
 

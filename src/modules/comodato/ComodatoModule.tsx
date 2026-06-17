@@ -95,32 +95,66 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
     collectedData?.searchContractId || collectedData?.contratoIdOrigem;
   const isAlreadyConcluido =
     activeContractId && queueStatuses
-      ? queueStatuses[activeContractId] === "concluido"
+      ? queueStatuses[activeContractId] === "concluido" ||
+        queueStatuses[activeContractId] === "já lançado"
       : false;
 
-  // Auto-pular comodato já concluído se estiver na fila e habilitado nas opções
+  // Auto-pular comodato concluído ou já lançado se estiver na fila e habilitado
   React.useEffect(() => {
     const autoSkip = uiSettings?.autoSkipCompletedComodato !== false;
-    if (
-      isAlreadyConcluido &&
-      queue &&
-      queue.length > 0 &&
-      queueIndex < queue.length - 1 &&
-      autoSkip
+    if (!isAlreadyConcluido || !queue || queue.length === 0 || !autoSkip) {
+      return;
+    }
+
+    const currentGlobalContractId = queue[queueIndex];
+
+    if (activeContractId && activeContractId !== currentGlobalContractId) {
+      // Caso 1: O index da fila já foi avançado (ex: por outra aba do .53 que terminou e fechou)
+      // Precisamos apenas sincronizar a aba atual do .35 para o novo contrato ativo na fila
+      if (currentGlobalContractId) {
+        toast.warning(
+          `Contrato ${activeContractId} concluído/lançado! Carregando próximo da fila: ${currentGlobalContractId} em 2s...`,
+          3000
+        );
+        const timer = setTimeout(async () => {
+          await storage.clearMigrationData();
+          const baseData = {
+            searchContractId: currentGlobalContractId,
+            status: "idle" as const,
+            timestamp: Date.now(),
+          };
+          await storage.setMigrationData(baseData as MigrationData);
+          sgp.autoSearchContract(currentGlobalContractId);
+        }, 2000);
+        return () => clearTimeout(timer);
+      } else {
+        toast.success("Fila finalizada! Todos os contratos processados. 🚀");
+      }
+    } else if (
+      activeContractId &&
+      activeContractId === currentGlobalContractId
     ) {
-      toast.warning(
-        "Comodato já concluído! Pulando para o próximo da fila em 2s...",
-        3000
-      );
-      const timer = setTimeout(() => {
-        handleNextInQueue();
-      }, 2000);
-      return () => clearTimeout(timer);
+      // Caso 2: O index ainda não foi avançado, mas o contrato atual da página já está concluído
+      // (ex: verificação de comodato silenciosa que acabou de detectar que já foi lançado)
+      // Precisamos avançar a fila global
+      if (queueIndex < queue.length - 1) {
+        toast.warning(
+          `Contrato ${activeContractId} já lançado/concluído! Avançando fila global em 2s...`,
+          3000
+        );
+        const timer = setTimeout(() => {
+          handleNextInQueue();
+        }, 2000);
+        return () => clearTimeout(timer);
+      } else {
+        toast.success("Fila finalizada! Todos os contratos processados. 🚀");
+      }
     }
   }, [
     isAlreadyConcluido,
     queue,
     queueIndex,
+    activeContractId,
     uiSettings?.autoSkipCompletedComodato,
     handleNextInQueue,
   ]);

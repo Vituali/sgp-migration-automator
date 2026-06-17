@@ -9,6 +9,17 @@ import {
   getDocument,
 } from "../utils/comodatoDomHelpers";
 
+import {
+  getClientIdFromPage,
+  getContractIdFromPage,
+  getDialogContractId,
+} from "../automation/comodatoDomUtils";
+import {
+  extractSearchTerm,
+  searchClienteDestino,
+} from "../automation/comodatoSearch";
+import { findComodatoByContractOffset } from "../automation/comodatoCheck";
+
 import type { MigrationData } from "../../../types/migration";
 
 export const useComodato = (
@@ -28,6 +39,9 @@ export const useComodato = (
     serial?: string;
   } | null>(null);
   const [isSearchingSuggestion, setIsSearchingSuggestion] = useState(false);
+  const [comodatoCheckStatus, setComodatoCheckStatus] = useState<
+    "idle" | "checking" | "launched" | "not_launched"
+  >("idle");
 
   // Sincronizar collectedData quando o dataState do componente pai mudar
   useEffect(() => {
@@ -134,17 +148,65 @@ export const useComodato = (
     }
   }, [collectedData]);
 
+  const shouldBlockRedirectForCheck = useCallback(() => {
+    const isOrigem = window.location.host.includes("35");
+    if (!isOrigem || !collectedData) return false;
+
+    // Se a opção de pular comodato já lançado estiver desativada, não bloqueia
+    if (uiSettings?.autoSkipIfComodatoLaunched === false) return false;
+
+    const activeContractId =
+      collectedData.contratoIdOrigem || collectedData.searchContractId;
+    if (!activeContractId) return false;
+
+    const checkKey = `comodato_already_checked_${activeContractId}`;
+    if (sessionStorage.getItem(checkKey) === "true") {
+      // Se já foi checado, bloqueia apenas se a checagem estiver rodando ou encontrou correspondência
+      return (
+        comodatoCheckStatus === "checking" || comodatoCheckStatus === "launched"
+      );
+    }
+
+    // Se ainda não checamos e ainda não tentamos coletar os dados do cliente,
+    // ou se já temos os dados prontos para a checagem, bloqueamos o redirecionamento.
+    const urlClientId = getClientIdFromPage();
+    const collectAttemptKey = `comodato_collect_attempted_${urlClientId || "global"}`;
+    const hasAttemptedCollect =
+      sessionStorage.getItem(collectAttemptKey) === "true";
+
+    const hasData = !!(
+      collectedData.documentoCliente || collectedData.loginOriginal
+    );
+
+    if (hasData || !hasAttemptedCollect) {
+      return true;
+    }
+
+    return false;
+  }, [
+    collectedData,
+    uiSettings?.autoSkipIfComodatoLaunched,
+    comodatoCheckStatus,
+  ]);
+
   // Auto-clique na aba Comodato / Venda no .35 com polling para aguardar carregamento dinâmico
   useEffect(() => {
     const isOrigem = window.location.host.includes("35");
     if (!isOrigem || !collectedData) return;
 
+    // Trava o redirecionamento enquanto a verificação estiver rodando/pendente
+    if (shouldBlockRedirectForCheck()) {
+      console.log(
+        `[Comodato] Redirecionamento para Vendas aguardando verificação de comodato. Status atual: ${comodatoCheckStatus}`
+      );
+      return;
+    }
+
     if (
       window.location.pathname.includes("/contratos/") ||
       window.location.pathname.includes("/edit/")
     ) {
-      const urlClientMatch = window.location.pathname.match(/\/cliente\/(\d+)/);
-      const urlClientId = urlClientMatch?.[1];
+      const urlClientId = getClientIdFromPage();
 
       // Evita clicar se ainda não coletamos o ID do cliente da página atual,
       // ou se o ID do cliente na URL for diferente do coletado (evita rodar na página do cliente anterior durante a transição)
@@ -274,8 +336,7 @@ export const useComodato = (
       const activeContractId =
         collectedData.contratoIdOrigem || collectedData.searchContractId;
 
-      const urlClientMatch = window.location.pathname.match(/\/cliente\/(\d+)/);
-      const urlClientId = urlClientMatch?.[1];
+      const urlClientId = getClientIdFromPage();
 
       // Sincroniza instantaneamente o clienteIdOrigem da URL se estiver desatualizado
       if (urlClientId && collectedData.clienteIdOrigem !== urlClientId) {
@@ -346,16 +407,10 @@ export const useComodato = (
 
         // Fallbacks para ID do contrato
         if (!activeContractId) {
-          activeContractId =
-            window.location.pathname.match(/\/contrato\/(\d+)/)?.[1];
+          activeContractId = getContractIdFromPage();
         }
         if (!activeContractId) {
-          const dialogLink = document.querySelector(
-            'a[id^="dialog_status_link_"]'
-          );
-          if (dialogLink) {
-            activeContractId = dialogLink.getAttribute("data-id") || undefined;
-          }
+          activeContractId = getDialogContractId() || activeContractId;
         }
 
         if (!activeContractId) {
@@ -383,10 +438,9 @@ export const useComodato = (
             tabContratos?.getAttribute("href") || tabContratos?.href;
 
           if (!contratosUrl || contratosUrl.startsWith("#")) {
-            const clientMatch =
-              window.location.pathname.match(/\/cliente\/(\d+)/);
-            if (clientMatch) {
-              contratosUrl = `/admin/cliente/${clientMatch[1]}/contratos/`;
+            const clientId = getClientIdFromPage();
+            if (clientId) {
+              contratosUrl = `/admin/cliente/${clientId}/contratos/`;
             }
           }
 
@@ -413,10 +467,14 @@ export const useComodato = (
                 for (const row of rows) {
                   const rowText = row.innerText || row.textContent || "";
                   const cleanRowText = rowText.replace(/\s+/g, "");
+                  console.log(
+                    "[Comodato Log] Analisando linha de contrato baixada:",
+                    rowText.trim()
+                  );
                   if (cleanRowText.includes(activeContractId)) {
                     console.log(
-                      "[Comodato Log] Linha do contrato localizada no HTML baixado:",
-                      rowText
+                      "[Comodato Log] Linha do contrato correspondente localizada:",
+                      rowText.trim()
                     );
 
                     const loginMatch = rowText.match(
@@ -529,10 +587,9 @@ export const useComodato = (
           tabHistorico?.getAttribute("href") || tabHistorico?.href;
 
         if (!historicoUrl || historicoUrl.startsWith("#")) {
-          const clientMatch =
-            window.location.pathname.match(/\/cliente\/(\d+)/);
-          if (clientMatch) {
-            historicoUrl = `/admin/cliente/${clientMatch[1]}/historico/`;
+          const clientId = getClientIdFromPage();
+          if (clientId) {
+            historicoUrl = `/admin/cliente/${clientId}/historico/`;
           }
         }
 
@@ -542,10 +599,9 @@ export const useComodato = (
         let vendasUrl = tabVendas?.getAttribute("href") || tabVendas?.href;
 
         if (!vendasUrl || vendasUrl.startsWith("#")) {
-          const clientMatch =
-            window.location.pathname.match(/\/cliente\/(\d+)/);
-          if (clientMatch) {
-            vendasUrl = `/admin/estoque/cliente/${clientMatch[1]}/vendas/`;
+          const clientId = getClientIdFromPage();
+          if (clientId) {
+            vendasUrl = `/admin/estoque/cliente/${clientId}/vendas/`;
           }
         }
 
@@ -792,6 +848,12 @@ export const useComodato = (
     const isOrigem = window.location.host.includes("35");
     if (!isOrigem || !collectedData) return;
 
+    // Trava a busca de sugestão enquanto a verificação de comodato estiver pendente/rodando ou se já foi lançado
+    const isCheckEnabled = uiSettings?.autoSkipIfComodatoLaunched !== false;
+    if (isCheckEnabled && comodatoCheckStatus !== "not_launched") {
+      return;
+    }
+
     // Apenas executa se estiver de fato na página do cliente edit/contratos/vendas do .35
     const isClientPage =
       window.location.pathname.includes("/edit/") ||
@@ -799,8 +861,7 @@ export const useComodato = (
       window.location.pathname.includes("/vendas/");
     if (!isClientPage) return;
 
-    const urlClientMatch = window.location.pathname.match(/\/cliente\/(\d+)/);
-    const urlClientId = urlClientMatch?.[1];
+    const urlClientId = getClientIdFromPage();
 
     // Evita rodar se ainda não coletamos o ID do cliente da página atual,
     // ou se o ID do cliente na URL for diferente do coletado (evita rodar na página do cliente anterior durante a transição)
@@ -829,7 +890,12 @@ export const useComodato = (
 
     const timer = setTimeout(autoFind, 1000);
     return () => clearTimeout(timer);
-  }, [collectedData, handleFindSuggestion]);
+  }, [
+    collectedData,
+    handleFindSuggestion,
+    uiSettings?.autoSkipIfComodatoLaunched,
+    comodatoCheckStatus,
+  ]);
 
   const handleFillComodato = useCallback(() => {
     if (collectedData) {
@@ -1155,23 +1221,10 @@ export const useComodato = (
       return;
     }
 
-    // Lógica idêntica à migração: Prioriza Documento -> Login
-    let search = "";
-    const rawDoc = (collected.documentoCliente || "").trim();
-    const rawLogin = (collected.loginOriginal || "").trim();
-
-    // Regex rigoroso para CPF/CNPJ
-    const cpfMatch = rawDoc.match(
-      /(\d{2}[.-\s]?\d{3}[.-\s]?\d{3}[.-\s]?\d{4}[.-\s]?\d{2})|(\d{3}[.-\s]?\d{3}[.-\s]?\d{3}[.-\s]?\d{2})/
+    const search = extractSearchTerm(
+      collected.documentoCliente,
+      collected.loginOriginal
     );
-
-    if (cpfMatch) {
-      search = cpfMatch[0].replace(/\D/g, "");
-    } else if (rawDoc.length >= 11 && /^\d+$/.test(rawDoc)) {
-      search = rawDoc;
-    } else if (rawLogin) {
-      search = rawLogin.split(/\s+/)[0].replace(/[:]/g, "").trim();
-    }
 
     if (!search) {
       toast.error(
@@ -1182,68 +1235,73 @@ export const useComodato = (
 
     const baseUrlDestino = "http://201.158.20.53:8000";
 
-    const origClientId = Number(collected.clienteIdOrigem);
-    const origContractId = Number(collected.contratoIdOrigem);
+    const targetClientId = await searchClienteDestino(search, baseUrlDestino, {
+      clienteIdOrigem: collected.clienteIdOrigem,
+      contratoIdOrigem: collected.contratoIdOrigem,
+      nomeCliente: collected.nomeCliente,
+      documentoCliente: collected.documentoCliente,
+    });
 
-    // Se for contrato antigo (ID < 20500), o cálculo (+119899) funciona em 100% dos casos e é instantâneo
-    if (
-      collected.clienteIdOrigem &&
-      !isNaN(origClientId) &&
-      collected.contratoIdOrigem &&
-      !isNaN(origContractId) &&
-      origContractId < 20500
-    ) {
-      const calculatedClientId = origClientId + 119899;
-      toast.success(
-        `Cliente antigo localizado por ID (+119899): ${calculatedClientId}`
+    // Se encontramos o ID do cliente no .53, verificamos comodatos existentes antes de prosseguir
+    if (targetClientId) {
+      toast.info("Verificando se já existe comodato lançado no .53...");
+      const checkResult = await sgp.checkExistingComodatos(
+        targetClientId,
+        baseUrlDestino
       );
-      const urlDestino = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${calculatedClientId}`;
-      chrome.runtime.sendMessage({
-        type: "OPEN_TAB",
-        url: urlDestino,
-        active: true,
-        data: comodatoData,
-      });
-      return;
-    }
+      if (checkResult.success) {
+        const existing = checkResult.comodatos || [];
+        if (existing.length > 0) {
+          const firstExisting = existing[0];
+          const matchId = firstExisting.match(/ID:\s*(\d+)/);
+          const latestId = matchId ? matchId[1] : null;
 
-    // Se for contrato recente (ID >= 20500), buscamos via Autocomplete para evitar duplicidades
-    toast.info(
-      `Buscando cliente do contrato recente "${search}" no .53 via autocomplete...`
-    );
+          const comodatoListText = existing.join("\n");
+          let msg = `Atenção: Já existe(m) comodato(s) lançado(s) para este cliente no .53:\n\n${comodatoListText}\n\n`;
 
-    try {
-      const clientIdDestino = await sgp.findClientViaAutocomplete(
-        search,
-        baseUrlDestino,
-        collected.nomeCliente,
-        collected.documentoCliente
-      );
+          if (latestId) {
+            msg +=
+              `Deseja abrir a página do comodato existente (ID: ${latestId}) para conferir/confirmar o lançamento?\n\n` +
+              `-> Clique em [OK] para ABRIR o comodato existente e verificar.\n` +
+              `-> Clique em [Cancelar] para decidir se quer lançar um novo ou cancelar tudo.`;
+          } else {
+            msg += `Deseja prosseguir e lançar um novo comodato?`;
+          }
 
-      if (clientIdDestino) {
-        toast.success(
-          `Cliente encontrado via Autocomplete: ${clientIdDestino}`
+          const openExisting = window.confirm(msg);
+          if (openExisting && latestId) {
+            toast.success(`Abrindo comodato existente ID: ${latestId}...`);
+            const urlDestino = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/${latestId}/change&cliente_id=${targetClientId}`;
+            chrome.runtime.sendMessage({
+              type: "OPEN_TAB",
+              url: urlDestino,
+              active: true,
+              data: comodatoData,
+            });
+            return;
+          } else {
+            const launchNew = window.confirm(
+              "Deseja criar e lançar um NOVO comodato mesmo assim?"
+            );
+            if (!launchNew) {
+              toast.info("Lançamento de comodato cancelado pelo usuário.");
+              if (uiSettings?.autoSkipCompletedComodato !== false) {
+                await handleFinishComodato();
+              }
+              return;
+            }
+          }
+        }
+      } else {
+        const errorMsg = checkResult.error || "Erro desconhecido";
+        console.warn(
+          `[Comodato] Falha ao verificar comodatos existentes: ${errorMsg}`
         );
-        const urlDestino = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${clientIdDestino}`;
-        chrome.runtime.sendMessage({
-          type: "OPEN_TAB",
-          url: urlDestino,
-          active: true,
-          data: comodatoData,
-        });
-        return;
       }
-    } catch (err) {
-      console.error("Erro na busca de autocomplete:", err);
-    }
 
-    // Fallback: Se o autocomplete falhar para o cliente recente, usa o ID calculado (+119899)
-    if (collected.clienteIdOrigem && !isNaN(origClientId)) {
-      const calculatedClientId = origClientId + 119899;
-      toast.success(
-        `Cliente não localizado via Autocomplete. Usando ID calculado (+119899): ${calculatedClientId}`
-      );
-      const urlDestino = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${calculatedClientId}`;
+      // Prossiga para abrir o formulário de cadastro normal
+      toast.success(`Redirecionando via ID do cliente ${targetClientId}`);
+      const urlDestino = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${targetClientId}`;
       chrome.runtime.sendMessage({
         type: "OPEN_TAB",
         url: urlDestino,
@@ -1298,7 +1356,7 @@ export const useComodato = (
     }
   };
 
-  const handleFinishComodato = async () => {
+  const handleFinishComodato = async (statusOverride?: string) => {
     let queueId: string | null = null;
     if (collectedData?.searchContractId) {
       queueId = collectedData.searchContractId;
@@ -1313,19 +1371,45 @@ export const useComodato = (
       queueId = globalQ.tabAssignments[tabId];
     }
 
-    if (queueId && globalQ) {
+    let nextContractId: string | null = null;
+
+    if (globalQ) {
+      const finalStatus = statusOverride || "concluido";
       const newStatuses = {
         ...(globalQ.statuses || {}),
-        [queueId]: "concluido",
+        [queueId || ""]: finalStatus,
       };
+
+      // Se o contrato atual for o que está no index da fila, avança o index para o próximo pendente/não concluído
+      let nextIndex = globalQ.index;
+      if (queueId && globalQ.queue[globalQ.index] === queueId) {
+        nextIndex = globalQ.index + 1;
+        // Encontra o próximo contrato não concluído na fila se houver
+        while (
+          nextIndex < globalQ.queue.length &&
+          (newStatuses[globalQ.queue[nextIndex]] === "concluido" ||
+            newStatuses[globalQ.queue[nextIndex]] === "concluido full" ||
+            newStatuses[globalQ.queue[nextIndex]] === "já lançado")
+        ) {
+          nextIndex++;
+        }
+      }
+
       await storage.setGlobalQueue(
         globalQ.queue,
-        globalQ.index,
+        nextIndex,
         newStatuses,
         globalQ.tabAssignments,
         globalQ.contractToTaskMap
       );
-      toast.success(`Fila atualizada: Contrato ${queueId} concluído!`);
+
+      if (nextIndex < globalQ.queue.length) {
+        nextContractId = globalQ.queue[nextIndex];
+      }
+
+      toast.success(
+        `Fila atualizada: Contrato ${queueId || "atual"} processado!`
+      );
     } else {
       toast.info("Comodato finalizado.");
     }
@@ -1336,11 +1420,146 @@ export const useComodato = (
     // Limpar dados temporários desta aba no SGP para liberar
     await storage.clearMigrationData();
 
-    toast.info("Fechando página em instantes...");
-    setTimeout(() => {
-      chrome.runtime.sendMessage({ type: "CLOSE_TAB" });
-    }, 1000);
+    // REGRA IMPORTANTE: NÃO feche a aba se estivermos no SGP .35 (origem)
+    const isOrigem = window.location.host.includes("35");
+    if (!isOrigem) {
+      toast.info("Fechando página em instantes...");
+      setTimeout(() => {
+        chrome.runtime.sendMessage({ type: "CLOSE_TAB" });
+      }, 1000);
+    } else {
+      if (nextContractId) {
+        toast.info(
+          `Fila avançada! Redirecionando para o próximo contrato: ${nextContractId}...`
+        );
+        setTimeout(() => {
+          sgp.autoSearchContract(nextContractId!);
+        }, 1500);
+      } else {
+        toast.info("Fila finalizada! Você pode continuar navegando.");
+      }
+    }
   };
+
+  // Verificação automática ao entrar no contrato (.35) se já foi lançado no .53
+  useEffect(() => {
+    const isOrigem = window.location.host.includes("35");
+    if (!isOrigem || !collectedData) return;
+
+    // Apenas executa se estiver de fato na página do cliente edit/contratos/vendas do .35
+    const isClientPage =
+      window.location.pathname.includes("/edit/") ||
+      window.location.pathname.includes("/contratos/") ||
+      window.location.pathname.includes("/vendas/");
+    if (!isClientPage) return;
+
+    const activeContractId =
+      collectedData.contratoIdOrigem || collectedData.searchContractId;
+    if (!activeContractId) return;
+
+    // Se a opção de pular comodato já lançado estiver desativada, não faz nada
+    if (uiSettings?.autoSkipIfComodatoLaunched === false) {
+      setComodatoCheckStatus("not_launched");
+      return;
+    }
+
+    const checkKey = `comodato_already_checked_${activeContractId}`;
+    if (sessionStorage.getItem(checkKey) === "true") {
+      setComodatoCheckStatus("not_launched");
+      return;
+    }
+
+    // Precisamos de documento ou login para fazer a busca
+    if (!collectedData.documentoCliente && !collectedData.loginOriginal) return;
+
+    const checkExisting = async () => {
+      setComodatoCheckStatus("checking");
+      // Marcar como checado imediatamente para evitar requisições paralelas concorrentes
+      sessionStorage.setItem(checkKey, "true");
+
+      console.log(
+        `[Comodato] Verificando automaticamente se já foi lançado para o contrato ${activeContractId}...`
+      );
+
+      const search = extractSearchTerm(
+        collectedData.documentoCliente,
+        collectedData.loginOriginal
+      );
+
+      if (!search) {
+        setComodatoCheckStatus("not_launched");
+        return;
+      }
+
+      const baseUrlDestino = "http://201.158.20.53:8000";
+      const origContractId = Number(activeContractId);
+
+      const targetClientId = await searchClienteDestino(
+        search,
+        baseUrlDestino,
+        {
+          clienteIdOrigem: collectedData.clienteIdOrigem,
+          contratoIdOrigem: activeContractId,
+          nomeCliente: collectedData.nomeCliente,
+          documentoCliente: collectedData.documentoCliente,
+        }
+      );
+
+      if (!targetClientId) {
+        setComodatoCheckStatus("not_launched");
+        return;
+      }
+
+      try {
+        const checkResult = await sgp.checkExistingComodatos(
+          targetClientId,
+          baseUrlDestino
+        );
+        if (
+          checkResult.success &&
+          checkResult.comodatosRaw &&
+          checkResult.comodatosRaw.length > 0
+        ) {
+          const hasMatch = findComodatoByContractOffset(
+            checkResult.comodatosRaw,
+            origContractId
+          );
+
+          // Se encontramos um comodato correspondente lançado no .53
+          if (hasMatch) {
+            setComodatoCheckStatus("launched");
+            console.log(
+              `[Comodato] Contrato ${activeContractId} já possui comodato lançado no .53. Pulando automaticamente!`
+            );
+            toast.warning(
+              `Contrato ${activeContractId} já possui comodato lançado no .53! Pulando...`,
+              4000
+            );
+
+            // Aguarda 1.5s para o usuário ver a notificação e pula com status "já lançado"
+            setTimeout(() => {
+              handleFinishComodato("já lançado");
+            }, 1500);
+            return;
+          }
+        }
+        setComodatoCheckStatus("not_launched");
+      } catch (e) {
+        console.error(
+          "[Comodato AutoCheck] Erro ao verificar comodatos existentes:",
+          e
+        );
+        setComodatoCheckStatus("not_launched");
+      }
+    };
+
+    checkExisting();
+  }, [
+    collectedData,
+    uiSettings?.autoSkipIfComodatoLaunched,
+    comodatoCheckStatus,
+    handleFinishComodato,
+  ]);
 
   return {
     selectedOption,

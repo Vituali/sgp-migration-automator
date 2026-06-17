@@ -1199,40 +1199,59 @@ export const useMigration = ({
           setHasOpticsData(hasOpticsData_val);
         }
 
-        // --- Auto-refresh da tela FTTx enquanto aguarda potência (modo automático) ---
+        // --- Auto-refresh da tela FTTx enquanto aguarda potência ---
         if (
           activeScreen === "destino_fttx" &&
           isEnabled &&
           isMasterEnabled &&
-          isFullyAutomatic &&
           !(data.completedSteps || []).includes("tl1")
         ) {
           if (!hasOpticsData_val) {
-            // Sem potência: inicia/mantém o timer de refresh
-            if (!window._fttx_timer_started) {
+            // Auto-start timer apenas em modo automático
+            if (!window._fttx_timer_started && isFullyAutomatic) {
               window._fttx_timer_started = Date.now();
               console.log(
                 "[Sidebar] Aguardando potência ONU. Auto-refresh em 15s..."
               );
             }
-            const elapsed = Math.floor(
-              (Date.now() - window._fttx_timer_started) / 1000
-            );
-            const remaining = Math.max(0, 15 - elapsed);
-            if (remaining !== refreshCountdown) setRefreshCountdown(remaining);
-
-            if (elapsed >= 15) {
-              console.log(
-                "[Sidebar] Auto-refresh FTTx: recarregando para verificar potência..."
-              );
-              delete window._fttx_timer_started;
-              window.location.reload();
-            }
-          } else {
-            // Potência detectada: limpa o timer
+            // Se o timer foi acionado (auto ou via click manual), mostra countdown
             if (window._fttx_timer_started) {
-              delete window._fttx_timer_started;
-              setRefreshCountdown(0);
+              const elapsed = Math.floor(
+                (Date.now() - window._fttx_timer_started) / 1000
+              );
+              const remaining = Math.max(0, 15 - elapsed);
+              if (remaining !== refreshCountdown)
+                setRefreshCountdown(remaining);
+
+              if (elapsed >= 15) {
+                console.log(
+                  "[Sidebar] Auto-refresh FTTx: recarregando para verificar potência..."
+                );
+                delete window._fttx_timer_started;
+                window.location.reload();
+              }
+            }
+          } else if (window._fttx_timer_started) {
+            // Potência detectada: limpa o timer
+            delete window._fttx_timer_started;
+            setRefreshCountdown(0);
+          }
+        }
+
+        // --- Refresh countdown para o terminal TL1 (manual) ---
+        if (activeScreen === "destino_onu_tl1") {
+          const tl1Timer = (window as unknown as Record<string, unknown>)
+            ._tl1_timer_started as number | undefined;
+          if (tl1Timer) {
+            const tl1Elapsed = Math.floor((Date.now() - tl1Timer) / 1000);
+            const tl1Remaining = Math.max(0, 8 - tl1Elapsed);
+            if (tl1Remaining !== refreshCountdown)
+              setRefreshCountdown(tl1Remaining);
+
+            if (tl1Elapsed >= 8) {
+              delete (window as unknown as Record<string, unknown>)
+                ._tl1_timer_started;
+              window.location.reload();
             }
           }
         }
@@ -1326,6 +1345,11 @@ export const useMigration = ({
         delete window._tl1_error_refresh_attempted;
         delete (window as unknown as Record<string, unknown>)
           ._tl1_manual_error_toast_shown;
+        if ((window as unknown as Record<string, unknown>)._tl1_timer_started) {
+          delete (window as unknown as Record<string, unknown>)
+            ._tl1_timer_started;
+          setRefreshCountdown(0);
+        }
       }
 
       // =========================================================================

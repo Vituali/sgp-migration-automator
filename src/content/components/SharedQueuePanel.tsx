@@ -98,9 +98,12 @@ export const SharedQueuePanel: React.FC<SharedQueuePanelProps> = ({
           {showQueueStatus && (
             <div className="sgp-queue-status-list">
               {queue.map((qId, idx) => {
-                const st = queueStatuses[qId];
+                const rawSt = queueStatuses ? queueStatuses[qId] : undefined;
+                const st = typeof rawSt === "string" ? rawSt : "";
                 const isBeingProcessedByAnyTab =
-                  Object.values(queueTabAssignments).includes(qId);
+                  queueTabAssignments && typeof queueTabAssignments === "object"
+                    ? Object.values(queueTabAssignments).includes(qId)
+                    : false;
 
                 let color = "var(--sgp-text-muted)";
                 let icon = "⏳";
@@ -115,16 +118,20 @@ export const SharedQueuePanel: React.FC<SharedQueuePanelProps> = ({
                 ) {
                   color = "var(--sgp-accent)";
                   icon = "▶️";
-                } else if (st === "concluido full" || st === "concluido") {
+                } else if (
+                  st === "concluido full" ||
+                  st === "concluido" ||
+                  st === "já lançado"
+                ) {
                   color = "#a6e3a1";
                   icon = "✅";
-                } else if (st?.includes("concluido .35")) {
+                } else if (st.includes("concluido .35")) {
                   color = "#f9e2af";
                   icon = "⚠️";
                 } else if (
-                  st?.includes("offline") ||
-                  st?.includes("migrado") ||
-                  st?.includes("pulo")
+                  st.includes("offline") ||
+                  st.includes("migrado") ||
+                  st.includes("pulo")
                 ) {
                   color = "#f38ba8";
                   icon = "❌";

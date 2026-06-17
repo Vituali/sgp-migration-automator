@@ -1,0 +1,85 @@
+/* ══════════════════════════════════════════
+   Settings Panel (in header)
+   ══════════════════════════════════════════ */
+
+.sgp-settings-panel {
+  background: rgba(16, 16, 28, 0.96);
+  backdrop-filter: blur(var(--sgp-blur-md));
+  -webkit-backdrop-filter: blur(var(--sgp-blur-md));
+  border-bottom: 1px solid var(--sgp-border);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sgp-settings-header-label {
+  font-size: 0.75rem;
+  font-weight: var(--sgp-font-weight-bold);
+  color: var(--sgp-text-muted);
+}
+
+.sgp-settings-close-btn {
+  background: rgba(244, 63, 94, 0.1);
+  border: 1px solid rgba(244, 63, 94, 0.2);
+  color: var(--sgp-error);
+  cursor: pointer;
+  font-size: 0.75rem;
+  padding: 3px 8px;
+  border-radius: var(--sgp-radius-xs);
+  font-weight: var(--sgp-font-weight-semibold);
+  transition: all var(--sgp-transition-fast);
+}
+
+.sgp-settings-close-btn:hover {
+  background: var(--sgp-error);
+  color: #07070d;
+}
+
+.sgp-settings-close-btn:hover {
+  opacity: 0.8;
+}
+
+.sgp-settings-label {
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.sgp-settings-label.simulation-active {
+  font-weight: bold;
+  color: var(--sgp-warning);
+}
+
+.sgp-settings-divider-accent {
+  border-top: 1px solid rgba(137, 180, 250, 0.3);
+  padding-top: 8px;
+}
+
+.sgp-settings-divider-error {
+  border-top: 1px solid rgba(243, 139, 168, 0.3);
+  padding-top: 8px;
+}
+
+.sgp-settings-label-accent {
+  color: var(--sgp-accent);
+}
+
+.sgp-settings-label-error {
+  font-weight: bold;
+  color: var(--sgp-error);
+}
+
+.sgp-settings-category-title {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--sgp-accent);
+  text-transform: uppercase;
+  margin-top: 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 4px;
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

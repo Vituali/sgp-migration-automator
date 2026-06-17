@@ -22,6 +22,8 @@ export type UseSidebarSettings = {
   setAutoSkipOfflineAndMigrated: (v: boolean) => void;
   autoSkipCompletedComodato: boolean;
   setAutoSkipCompletedComodato: (v: boolean) => void;
+  autoSkipIfComodatoLaunched: boolean;
+  setAutoSkipIfComodatoLaunched: (v: boolean) => void;
   skipResetOnu: boolean;
   setSkipResetOnu: (v: boolean) => void;
   isStepsVisible: boolean;
@@ -48,6 +50,8 @@ export function useSidebarSettings() {
     useState(true);
   const [autoSkipCompletedComodato, setAutoSkipCompletedComodato] =
     useState(true);
+  const [autoSkipIfComodatoLaunched, setAutoSkipIfComodatoLaunched] =
+    useState(true);
   const [skipResetOnu, setSkipResetOnu] = useState(true);
   const [isStepsVisible, setIsStepsVisible] = useState(false);
   const [isStatusVisible, setIsStatusVisible] = useState(false);
@@ -67,6 +71,7 @@ export function useSidebarSettings() {
     setAutoConfirm(!!ui.autoConfirm);
     setAutoSkipOfflineAndMigrated(ui.autoSkipOfflineAndMigrated !== false);
     setAutoSkipCompletedComodato(ui.autoSkipCompletedComodato !== false);
+    setAutoSkipIfComodatoLaunched(ui.autoSkipIfComodatoLaunched !== false);
     setSkipResetOnu(ui.skipResetOnu !== false);
     setIsStepsVisible(ui.isStepsVisible !== false);
     setIsStatusVisible(ui.isStatusVisible !== false);
@@ -95,6 +100,8 @@ export function useSidebarSettings() {
     setAutoSkipOfflineAndMigrated,
     autoSkipCompletedComodato,
     setAutoSkipCompletedComodato,
+    autoSkipIfComodatoLaunched,
+    setAutoSkipIfComodatoLaunched,
     skipResetOnu,
     setSkipResetOnu,
     isStepsVisible,

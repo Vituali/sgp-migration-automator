@@ -92,7 +92,7 @@ export const finalizeComodatoForm = (
 
     if (contratoIdOrigem && !isNaN(Number(contratoIdOrigem))) {
       const origId = Number(contratoIdOrigem);
-      const possibleOffsets = [121896, 122479]; // Suporta ambos os offsets de lote de migração!
+      const possibleOffsets = [121881, 121896, 122479]; // Suporta ambos os offsets de lote de migração!
       const contratoSelect = doc.getElementById(
         "id_contrato"
       ) as HTMLSelectElement;

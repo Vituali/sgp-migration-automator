@@ -8,6 +8,7 @@ import React, {
 import "./sidebar.css";
 import { detectScreen } from "../lib/detect";
 import { storage, type WorkMode, type UiSettings } from "../lib/storage";
+import { sgp } from "../lib/sgp";
 import { toast } from "../lib/toast";
 import type { MigrationData } from "../types/migration";
 import { INITIAL_MIGRATION_DATA } from "../types/migration";
@@ -151,6 +152,21 @@ const Sidebar: React.FC = () => {
       setIsInitialized(true);
     }
     init();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const extSearch = urlParams.get("ext_search_login");
+    if (extSearch) {
+      const cleanSearch = extSearch.trim();
+      if (cleanSearch) {
+        setTimeout(() => {
+          if (!isNaN(Number(cleanSearch))) {
+            sgp.autoSearchContract(cleanSearch);
+          } else {
+            sgp.autoSearchLogin(cleanSearch);
+          }
+        }, 1000);
+      }
+    }
 
     const onChange = (
       changes: Record<string, chrome.storage.StorageChange>,

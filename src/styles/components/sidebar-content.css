@@ -1,0 +1,44 @@
+/* ══════════════════════════════════════════
+   Content Area
+   ══════════════════════════════════════════ */
+
+.sgp-sidebar-content {
+  padding: 20px;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sgp-border) transparent;
+}
+
+.sgp-sidebar-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sgp-sidebar-content::-webkit-scrollbar-thumb {
+  background: var(--sgp-border);
+  border-radius: 10px;
+}
+
+/* ══════════════════════════════════════════
+   Version Footer
+   ══════════════════════════════════════════ */
+
+.sgp-version-footer-row {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--sgp-border);
+  background: rgba(0, 0, 0, 0.1);
+  z-index: 100;
+  gap: 6px;
+  padding-right: 8px;
+}
+
+.sgp-version-footer {
+  padding: 10px 16px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--sgp-text-muted);
+  opacity: 0.6;
+  cursor: pointer;
+  user-select: none;
+}

@@ -1,0 +1,42 @@
+/* ══════════════════════════════════════════
+   Vigia / Finish
+   ══════════════════════════════════════════ */
+
+.sgp-card-vigia {
+  border: 1px solid var(--sgp-success);
+  background: rgba(34, 197, 94, 0.04);
+}
+
+.sgp-card-vigia .sgp-card-title {
+  color: var(--sgp-success);
+}
+
+.sgp-vigia-text {
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.sgp-vigia-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sgp-vigia-paragraph {
+  margin: 8px 0;
+  opacity: 0.9;
+}
+
+.sgp-vigia-hint {
+  font-size: 0.75rem;
+  opacity: 0.65;
+  font-style: italic;
+}
+
+.sgp-finish-section {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

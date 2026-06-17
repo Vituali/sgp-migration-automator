@@ -26,6 +26,7 @@ export interface UiSettings {
   currentMode: WorkMode;
   comodatoOption: string | null;
   autoSkipCompletedComodato?: boolean;
+  autoSkipIfComodatoLaunched?: boolean;
   skipResetOnu?: boolean;
   showHistory?: boolean;
   sidebarWidth?: "compact" | "default" | "expanded";
@@ -226,6 +227,7 @@ export const storage = {
       currentMode: "menu" as WorkMode,
       comodatoOption: null,
       autoSkipCompletedComodato: true,
+      autoSkipIfComodatoLaunched: true,
       skipResetOnu: true,
       sidebarWidth: "default" as "compact" | "default",
     };

@@ -327,16 +327,6 @@ export const MigrationContainer: React.FC<MigrationContainerProps> = ({
     }
     init();
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const extSearch = urlParams.get("ext_search_login");
-    if (extSearch) {
-      setTimeout(() => {
-        if (!isNaN(Number(extSearch.trim())))
-          sgp.autoSearchContract(extSearch.trim());
-        else sgp.autoSearchLogin(extSearch.trim());
-      }, 1000);
-    }
-
     const handleStorageChange = (
       changes: { [key: string]: chrome.storage.StorageChange },
       areaName: string

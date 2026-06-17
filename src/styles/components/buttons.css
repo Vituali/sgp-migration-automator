@@ -1,0 +1,213 @@
+/* ══════════════════════════════════════════
+   🔘 Buttons
+   ══════════════════════════════════════════ */
+
+.sgp-btn {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: var(--sgp-radius-md);
+  border: none;
+  font-weight: var(--sgp-font-weight-bold);
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all var(--sgp-transition-base);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  user-select: none;
+}
+
+.sgp-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--sgp-focus-ring);
+}
+
+.sgp-btn-primary {
+  background: var(--sgp-gradient-accent);
+  color: #07070d;
+  box-shadow: 0 4px 14px rgba(112, 139, 253, 0.3);
+}
+
+.sgp-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(112, 139, 253, 0.45);
+  filter: brightness(1.08);
+}
+
+.sgp-btn-primary:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.sgp-btn-secondary {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--sgp-text);
+  border: 1px solid var(--sgp-border);
+}
+
+.sgp-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--sgp-text-bold);
+  border-color: var(--sgp-border-accent);
+}
+
+.sgp-btn-secondary:active {
+  transform: scale(0.97);
+}
+
+.sgp-btn-danger {
+  background: var(--sgp-error-bg);
+  color: var(--sgp-error);
+  border: 1px solid rgba(244, 63, 94, 0.3);
+}
+
+.sgp-btn-danger:hover {
+  background: var(--sgp-error);
+  color: #07070d;
+  box-shadow: 0 4px 14px rgba(244, 63, 94, 0.3);
+  transform: translateY(-2px);
+}
+
+.sgp-btn-danger:active {
+  transform: scale(0.97);
+}
+
+.sgp-btn-success {
+  background: var(--sgp-gradient-success);
+  color: #07070d;
+  box-shadow:
+    0 4px 14px rgba(34, 197, 94, 0.3),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.sgp-btn-success:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 8px 24px rgba(34, 197, 94, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.4);
+}
+
+.sgp-btn-success::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -120%;
+  width: 100%;
+  height: 200%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.3),
+    transparent
+  );
+  transform: rotate(35deg);
+  animation: sgpShine 4.5s infinite;
+  pointer-events: none;
+}
+
+/* ── Button Sizes ── */
+.sgp-btn-medium {
+  padding: 11px;
+  font-size: 0.9rem;
+}
+.sgp-btn-large {
+  padding: 16px;
+  font-size: 1.05rem;
+}
+
+.sgp-btn-mini-full {
+  font-size: 0.75rem;
+  padding: 6px;
+  margin-bottom: 4px;
+}
+
+.sgp-btn-queue-action {
+  font-size: 0.7rem;
+  padding: 6px;
+}
+
+.sgp-btn-secondary-mini {
+  padding: 4px 8px;
+  font-size: 0.65rem;
+  width: auto;
+  background: rgba(255, 255, 255, 0.04);
+  opacity: 0.7;
+}
+
+.sgp-btn-secondary-mini:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ── Loading State ── */
+.sgp-btn-loading {
+  opacity: 0.75 !important;
+  cursor: wait !important;
+  pointer-events: none;
+}
+
+/* ── Alert Pulse ── */
+.sgp-btn-alert-pulse {
+  background: linear-gradient(135deg, #f59e0b, #ef4444) !important;
+  color: #ffffff !important;
+  animation: sgpAlertPulse 0.8s infinite alternate !important;
+  border: 1px solid #ffffff !important;
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.5) !important;
+  font-weight: 800 !important;
+}
+
+/* ── Button Row ── */
+.sgp-btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+.sgp-btn-provision-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sgp-btn-auto-countdown {
+  border: 1.5px solid var(--sgp-accent) !important;
+  background: var(--sgp-gradient-accent) !important;
+  color: #07070d !important;
+  font-weight: 800 !important;
+}
+
+/* ══════════════════════════════════════════
+   🏷️ Badges
+   ══════════════════════════════════════════ */
+
+.sgp-badge {
+  padding: 3px 9px;
+  border-radius: var(--sgp-radius-full);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sgp-badge-success {
+  background-color: var(--sgp-success-bg);
+  color: var(--sgp-success);
+  border: 1px solid rgba(34, 197, 94, 0.2);
+}
+.sgp-badge-error {
+  background-color: var(--sgp-error-bg);
+  color: var(--sgp-error);
+  border: 1px solid rgba(244, 63, 94, 0.2);
+}
+.sgp-badge-warning {
+  background-color: var(--sgp-warning-bg);
+  color: var(--sgp-warning);
+  border: 1px solid rgba(234, 179, 8, 0.2);
+}

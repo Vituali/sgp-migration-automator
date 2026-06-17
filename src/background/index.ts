@@ -65,6 +65,19 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         console.error("[Background] Autocomplete fetch failed:", err);
         sendResponse({ success: false, error: err.message });
       });
+  } else if (message.type === "FETCH_TEXT" && message.url) {
+    fetch(message.url, {
+      credentials: "include",
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.text();
+      })
+      .then((data) => sendResponse({ success: true, data }))
+      .catch((err) => {
+        console.log("[Background] Text fetch failed:", err);
+        sendResponse({ success: false, error: err.message });
+      });
   } else if (message.type === "COUNT_ACTIVE_TABS") {
     chrome.tabs.query(
       { url: ["http://201.158.20.53:8000/*", "http://201.158.20.35:8000/*"] },
