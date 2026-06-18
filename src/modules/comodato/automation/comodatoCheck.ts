@@ -1,13 +1,28 @@
 export interface ComodatoRaw {
   id: string;
+  status: string;
+  itens: string;
   contrato: string;
 }
 
 export function findComodatoByContractOffset(
   comodatos: ComodatoRaw[],
-  origContractId: number
+  origContractId: number,
+  clientName?: string
 ): boolean {
-  return comodatos.some((comodato) => {
+  // Filtra apenas comodatos com status ativo
+  const activeComodatos = comodatos.filter((c) => {
+    const status = (c.status || "").toUpperCase();
+    return status.includes("ATIVO") || status === "";
+  });
+
+  if (activeComodatos.length === 0) {
+    console.log(
+      `[Comodato Check] Nenhum comodato ativo encontrado para o cliente${clientName ? ` ${clientName}` : ""}.`
+    );
+  }
+
+  return activeComodatos.some((comodato) => {
     const contractVal = String(comodato.contrato || "").trim();
     const destContractId = Number(contractVal.replace(/\D/g, ""));
     if (isNaN(destContractId)) return false;
@@ -20,7 +35,7 @@ export function findComodatoByContractOffset(
       destContractId === origContractId;
 
     console.log(
-      `[Comodato Check] Comodato ID: ${comodato.id}, Contrato: ${destContractId}, Origem: ${origContractId}, Diff: ${diff}, Match: ${isMatch}`
+      `[Comodato Check] Comodato ID: ${comodato.id}, Contrato: ${destContractId}, Origem: ${origContractId}, Itens: ${comodato.itens}, Diff: ${diff}, Match: ${isMatch}`
     );
     return isMatch;
   });

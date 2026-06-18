@@ -220,32 +220,31 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
           </div>
         )}
 
-      {isDestino &&
-        collectedData && (
-          <div style={{ marginTop: "24px" }}>
-            <h4
-              style={{
-                margin: "0 0 12px 0",
-                fontSize: "0.85rem",
-                color: "var(--sgp-text-muted)",
-              }}
-            >
-              4. Concluir Fila
-            </h4>
-            <button
-              className="sgp-btn sgp-btn-success animate-fade"
-              onClick={onFinishComodato}
-              style={{
-                width: "100%",
-                padding: "12px",
-                fontSize: "0.95rem",
-                fontWeight: "bold",
-              }}
-            >
-              ✅ 4. Concluir e fechar página
-            </button>
-          </div>
-        )}
+      {isDestino && collectedData && (
+        <div style={{ marginTop: "24px" }}>
+          <h4
+            style={{
+              margin: "0 0 12px 0",
+              fontSize: "0.85rem",
+              color: "var(--sgp-text-muted)",
+            }}
+          >
+            4. Concluir Fila
+          </h4>
+          <button
+            className="sgp-btn sgp-btn-success animate-fade"
+            onClick={onFinishComodato}
+            style={{
+              width: "100%",
+              padding: "12px",
+              fontSize: "0.95rem",
+              fontWeight: "bold",
+            }}
+          >
+            ✅ 4. Concluir e fechar página
+          </button>
+        </div>
+      )}
     </>
   );
 };
