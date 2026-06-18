@@ -41,6 +41,7 @@ interface ComodatoModuleProps {
   handleNextInQueue: () => void;
   handleClearQueue: () => void;
   handleReset: () => void;
+  updateQueueStatus: (id: string, status: string) => Promise<void>;
 }
 
 const options = [
@@ -69,6 +70,7 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
   handleNextInQueue,
   handleClearQueue,
   handleReset,
+  updateQueueStatus,
 }) => {
   const {
     selectedOption,
@@ -83,7 +85,7 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
     handleFindSuggestion,
     isSearchingSuggestion,
     uiSettings,
-  } = useComodato(data, screen);
+  } = useComodato(data, screen, updateQueueStatus);
 
   const selectedLabel =
     options.find((o) => o.id === selectedOption)?.label || "Equipamento";
@@ -99,19 +101,31 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
         queueStatuses[activeContractId] === "já lançado"
       : false;
 
+  const hasScheduledSkipRef = React.useRef<string | null>(null);
+
   // Auto-pular comodato concluído ou já lançado se estiver na fila e habilitado
   React.useEffect(() => {
     const autoSkip = uiSettings?.autoSkipCompletedComodato !== false;
-    if (!isAlreadyConcluido || !queue || queue.length === 0 || !autoSkip) {
+    if (!isAlreadyConcluido || !activeContractId) {
+      hasScheduledSkipRef.current = null;
+      return;
+    }
+
+    if (!queue || queue.length === 0 || !autoSkip) {
+      return;
+    }
+
+    if (hasScheduledSkipRef.current === activeContractId) {
       return;
     }
 
     const currentGlobalContractId = queue[queueIndex];
 
-    if (activeContractId && activeContractId !== currentGlobalContractId) {
+    if (activeContractId !== currentGlobalContractId) {
       // Caso 1: O index da fila já foi avançado (ex: por outra aba do .53 que terminou e fechou)
       // Precisamos apenas sincronizar a aba atual do .35 para o novo contrato ativo na fila
       if (currentGlobalContractId) {
+        hasScheduledSkipRef.current = activeContractId;
         toast.warning(
           `Contrato ${activeContractId} concluído/lançado! Carregando próximo da fila: ${currentGlobalContractId} em 2s...`,
           3000
@@ -130,14 +144,12 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
       } else {
         toast.success("Fila finalizada! Todos os contratos processados. 🚀");
       }
-    } else if (
-      activeContractId &&
-      activeContractId === currentGlobalContractId
-    ) {
+    } else {
       // Caso 2: O index ainda não foi avançado, mas o contrato atual da página já está concluído
       // (ex: verificação de comodato silenciosa que acabou de detectar que já foi lançado)
       // Precisamos avançar a fila global
       if (queueIndex < queue.length - 1) {
+        hasScheduledSkipRef.current = activeContractId;
         toast.warning(
           `Contrato ${activeContractId} já lançado/concluído! Avançando fila global em 2s...`,
           3000
@@ -290,6 +302,21 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
                     timestamp: Date.now(),
                   };
                   await storage.setMigrationData(baseData as MigrationData);
+
+                  const globalQ = await storage.getGlobalQueue();
+                  if (globalQ) {
+                    const idx = globalQ.queue.indexOf(currentId);
+                    if (idx !== -1) {
+                      await storage.setGlobalQueue(
+                        globalQ.queue,
+                        idx,
+                        globalQ.statuses,
+                        globalQ.tabAssignments,
+                        globalQ.contractToTaskMap
+                      );
+                    }
+                  }
+
                   sgp.autoSearchContract(currentId);
                 }}
               />

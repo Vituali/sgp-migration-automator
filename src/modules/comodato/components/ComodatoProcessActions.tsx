@@ -221,12 +221,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
         )}
 
       {isDestino &&
-        (pathname.includes("/contratos/") ||
-          pathname.includes("/vendas/") ||
-          pathname.includes("/djadmin/") ||
-          pathname.includes("/lancamento/estoque/")) &&
-        (collectedData?.isSaidaClicked ||
-          pathname.includes("/lancamento/estoque/")) && (
+        collectedData && (
           <div style={{ marginTop: "24px" }}>
             <h4
               style={{

@@ -92,7 +92,12 @@ export const finalizeComodatoForm = (
 
     if (contratoIdOrigem && !isNaN(Number(contratoIdOrigem))) {
       const origId = Number(contratoIdOrigem);
-      const possibleOffsets = [121881, 121896, 122479]; // Suporta ambos os offsets de lote de migração!
+      const PreferredOffsets = [121881, 121896, 122479, 126857]; // Preferred offsets for fast matching
+      const targetRanges = [
+        [121850, 121950],
+        [122400, 122550],
+        [126800, 126950],
+      ];
       const contratoSelect = doc.getElementById(
         "id_contrato"
       ) as HTMLSelectElement;
@@ -104,15 +109,34 @@ export const finalizeComodatoForm = (
         );
         let targetOpt = null;
 
-        // Tenta encontrar usando os offsets conhecidos
-        for (const offset of possibleOffsets) {
+        // 1. Tenta encontrar usando os preferred offsets conhecidos
+        for (const offset of PreferredOffsets) {
           const calculatedId = origId + offset;
           targetOpt = opts.find((o) => o.value === String(calculatedId));
           if (targetOpt) {
             console.log(
-              `[Comodato] Contrato correspondente encontrado usando offset +${offset}: ${calculatedId}`
+              `[Comodato] Contrato correspondente encontrado via offset preferencial +${offset}: ${calculatedId}`
             );
             break;
+          }
+        }
+
+        // 2. Fallback: Tenta qualquer offset dentro das faixas válidas
+        if (!targetOpt) {
+          for (const opt of opts) {
+            const optVal = Number(opt.value);
+            if (isNaN(optVal)) continue;
+            const diff = optVal - origId;
+            const inRange = targetRanges.some(
+              ([min, max]) => diff >= min && diff <= max
+            );
+            if (inRange) {
+              targetOpt = opt;
+              console.log(
+                `[Comodato] Contrato correspondente encontrado via faixa de offset (diff: +${diff}): ${opt.value}`
+              );
+              break;
+            }
           }
         }
 

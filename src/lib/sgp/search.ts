@@ -1,6 +1,7 @@
 import { select2SetValue } from "../select2";
 
 export function autoSearchLogin(login: string) {
+  sessionStorage.setItem("sgp_search_in_progress", "true");
   const input = document.querySelector("#id_clientebusca") as HTMLInputElement;
   const select = document.querySelector(
     "#id_clientebuscatipo"
@@ -15,6 +16,7 @@ export function autoSearchLogin(login: string) {
 }
 
 export function autoSearchContract(contractId: string, retry = 0) {
+  sessionStorage.setItem("sgp_search_in_progress", "true");
   const input = document.querySelector("#id_clientebusca") as HTMLInputElement;
   const select = document.querySelector(
     "#id_clientebuscatipo"

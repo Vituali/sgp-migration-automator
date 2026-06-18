@@ -3,6 +3,7 @@ import type { MigrationData, StepId } from "../../../types/migration";
 import { sgp } from "../../../lib/sgp";
 import { toast } from "../../../lib/toast";
 import { SELECTORS } from "../../../lib/selectors";
+import { DataPreview } from "../../../content/components";
 
 interface DestinoAuthCardProps {
   data: MigrationData;
@@ -22,6 +23,10 @@ export const DestinoAuthCard: React.FC<DestinoAuthCardProps> = ({
   handleProvision,
 }) => (
   <div className="sgp-flex-col-gap-8">
+    <div className="sgp-mb-8">
+      <DataPreview data={data} onUpdate={updateData} />
+    </div>
+
     {!(data.completedSteps || []).includes("auth_onu") &&
       ((window as unknown as Record<string, boolean>)._auth_fill_triggered ||
         provisionCountdown > 0) && (

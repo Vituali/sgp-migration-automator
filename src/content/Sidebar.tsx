@@ -185,12 +185,14 @@ const Sidebar: React.FC = () => {
       }
       const tabKey = `sgp_migration_${cachedTabId.current}`;
       if (cachedTabId.current && changes[tabKey]) {
-        const nv = changes[tabKey].newValue as MigrationData;
-        if (
-          nv &&
+        const nv = changes[tabKey].newValue as MigrationData | undefined;
+        if (!nv) {
+          setData(INITIAL_MIGRATION_DATA);
+        } else if (
           JSON.stringify(nv) !== JSON.stringify(changes[tabKey].oldValue)
-        )
+        ) {
           setData(nv);
+        }
       }
     };
     chrome.storage.onChanged.addListener(onChange);
@@ -264,6 +266,7 @@ const Sidebar: React.FC = () => {
     setShowQueueModal: q.setShowQueueModal,
     handleNextInQueue: q.handleNextInQueue,
     handleClearQueue: q.handleClearQueue,
+    updateQueueStatus: q.updateQueueStatus,
   };
 
   return (

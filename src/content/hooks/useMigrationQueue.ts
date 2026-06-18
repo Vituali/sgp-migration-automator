@@ -191,6 +191,7 @@ export function useMigrationQueue({
     }
 
     console.log("[Queue] Iniciando fila global com", ids.length, "clientes.");
+    sessionStorage.clear();
     await storage.setGlobalQueue(ids, 0, {}, {}, {});
     setQueue(ids);
     setQueueIndex(0);
@@ -247,6 +248,7 @@ export function useMigrationQueue({
   ]);
 
   const handleClearQueue = useCallback(async () => {
+    sessionStorage.clear();
     await storage.clearGlobalQueue();
     // Limpa também os dados do cliente coletado para resetar o módulo completamente.
     // Sem isso, `collectedData` fica preenchido mesmo sem fila, travando a UI

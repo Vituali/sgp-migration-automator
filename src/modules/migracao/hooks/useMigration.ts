@@ -259,7 +259,7 @@ export const useMigration = ({
             await storage.clearMigrationData();
             setData(initialData);
             isProcessing.current = false;
-            handleNextInQueue();
+            await handleNextInQueue();
           } else {
             toast.success(
               "Pronto! Fila de origem totalmente processada.",

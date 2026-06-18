@@ -16,6 +16,7 @@ export function findComodatoByContractOffset(
     const isMatch =
       (diff >= 121850 && diff <= 121950) ||
       (diff >= 122400 && diff <= 122550) ||
+      (diff >= 126800 && diff <= 126950) ||
       destContractId === origContractId;
 
     console.log(

@@ -215,6 +215,20 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
       // Desativa o modo automático para evitar loops de auto-skip e permitir inspeção manual
       await storage.setUiSettings({ isFullyAutomatic: false });
 
+      const globalQ = await storage.getGlobalQueue();
+      if (globalQ) {
+        const idx = globalQ.queue.indexOf(currentId);
+        if (idx !== -1) {
+          await storage.setGlobalQueue(
+            globalQ.queue,
+            idx,
+            globalQ.statuses,
+            globalQ.tabAssignments,
+            globalQ.contractToTaskMap
+          );
+        }
+      }
+
       const backupKey = `sgp_migration_backup_${currentId}`;
       const result = await chrome.storage.local.get(backupKey);
       const backupData = result[backupKey] as MigrationData | undefined;
@@ -378,7 +392,8 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
         {/* Visualização Opcional: Ativada pelo toggle */}
         {showDataPreview &&
           data.status !== "idle" &&
-          !(screen === "origem_servico" && data.status === "collecting") && (
+          !(screen === "origem_servico" && data.status === "collecting") &&
+          screen !== "destino_auth_onu" && (
             <div className="animate-fade sgp-mb-16">
               <DataPreview data={data} onUpdate={updateData} />
             </div>
