@@ -14,6 +14,7 @@ import {
   isCorrectTab,
 } from "../../../lib/domHelpers";
 import { playNotificationSound } from "../../../lib/notifications";
+import { checkIfHasOpticsPower } from "../automation";
 
 interface UseMigrationProps {
   data: MigrationData;
@@ -1152,13 +1153,7 @@ export const useMigration = ({
         const tl1Done = (data.completedSteps || []).includes("tl1");
 
         // Dados ópticos presentes na página (potência da ONU)
-        const hasOpticsData_val =
-          bodyTextTerminal.includes("optics table") ||
-          bodyTextTerminal.includes("rx-signal-level") ||
-          bodyTextTerminal.includes("optics count") ||
-          bodyTextTerminal.includes("operational-data table") ||
-          bodyTextTerminal.includes("ont-olt-distance") ||
-          bodyTextTerminal.includes("COMPLD");
+        const hasOpticsData_val = checkIfHasOpticsPower(bodyTextTerminal);
 
         // Erros reportados pelo terminal TL1 (dividido por blocos para ignorar erros não-críticos de canais de Wi-Fi)
         let hasTerminalError_local = false;
@@ -1257,9 +1252,12 @@ export const useMigration = ({
         }
 
         if (activeScreen === "destino_onu_tl1" && !tl1Done) {
-          // SUCESSO: COMPLD detectado → marca tl1 concluído (apenas se não houver erro no terminal)
+          // SUCESSO: COMPLD detectado ou tabelas da OLT carregadas → marca tl1 concluído (apenas se não houver erro no terminal)
           const hasCOMPLD =
-            bodyTextTerminal.includes("COMPLD") && !hasTerminalError_local;
+            (bodyTextTerminal.includes("COMPLD") ||
+              bodyTextTerminal.includes("optics table") ||
+              bodyTextTerminal.includes("operational-data table")) &&
+            !hasTerminalError_local;
 
           if (
             hasCOMPLD &&
@@ -1268,7 +1266,7 @@ export const useMigration = ({
           ) {
             delete window._tl1_error_refresh_attempted;
             console.log(
-              "[Sidebar] TL1: COMPLD detectado. Marcando passo como concluído..."
+              "[Sidebar] TL1: COMPLD ou tabelas detectadas. Marcando passo como concluído..."
             );
             const newSteps = Array.from(
               new Set([...(data.completedSteps || []), "tl1"])
@@ -1277,7 +1275,7 @@ export const useMigration = ({
 
             if (isEnabled && isMasterEnabled && isFullyAutomatic) {
               toast.success(
-                "✅ TL1 concluído com COMPLD! Verificando conexão...",
+                "✅ TL1 concluído! Verificando conexão...",
                 5000
               );
               // Navega de volta para a tela de serviço para verificar se está online
@@ -1288,7 +1286,7 @@ export const useMigration = ({
                 window.history.back();
               }
             } else {
-              toast.success("✅ TL1 concluído com COMPLD!", 5000);
+              toast.success("✅ TL1 concluído!", 5000);
             }
           }
 

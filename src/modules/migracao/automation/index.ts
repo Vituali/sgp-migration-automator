@@ -1,5 +1,6 @@
 export {
   analyzeTerminal,
+  checkIfHasOpticsPower,
   navigateToServiceInfo,
   navigateToTab0,
   getDestinoServiceIdFromUrl,

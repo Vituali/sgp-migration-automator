@@ -7,6 +7,33 @@ export interface TerminalAnalysis {
   hasCOMPLD: boolean;
 }
 
+export function checkIfHasOpticsPower(bodyText: string): boolean {
+  const lowText = bodyText.toLowerCase();
+  
+  if (lowText.includes("compld")) return true;
+
+  const lines = lowText.split("\n");
+  for (const line of lines) {
+    if (/\d+\/\d+\/\d+\/\d+(\/\d+)?/.test(line)) {
+      // Check if it's the optics table data row with a valid negative signal level (e.g. -18.478)
+      if (/-\d+(\.\d+)?/.test(line)) {
+        return true;
+      }
+      // Check if it's the operational-data table data row where loss-of-signal is "no"
+      // Row pattern usually: index | loss-of-signal | loss-of-ack | ...
+      // e.g. 1/1/5/15/45    no             no          no ...
+      // So we split by space/pipe and check if the second column is "no" and inactive (6th column) is "no"
+      const columns = line.split(/[|\s]+/).map(c => c.trim()).filter(Boolean);
+      if (columns.length >= 6) {
+        if (columns[1] === "no" && columns[5] === "no") {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 export function analyzeTerminal(): TerminalAnalysis {
   let deepText = getTextDeep(document.body);
   try {
@@ -25,13 +52,7 @@ export function analyzeTerminal(): TerminalAnalysis {
   const bodyTextTerminal = deepText;
   const lowText = bodyTextTerminal.toLowerCase();
 
-  const hasOpticsData =
-    bodyTextTerminal.includes("optics table") ||
-    bodyTextTerminal.includes("rx-signal-level") ||
-    bodyTextTerminal.includes("optics count") ||
-    bodyTextTerminal.includes("operational-data table") ||
-    bodyTextTerminal.includes("ont-olt-distance") ||
-    bodyTextTerminal.includes("COMPLD");
+  const hasOpticsData = checkIfHasOpticsPower(bodyTextTerminal);
 
   let hasTerminalError = false;
   const terminalBlocks = lowText.split(";");
@@ -62,7 +83,11 @@ export function analyzeTerminal(): TerminalAnalysis {
     }
   }
 
-  const hasCOMPLD = bodyTextTerminal.includes("COMPLD") && !hasTerminalError;
+  const hasCOMPLD =
+    (bodyTextTerminal.includes("COMPLD") ||
+      bodyTextTerminal.includes("optics table") ||
+      bodyTextTerminal.includes("operational-data table")) &&
+    !hasTerminalError;
 
   return { bodyTextTerminal, hasOpticsData, hasTerminalError, hasCOMPLD };
 }
