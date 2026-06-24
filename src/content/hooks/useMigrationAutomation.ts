@@ -6,7 +6,7 @@ import { toast } from "../../lib/toast";
 import { SELECTORS } from "../../lib/selectors";
 import { playNotificationSound } from "../../lib/notifications";
 import { getServiceIssue } from "../../lib/domHelpers";
-import { setFlag, getFlag } from "../../lib/sessionFlags";
+import { setFlag, getFlag, getSessionToken } from "../../lib/sessionFlags";
 import { extractDocument, cleanDocument } from "../../lib/cpfCnpj";
 import type { MigrationData, StepId } from "../../types/migration";
 
@@ -635,7 +635,11 @@ export function useMigrationAutomation({
 
       window.dispatchEvent(
         new CustomEvent("SGP_SELECT2_SET_VALUE", {
-          detail: { selector: SELECTORS.destinoIp.ip, value: data.ip },
+          detail: {
+            selector: SELECTORS.destinoIp.ip,
+            value: data.ip,
+            sgpToken: getSessionToken() || "",
+          },
         })
       );
 

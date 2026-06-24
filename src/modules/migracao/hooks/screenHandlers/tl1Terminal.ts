@@ -1,10 +1,10 @@
-import { $$ } from "../../../../lib/domHelpers";
-import { getTextDeep } from "../../../../lib/domHelpers";
+import { $$, getTextDeep } from "../../../../lib/domHelpers";
 import { getFlag, setFlag } from "../../../../lib/sessionFlags";
 import { checkIfHasOpticsPower } from "../../automation";
 import { logger } from "../../../../lib/logger";
 import { toast } from "../../../../lib/toast";
 import { DESTINO } from "../../../../lib/constants";
+import { sgp } from "../../../../lib/sgp";
 import type { StepId } from "../../../../types/migration";
 import type { ScreenHandler } from "./types";
 
@@ -74,6 +74,27 @@ export const handleTl1Terminal: ScreenHandler = async (ctx) => {
     setHasTerminalError(hasTerminalError_local);
     setHasOpticsData(hasOpticsData_val);
 
+    // Ir para o terminal TL1 quando estiver na tela FTTx após auth_onu
+    if (
+      screen === "destino_fttx" &&
+      isEnabled &&
+      isMasterEnabled &&
+      isFullyAutomatic &&
+      (data.completedSteps || []).includes("auth_onu") &&
+      !(data.completedSteps || []).includes("tl1")
+    ) {
+      const onuMatch = window.location.pathname.match(
+        /\/admin\/network\/onu\/(\d+)\//
+      );
+      if (onuMatch?.[1]) {
+        console.log(
+          "[Sidebar] Navegando para o terminal TL1 após provisionamento..."
+        );
+        window.location.href = `${DESTINO}/admin/network/onu/${onuMatch[1]}/tl1/cmd/`;
+        return;
+      }
+    }
+
     // Auto-refresh da tela FTTx enquanto aguarda potência
     if (
       screen === "destino_fttx" &&
@@ -125,6 +146,12 @@ export const handleTl1Terminal: ScreenHandler = async (ctx) => {
     }
 
     if (screen === "destino_onu_tl1" && !tl1Done) {
+      if (!getFlag("tl1SendTriggered") && !isProcessing.current) {
+        setFlag("tl1SendTriggered", true);
+        console.log("[Sidebar] TL1: Executando comando no terminal...");
+        await sgp.sendTl1();
+      }
+
       const hasCOMPLD =
         (bodyTextTerminal.includes("COMPLD") ||
           bodyTextTerminal.includes("optics table") ||

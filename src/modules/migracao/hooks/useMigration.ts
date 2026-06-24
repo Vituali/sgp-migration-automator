@@ -7,7 +7,7 @@ import { SELECTORS } from "../../../lib/selectors";
 import type { MigrationData, StepId } from "../../../types/migration";
 import { useMigrationAutomation } from "../../../content/hooks/useMigrationAutomation";
 import { isCorrectTab, $ } from "../../../lib/domHelpers";
-import { setFlag, getFlag } from "../../../lib/sessionFlags";
+import { setFlag, getFlag, getSessionToken } from "../../../lib/sessionFlags";
 import { DESTINO } from "../../../lib/constants";
 import { dispatchScreenHandlers } from "./screenHandlers";
 
@@ -128,7 +128,14 @@ export const useMigration = ({
   }, [data, updateData]);
 
   useEffect(() => {
-    const handleSessionDisconnected = () => {
+    const handleSessionDisconnected = (e: Event) => {
+      const token = (e as CustomEvent).detail?.sgpToken;
+      if (token && token !== getSessionToken()) {
+        console.warn(
+          "[Sidebar] SGP_SESSION_DISCONNECTED_CONFIRMED rejeitado: token invalido"
+        );
+        return;
+      }
       console.log("[Sidebar] SGP_SESSION_DISCONNECTED_CONFIRMED recebido!");
       toast.success("Sessão desconectada com sucesso no SGP!");
       updateData({ session_disconnected: true });
@@ -315,11 +322,32 @@ export const useMigration = ({
         setCurrentServiceStatus(statusText);
       }
 
+      const clientName = data.loginOriginal || data.nomeCliente || "...";
+
       if ((data.retryCount || 0) >= 10) {
-        const blockedTitle = `❌ BLOQUEADO (Loop): ${data.loginOriginal || data.nomeCliente}`;
+        const blockedTitle = `❌ ${clientName} — BLOQUEADO (Loop)`;
         if (document.title !== blockedTitle) document.title = blockedTitle;
         return;
       }
+
+      const screenLabel = activeScreen
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      const statusPrefix =
+        data.status === "collecting"
+          ? "📋"
+          : data.status === "confirming"
+            ? "✅"
+            : data.status?.startsWith("origem_")
+              ? "✂️"
+              : data.status?.startsWith("destino_")
+                ? "🚀"
+                : "";
+      const title =
+        clientName === "..."
+          ? `SGP — ${screenLabel}`
+          : `${clientName} ${statusPrefix} ${screenLabel}`.trim();
+      if (document.title !== title) document.title = title;
 
       const isOrigem = !window.location.host.includes("53");
       const isOriginDone =

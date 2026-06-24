@@ -1,5 +1,6 @@
 import { storage } from "../storage";
 import { toast } from "../toast";
+import { getSessionToken } from "../sessionFlags";
 
 export async function clickOrSimulate(
   el: HTMLElement | HTMLInputElement | null,
@@ -43,8 +44,9 @@ export async function clickOrSimulate(
     console.log(
       `[SGP] Ignorando CSP: Clicando via Main World em: ${actionName}`
     );
+    const sgpToken = getSessionToken() || "";
     window.dispatchEvent(
-      new CustomEvent("SGP_CLICK_ELEMENT", { detail: { selector } })
+      new CustomEvent("SGP_CLICK_ELEMENT", { detail: { selector, sgpToken } })
     );
   } else {
     console.log(`[SGP] Executando click direto: ${actionName}`);
@@ -64,8 +66,9 @@ export async function clickInMainWorld(
   if (!el) return;
   if (selector) {
     console.log(`[SGP] Forçando clique via Main World em: ${selector}`);
+    const sgpToken = getSessionToken() || "";
     window.dispatchEvent(
-      new CustomEvent("SGP_CLICK_ELEMENT", { detail: { selector } })
+      new CustomEvent("SGP_CLICK_ELEMENT", { detail: { selector, sgpToken } })
     );
     return;
   }

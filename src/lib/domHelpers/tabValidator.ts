@@ -113,9 +113,6 @@ export const isCorrectTab = (data: MigrationData): boolean => {
             pageContent.includes(searchNameStr));
 
         if (isIdentityMatch) {
-          console.log(
-            `[SGP Safety] ID ${idInUrl} validado por identidade no destino.`
-          );
           return true;
         }
 

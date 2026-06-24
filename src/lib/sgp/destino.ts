@@ -4,7 +4,7 @@ import { clickOrSimulate } from "./clickUtils";
 import { waitForText } from "./waitFor";
 import { select2SetValue, select2SetByText } from "../select2";
 import { toast } from "../toast";
-import { setFlag, getFlag } from "../sessionFlags";
+import { setFlag, getFlag, getSessionToken } from "../sessionFlags";
 import { $, $$ } from "../domHelpers";
 
 export async function waitAjax(timeoutMs = 10000) {
@@ -241,7 +241,11 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
           ) {
             window.dispatchEvent(
               new CustomEvent("SGP_SELECT2_SET_VALUE", {
-                detail: { selector, value: finalValue },
+                detail: {
+                  selector,
+                  value: finalValue,
+                  sgpToken: getSessionToken() || "",
+                },
               })
             );
           } else {

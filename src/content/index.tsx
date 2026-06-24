@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import Sidebar from "./Sidebar";
 import type { UiSettings } from "../lib/storage";
+import { ensureSessionToken } from "../lib/sessionFlags";
 
 import sidebarCss from "./sidebar.css?inline";
 
@@ -23,6 +24,9 @@ async function init() {
   const isEnabled = result.sgp_ui_settings?.isMasterEnabled !== false;
 
   if (isEnabled) {
+    const token = ensureSessionToken();
+    document.documentElement.dataset.sgpToken = token;
+
     // Prefixar timestamps nos logs do content script para facilitar debug
     // Evita prefixar se a primeira string já começa com um timestamp ISO (para não duplicar)
     (function () {

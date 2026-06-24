@@ -21,6 +21,7 @@ export interface SessionFlags {
   comodatoFilled: boolean;
   tl1TimerStarted: number | null;
   tl1ManualErrorToastShown: boolean;
+  tl1SendTriggered: boolean;
   servicoFilled: boolean;
   servicoProcessed: boolean;
   planoProcessed: boolean;
@@ -49,6 +50,7 @@ const defaults: SessionFlags = {
   comodatoFilled: false,
   tl1TimerStarted: null,
   tl1ManualErrorToastShown: false,
+  tl1SendTriggered: false,
   servicoFilled: false,
   servicoProcessed: false,
   planoProcessed: false,
@@ -69,6 +71,37 @@ export function setFlag<K extends keyof SessionFlags>(
 
 export function getFlag<K extends keyof SessionFlags>(key: K): SessionFlags[K] {
   return flags[key];
+}
+
+let sessionToken: string | null = null;
+
+export function ensureSessionToken(): string {
+  if (!sessionToken) {
+    if (
+      typeof crypto !== "undefined" &&
+      typeof crypto.randomUUID === "function"
+    ) {
+      sessionToken = crypto.randomUUID();
+    } else {
+      sessionToken = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(
+        /[xy]/g,
+        (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        }
+      );
+    }
+  }
+  return sessionToken;
+}
+
+export function getSessionToken(): string | null {
+  return sessionToken;
+}
+
+export function validateSessionToken(token: unknown): boolean {
+  return token === sessionToken;
 }
 
 export { flags };

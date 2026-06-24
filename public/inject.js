@@ -1,7 +1,26 @@
 console.log("[SGP Extension] Main world bridge loaded.");
 
+var getSgpToken = function () {
+  var el = document.documentElement;
+  if (el && el.dataset && el.dataset.sgpToken) {
+    return el.dataset.sgpToken;
+  }
+  return "";
+};
+
+var isValidSgpEvent = function (detail) {
+  var expected = getSgpToken();
+  return expected && detail && detail.sgpToken === expected;
+};
+
 window.addEventListener("SGP_SELECT2_SET_VALUE", function (e) {
   var detail = e.detail;
+  if (!isValidSgpEvent(detail)) {
+    console.warn(
+      "[SGP Inject] Evento SGP_SELECT2_SET_VALUE rejeitado: token invalido"
+    );
+    return;
+  }
   var selector = detail.selector;
   var value = detail.value;
   var $ = window.jQuery || window.$;
@@ -29,6 +48,12 @@ window.addEventListener("SGP_SELECT2_SET_VALUE", function (e) {
 
 window.addEventListener("SGP_SELECT2_SET_BY_TEXT", function (e) {
   var detail = e.detail;
+  if (!isValidSgpEvent(detail)) {
+    console.warn(
+      "[SGP Inject] Evento SGP_SELECT2_SET_BY_TEXT rejeitado: token invalido"
+    );
+    return;
+  }
   var selector = detail.selector;
   var text = detail.text;
   var $ = window.jQuery || window.$;
@@ -63,6 +88,12 @@ window.addEventListener("SGP_SELECT2_SET_BY_TEXT", function (e) {
 
 window.addEventListener("SGP_CLICK_ELEMENT", function (e) {
   var detail = e.detail;
+  if (!isValidSgpEvent(detail)) {
+    console.warn(
+      "[SGP Inject] Evento SGP_CLICK_ELEMENT rejeitado: token invalido"
+    );
+    return;
+  }
   var selector = detail.selector;
   var $ = window.jQuery || window.$;
 
@@ -102,12 +133,9 @@ window.addEventListener("SGP_CLICK_ELEMENT", function (e) {
     if (el) {
       console.log("[SGP Inject] Executando clique forçado em:", selector);
 
-      // Bypass temporário de confirm e alert apenas para este clique
       var originalConfirm = window.confirm;
       var originalAlert = window.alert;
 
-      // Se for o botão de encerrar sessão, mantemos o bypass por mais tempo (ex: 10 segundos)
-      // para suprimir os alertas assíncronos de "Sem resposta" do SGP.
       var isDisconnect =
         selector.indexOf("disconnect") !== -1 ||
         selector.indexOf("session_only") !== -1 ||
@@ -118,13 +146,17 @@ window.addEventListener("SGP_CLICK_ELEMENT", function (e) {
       window.confirm = function () {
         return true;
       };
+
       window.alert = function (msg) {
         if (msg) {
+          var token = getSgpToken();
           var alertMsg = msg.toLowerCase();
           if (alertMsg.indexOf("desconectado") !== -1) {
             console.log("[SGP Inject] Alerta de desconexão detectado:", msg);
             window.dispatchEvent(
-              new CustomEvent("SGP_SESSION_DISCONNECTED_CONFIRMED")
+              new CustomEvent("SGP_SESSION_DISCONNECTED_CONFIRMED", {
+                detail: { sgpToken: token },
+              })
             );
           }
         }
@@ -134,7 +166,6 @@ window.addEventListener("SGP_CLICK_ELEMENT", function (e) {
       try {
         attemptClick(el);
       } finally {
-        // Restaura os métodos nativos após a duração especificada
         setTimeout(function () {
           window.confirm = originalConfirm;
           window.alert = originalAlert;
