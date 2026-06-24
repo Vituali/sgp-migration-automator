@@ -3,6 +3,7 @@ import { toast } from "../../../lib/toast";
 import { waitForElement } from "../utils/comodatoDomHelpers";
 
 import type { MigrationData } from "../../../types/migration";
+import { DESTINO } from "../../../lib/constants";
 
 interface ComodatoProcessActionsProps {
   selectedOption: string | null;
@@ -160,7 +161,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
                       const onclickAttr = btnCadastrar.getAttribute("onclick");
                       const match = onclickAttr?.match(/cliente_id=(\d+)/);
                       if (match && match[1]) {
-                        window.location.href = `http://201.158.20.53:8000/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${match[1]}`;
+                        window.location.href = `${DESTINO}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${match[1]}`;
                       } else {
                         btnCadastrar.click();
                       }

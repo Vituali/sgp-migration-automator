@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { DESTINO } from "../../lib/constants";
 import { storage } from "../../lib/storage";
 import { sgp, clickOrSimulate } from "../../lib/sgp";
 import { toast } from "../../lib/toast";
@@ -238,7 +239,6 @@ export function useMigrationAutomation({
           "[Sidebar] Preenchendo formulário de ativação no destino..."
         );
         await sgp.activateClient(true);
-        // Marca como completo APÓS a ativação ser realizada com sucesso
         const newSteps = Array.from(
           new Set([...data.completedSteps, "activate_client"])
         ) as StepId[];
@@ -377,7 +377,7 @@ export function useMigrationAutomation({
       customData?: MigrationData
     ) => {
       const isOrigem = window.location.host.includes("35");
-      const baseUrlDestino = "http://201.158.20.53:8000";
+      const baseUrlDestino = DESTINO;
 
       const currentData = customData || data;
       let search = "";
@@ -496,7 +496,7 @@ export function useMigrationAutomation({
                 input.dispatchEvent(new Event("input", { bubbles: true }));
               }
             } catch {
-              // Ignorar erros ao disparar eventos nos inputs limpos
+              /* empty */
             }
           });
 

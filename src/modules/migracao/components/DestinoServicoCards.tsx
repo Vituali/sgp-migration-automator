@@ -4,6 +4,7 @@ import { sgp } from "../../../lib/sgp";
 import { toast } from "../../../lib/toast";
 import { SELECTORS } from "../../../lib/selectors";
 import { findContractLink } from "../../../lib/domHelpers";
+import { DESTINO } from "../../../lib/constants";
 
 interface DestinoServicoCardsProps {
   screen: string;
@@ -153,7 +154,7 @@ export const DestinoServicoCards: React.FC<DestinoServicoCardsProps> = ({
                     if (hasField) {
                       handleSetFixedIp();
                     } else {
-                      const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
+                      const url = `${DESTINO}/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
                       window.location.href = url;
                     }
                   }}
@@ -342,7 +343,7 @@ export const DestinoServicoCards: React.FC<DestinoServicoCardsProps> = ({
                           }
                           const serviceId = data.servicoIdDestino;
                           if (serviceId)
-                            window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${serviceId}/?tab=1`;
+                            window.location.href = `${DESTINO}/admin/servicos/internet/${serviceId}/?tab=1`;
                           else window.history.back();
                         }}
                       >

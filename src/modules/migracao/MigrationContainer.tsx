@@ -11,6 +11,7 @@ import type { MigrationData } from "../../types/migration";
 import type { UseSidebarSettings } from "../../content/hooks/useSidebarSettings";
 import { MigrationModule } from "./MigrationModule";
 import { useMigration } from "./hooks/useMigration";
+import { DESTINO } from "../../lib/constants";
 
 interface MigrationContainerProps {
   setWorkMode: (mode: "menu" | "migration" | "comodato") => void;
@@ -230,7 +231,7 @@ export const MigrationContainer: React.FC<MigrationContainerProps> = ({
     await storage.setUiSettings({ currentMode: "comodato" });
     setWorkMode("comodato");
 
-    const baseUrlDestino = "http://201.158.20.53:8000";
+    const baseUrlDestino = DESTINO;
     let clientIdDestino: string | null = null;
 
     const clienteLink = document.querySelector(

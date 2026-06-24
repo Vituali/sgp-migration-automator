@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { DESTINO } from "../../../lib/constants";
 import { storage } from "../../../lib/storage";
 import { toast } from "../../../lib/toast";
 import { detectScreen } from "../../../lib/detect";
@@ -155,7 +156,7 @@ export const useServicos = () => {
 
           // Redireciona de volta para a tela de cadastro do próximo serviço
           setTimeout(() => {
-            window.location.href = `http://201.158.20.53:8000/admin/clientecontrato/${data.contractId}/generico/add/`;
+            window.location.href = `${DESTINO}/admin/clientecontrato/${data.contractId}/generico/add/`;
           }, 1000);
         } else {
           // Fila concluída!
@@ -182,7 +183,7 @@ export const useServicos = () => {
 
             setTimeout(() => {
               const targetId = data.internetServiceId || data.contractId;
-              window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${targetId}/`;
+              window.location.href = `${DESTINO}/admin/servicos/internet/${targetId}/`;
             }, 1000);
           } else {
             toast.success(
@@ -369,10 +370,10 @@ export const useServicos = () => {
     // Redireciona para o formulário correto
     setTimeout(() => {
       if (firstService) {
-        window.location.href = `http://201.158.20.53:8000/admin/clientecontrato/${contractId}/generico/add/`;
+        window.location.href = `${DESTINO}/admin/clientecontrato/${contractId}/generico/add/`;
       } else {
         const targetId = internetServiceId || contractId;
-        window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${targetId}/`;
+        window.location.href = `${DESTINO}/admin/servicos/internet/${targetId}/`;
       }
     }, 800);
   };

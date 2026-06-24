@@ -2,6 +2,10 @@ import { useState, useEffect, useCallback } from "react";
 import { storage } from "../../lib/storage";
 import { sgp } from "../../lib/sgp";
 import { toast } from "../../lib/toast";
+import {
+  registerTabForQueueId,
+  updateQueueStatusOnly,
+} from "../../lib/queueUtils";
 import type { MigrationData } from "../../types/migration";
 
 interface UseMigrationQueueProps {
@@ -125,60 +129,25 @@ export function useMigrationQueue({
 
   const updateQueueStatus = useCallback(
     async (id: string, statusStr: string) => {
-      if (!id) return;
-
-      // 1. Atualiza estado local IMEDIATAMENTE
-      setQueueStatuses((prev) => ({ ...prev, [id]: statusStr }));
-
-      // 2. Persiste no storage para outras abas
-      const globalQ = await storage.getGlobalQueue();
-      if (globalQ) {
-        const newStatuses = { ...(globalQ.statuses || {}), [id]: statusStr };
-        await storage.setGlobalQueue(
-          globalQ.queue,
-          globalQ.index,
-          newStatuses,
-          globalQ.tabAssignments,
-          globalQ.contractToTaskMap
-        );
-      }
+      await updateQueueStatusOnly(id, statusStr, setQueueStatuses);
     },
     []
   );
 
-  const registerTabForQueueId = useCallback(async (queueId: string) => {
-    const tabId = await storage.getCurrentTabId();
-    if (!tabId || !queueId) return;
-    const globalQ = await storage.getGlobalQueue();
-    if (globalQ) {
-      const newAssignments = {
-        ...(globalQ.tabAssignments || {}),
-        [tabId]: queueId,
-      };
-      await storage.setGlobalQueue(
-        globalQ.queue,
-        globalQ.index,
-        globalQ.statuses,
-        newAssignments,
-        globalQ.contractToTaskMap
-      );
-    }
+  const handleRegisterTab = useCallback(async (queueId: string) => {
+    await registerTabForQueueId(queueId, "MigrationQueue");
   }, []);
 
-  const getMyQueueId = useCallback(
-    async (currentData?: MigrationData): Promise<string | null> => {
-      if (currentData?.searchContractId) return currentData.searchContractId;
-
-      const tabId = await storage.getCurrentTabId();
-      const globalQ = await storage.getGlobalQueue();
-      if (tabId && globalQ?.tabAssignments?.[tabId]) {
-        return globalQ.tabAssignments[tabId];
-      }
-
-      return null;
-    },
-    []
-  );
+  const getMyQueueId = async (): Promise<string | null> => {
+    const data = await storage.getMigrationData();
+    if (data?.searchContractId) return data.searchContractId;
+    const tabId = await storage.getCurrentTabId();
+    const globalQ = await storage.getGlobalQueue();
+    if (tabId && globalQ?.tabAssignments?.[tabId]) {
+      return globalQ.tabAssignments[tabId];
+    }
+    return null;
+  };
 
   const handleStartQueue = useCallback(async () => {
     const ids = queueInput
@@ -204,9 +173,9 @@ export function useMigrationQueue({
     setQueueInput("");
     setShowQueueModal(false);
 
-    await registerTabForQueueId(ids[0]);
+    await handleRegisterTab(ids[0]);
     sgp.autoSearchContract(ids[0]);
-  }, [queueInput, initialData, updateData, registerTabForQueueId]);
+  }, [queueInput, initialData, updateData, handleRegisterTab]);
 
   const handleNextInQueue = useCallback(async () => {
     if (isProcessing.current) return;
@@ -233,7 +202,7 @@ export function useMigrationQueue({
         completedSteps: [],
       });
 
-      await registerTabForQueueId(nextId);
+      await handleRegisterTab(nextId);
       sgp.autoSearchContract(nextId);
     } else {
       toast.success("Fila finalizada! Parabéns pelo trabalho. 🚀");
@@ -243,7 +212,7 @@ export function useMigrationQueue({
     queueIndex,
     initialData,
     updateData,
-    registerTabForQueueId,
+    handleRegisterTab,
     isProcessing,
   ]);
 
@@ -277,7 +246,7 @@ export function useMigrationQueue({
     setShowQueueStatus,
     queueLogins,
     updateQueueStatus,
-    registerTabForQueueId,
+    handleRegisterTab,
     getMyQueueId,
     handleStartQueue,
     handleNextInQueue,

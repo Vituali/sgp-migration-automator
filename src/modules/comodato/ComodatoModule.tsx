@@ -21,6 +21,7 @@ import { sgp } from "../../lib/sgp";
 import { toast } from "../../lib/toast";
 import type { MigrationData } from "../../types/migration";
 import { ContractSearch, SharedQueuePanel } from "../../content/components";
+import { setQueueIndexToContract } from "../../lib/queueUtils";
 import { useComodato } from "./hooks/useComodato";
 import { CollectedClientCard } from "./components/CollectedClientCard";
 import { EquipmentSelector } from "./components/EquipmentSelector";
@@ -339,19 +340,7 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
                   };
                   await storage.setMigrationData(baseData as MigrationData);
 
-                  const globalQ = await storage.getGlobalQueue();
-                  if (globalQ) {
-                    const idx = globalQ.queue.indexOf(currentId);
-                    if (idx !== -1) {
-                      await storage.setGlobalQueue(
-                        globalQ.queue,
-                        idx,
-                        globalQ.statuses,
-                        globalQ.tabAssignments,
-                        globalQ.contractToTaskMap
-                      );
-                    }
-                  }
+                  await setQueueIndexToContract(currentId);
 
                   sgp.autoSearchContract(currentId);
                 }}

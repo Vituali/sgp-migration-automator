@@ -18,8 +18,10 @@
 
 import React from "react";
 import { storage, type MigrationHistoryItem } from "../../lib/storage";
+import { ORIGEM } from "../../lib/constants";
 import { sgp } from "../../lib/sgp";
 import { toast } from "../../lib/toast";
+import { setQueueIndexToContract } from "../../lib/queueUtils";
 import type { MigrationData, StepId } from "../../types/migration";
 import {
   StepList,
@@ -215,19 +217,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
       // Desativa o modo automático para evitar loops de auto-skip e permitir inspeção manual
       await storage.setUiSettings({ isFullyAutomatic: false });
 
-      const globalQ = await storage.getGlobalQueue();
-      if (globalQ) {
-        const idx = globalQ.queue.indexOf(currentId);
-        if (idx !== -1) {
-          await storage.setGlobalQueue(
-            globalQ.queue,
-            idx,
-            globalQ.statuses,
-            globalQ.tabAssignments,
-            globalQ.contractToTaskMap
-          );
-        }
-      }
+      await setQueueIndexToContract(currentId);
 
       const backupKey = `sgp_migration_backup_${currentId}`;
       const result = await chrome.storage.local.get(backupKey);
@@ -491,7 +481,7 @@ export const MigrationModule: React.FC<MigrationModuleProps> = ({
               <button
                 className="sgp-btn sgp-btn-secondary sgp-btn-cancel-return"
                 onClick={() =>
-                  (window.location.href = `http://201.158.20.35:8000/admin/servicos/internet/${data.servicoIdOrigem}/`)
+                  (window.location.href = `${ORIGEM}/admin/servicos/internet/${data.servicoIdOrigem}/`)
                 }
               >
                 ⬅ Cancelar e Voltar

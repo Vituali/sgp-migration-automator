@@ -5,14 +5,14 @@ import { waitForText } from "./waitFor";
 import { select2SetValue, select2SetByText } from "../select2";
 import { toast } from "../toast";
 import { setFlag, getFlag } from "../sessionFlags";
+import { $, $$ } from "../domHelpers";
 
 export async function waitAjax(timeoutMs = 10000) {
   return new Promise<void>((resolve) => {
     const start = Date.now();
     const check = setInterval(() => {
-      const indicator = document.querySelector("#ajax-indicator");
-      const isVisible =
-        indicator && (indicator as HTMLElement).style.display !== "none";
+      const indicator = $("#ajax-indicator");
+      const isVisible = indicator && indicator.style.display !== "none";
       if (!isVisible || Date.now() - start > timeoutMs) {
         clearInterval(check);
         setTimeout(() => resolve(), 500);
@@ -23,9 +23,7 @@ export async function waitAjax(timeoutMs = 10000) {
 
 export async function autoSelectUnauthOnu(data: MigrationData) {
   console.log("[SGP] Chamando autoSelectUnauthOnu...");
-  const select = document.querySelector(
-    SELECTORS.destino.oltSelect
-  ) as HTMLSelectElement;
+  const select = $<HTMLSelectElement>(SELECTORS.destino.oltSelect);
   if (!select) {
     console.error(
       "[SGP] Seletor de OLT não encontrado:",
@@ -84,9 +82,7 @@ export async function searchAndClickOnu(serial: string) {
   const findOnu = () => {
     const table = document.querySelector(SELECTORS.destino.unauthTable);
     if (!table) return null;
-    const links = Array.from(
-      table.querySelectorAll('a[href*="/auth/onu/"]')
-    ) as HTMLAnchorElement[];
+    const links = $$<HTMLAnchorElement>('a[href*="/auth/onu/"]', table);
     return links.find(
       (a) =>
         (a.innerText || "")
@@ -104,9 +100,7 @@ export async function searchAndClickOnu(serial: string) {
     console.log(
       "[SGP] ONU não encontrada de imediato. Tentando atualizar a lista..."
     );
-    const refreshBtn = document.querySelector(
-      SELECTORS.destino.btnRefreshUnauth
-    ) as HTMLElement;
+    const refreshBtn = $(SELECTORS.destino.btnRefreshUnauth);
     if (refreshBtn) {
       console.log("[SGP] Botão Atualizar encontrado. Clicando...");
       await clickOrSimulate(
@@ -127,9 +121,7 @@ export async function searchAndClickOnu(serial: string) {
       target = findOnu();
       if (target) break;
 
-      const refreshBtn = document.querySelector(
-        SELECTORS.destino.btnRefreshUnauth
-      ) as HTMLElement;
+      const refreshBtn = $(SELECTORS.destino.btnRefreshUnauth);
       if (refreshBtn)
         await clickOrSimulate(
           refreshBtn,
@@ -192,12 +184,10 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
       );
       select2SetValue(SELECTORS.destinoAuth.mode, targetMode);
 
-      const autocomplete = document.querySelector(
+      const autocomplete = $<HTMLInputElement>(
         SELECTORS.destinoAuth.serviceAutocomplete
-      ) as HTMLInputElement;
-      const hidden = document.querySelector(
-        SELECTORS.destinoAuth.serviceHidden
-      ) as HTMLInputElement;
+      );
+      const hidden = $<HTMLInputElement>(SELECTORS.destinoAuth.serviceHidden);
 
       if (autocomplete && data.loginOriginal) {
         if (!hidden || !hidden.value || hidden.value === "0") {
@@ -235,9 +225,7 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
       };
 
       for (const [selector, value] of Object.entries(fieldsMap)) {
-        const el = document.querySelector(selector) as
-          | HTMLInputElement
-          | HTMLSelectElement;
+        const el = $<HTMLInputElement | HTMLSelectElement>(selector);
         if (el && value) {
           const finalValue =
             el instanceof HTMLInputElement &&
@@ -281,9 +269,7 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
           return;
         }
 
-        const btn = document.querySelector(
-          SELECTORS.destinoAuth.btnCadastrar
-        ) as HTMLElement;
+        const btn = $(SELECTORS.destinoAuth.btnCadastrar);
         if (btn) {
           btn.style.display = "inline-block";
           btn.style.visibility = "visible";
@@ -326,9 +312,7 @@ export async function activateClient(autoSubmit = true) {
     );
   }
 
-  const noteEl = document.querySelector(
-    SELECTORS.destinoActivate.note
-  ) as HTMLTextAreaElement;
+  const noteEl = $<HTMLTextAreaElement>(SELECTORS.destinoActivate.note);
   if (noteEl) {
     noteEl.value = "Migração concluída - SGP";
     noteEl.dispatchEvent(new Event("input", { bubbles: true }));
@@ -336,9 +320,7 @@ export async function activateClient(autoSubmit = true) {
 
   await new Promise((r) => setTimeout(r, 250));
 
-  const btn = document.querySelector(
-    SELECTORS.destinoActivate.btnSave
-  ) as HTMLInputElement;
+  const btn = $<HTMLInputElement>(SELECTORS.destinoActivate.btnSave);
   if (btn) {
     if (autoSubmit) {
       console.log("[SGP] Salvando ativação...");
@@ -358,7 +340,7 @@ export async function activateClient(autoSubmit = true) {
 }
 
 export async function sendTl1() {
-  const btn = document.querySelector(SELECTORS.tl1.btnAdd) as HTMLElement;
+  const btn = $(SELECTORS.tl1.btnAdd);
   if (btn) {
     await clickOrSimulate(btn, "Executar TL1", SELECTORS.tl1.btnAdd);
   }

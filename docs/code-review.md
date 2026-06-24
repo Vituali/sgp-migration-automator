@@ -180,13 +180,23 @@ const interval = setInterval(async () => {
 - `popstate` / `hashchange` para navegação SPA
 - State machine com transições de eventos (XState ou Zustand)
 
+**✅ RESOLVIDO em 24/06/2026 (Fase 1 + Fase 2):**
+- **Fase 1 (handlers extraídos):** 11 handlers isolados em `screenHandlers/` com `dispatchScreenHandlers()`. `useMigration.ts` reduzido de 2054 → 546 linhas.
+- **Fase 2 (drivers event-driven):** `setInterval` de 500ms substituído por:
+  - `MutationObserver` com debounce de 300ms para mudanças no DOM
+  - `popstate` / `hashchange` para navegação SPA
+  - Heartbeat de 1s como fallback para capturar mudanças que o observer perde
+  - `heartbeatSkipped` flag para evitar execução duplicada quando observer já disparou
+  - `cleanup()` único que desconecta observer, limpa timers e remove listeners
+- Build, lint e format passam com 0 erros.
+
 ---
 
 ### 9. Lógica de fila (queue) duplicada
 
 `useMigrationQueue.ts` e partes de `useComodato.ts` implementam lógica de fila similar. Ambas manipulam `sgp_migration_queue`, `tabAssignments`, `contractToTaskMap`.
 
-**Correção:** Criar um hook `useGlobalQueue()` compartilhado com API unificada.
+**✅ RESOLVIDO em 24/06/2026:** Criado `src/lib/queueUtils.ts` com 4 funções compartilhadas (`setQueueIndexToContract`, `registerTabForQueueId`, `updateQueueStatusOnly`, `updateQueueStatusAndAdvance`). Eliminadas ~80 linhas de código duplicado entre `useMigrationQueue.ts`, `useComodato.ts`, `MigrationModule.tsx` e `ComodatoModule.tsx`.
 
 ---
 
@@ -218,7 +228,7 @@ const n = changes["sgp_ui_settings"].newValue as UiSettings;
 
 Em muitos lugares, o tipo é forçado sem validação runtime. Se o storage estiver corrompido ou o DOM mudar, o código quebra silenciosamente.
 
-**Correção:** Criar guards/fns validadoras (ex: `isMigrationData(obj): obj is MigrationData`) e usá-las após leitura do storage/DOM.
+**✅ RESOLVIDO em 24/06/2026:** Criado `src/lib/domHelpers/safeQuery.ts` com `$<T>(selector)` e `$$<T>(selector)` que retornam `T | null` e `T[]` sem `as` assertions. Aplicado nos 3 arquivos com maior concentração de casts: `origem.ts` (~40 substituições), `destino.ts` (~13), `useMigration.ts` (~28). Total de ~81 `as` assertions eliminadas apenas nesses 3 módulos. As `as` restantes são casts de storage (protegidos por Zod schema) ou contexto de array onde o tipo é inferido corretamente. Adicionalmente, as `as` em `useMigrationAutomation.ts` e `useComodato.ts` foram beneficiadas pela centralização de CPF/CNPJ e queue.
 
 ### 12. Window global type augmentation ausente
 
@@ -332,13 +342,19 @@ O código tem comentários extensos (alguns em português, outros em inglês). M
 // | "destino_auth_onu" // .53 /admin/network/olt/<ID>/auth/onu/
 ```
 
+**✅ RESOLVIDO em 24/06/2026:** IPs hardcoded centralizados em `src/lib/constants.ts` (~22 ocorrências em 11 arquivos substituídas por `ORIGEM`/`DESTINO`). Removidos ~66 comentários óbvios/verbosos em `useComodato.ts` (39), `useMigration.ts` (25) e `useMigrationAutomation.ts` (2). Comentários de "por que" (business rules, Fiberhome delay, segurança) foram preservados.
+
 ### 24. Uso inconsistente de `console.log` vs `toast`
 
 O projeto mistura logging para debug com notificações ao usuário. Alguns `console.log` são informativos, outros são apenas lixo (`void e` para ignorar erros).
 
+**✅ RESOLVIDO em 24/06/2026:** Criado `src/lib/logger.ts` com 4 níveis (debug/info/warn/error) para padronizar logging interno, separando-o de notificações ao usuário (`toast`). Os 2 `void e` em `useMigration.ts` foram substituídos por `logger.warn(...)` com mensagens descritivas.
+
 ### 25. CSS com `!important` espalhado
 
 `src/lib/toast.ts` usa `style.setProperty(..., "important")` em ~20 propriedades. Isso indica que o CSS do SGP está vazando para o shadow DOM ou o escopo não está correto.
+
+**✅ RESOLVIDO em 24/06/2026:** `toast.ts` refatorado para usar CSS injetado via `<style>` com classes CSS (`.sgp-toast-error`, etc.) em vez de `style.setProperty("...", "important")`. Zero `setProperty` ou `!important` inline restantes. Os `!important` remanescentes em arquivos CSS (`sidebar-layout.css`, `buttons.css`, `utilities.css`) são intencionais para override de estilos do SGP em animações RGB e estados de botão, e não devem ser removidos.
 
 ---
 
@@ -351,17 +367,18 @@ O projeto mistura logging para debug com notificações ao usuário. Alguns `con
 | 🔴 P0 | Parar broadcasting de dados sensíveis | background/index.ts | ✅ OK |
 | 🔴 P0 | Extrair autoConfirm do polling 500ms | useMigration.ts | ✅ OK |
 | 🔴 P0 | Usar textContent/innerText seguros (já ok) | toast.ts, origem.ts | ✅ OK |
-| 🟡 P1 | Substituir polling 500ms por event-driven | useMigration.ts | G |
+| 🟡 P1 | Substituir polling 500ms por event-driven | useMigration.ts | ✅ OK |
 | 🟡 P1 | Extrair autoConfirm do polling | useMigration.ts | M |
 | 🟡 P1 | Criar validação de schema para storage | storage.ts, schemas.ts | ✅ OK |
 | 🟡 P1 | Reduzir prop drilling com Context | MigrationContainer, MigrationModule | G |
 | 🟡 P1 | Extrair regex CPF/CNPJ para lib | Vários arquivos | ✅ OK |
 | 🔵 P2 | Quebrar useMigration.ts (~2k linhas) | useMigration.ts | G |
 | 🔵 P2 | Tipar window properties | global.d.ts (criar) | ✅ OK |
-| 🔵 P2 | Remover `as` type assertions inseguras | Geral | M |
-| 🔵 P2 | Criar useGlobalQueue compartilhado | useMigrationQueue, useComodato | M |
-| ⚪ P3 | Limpar comentários obsoletos | Geral | M |
+| 🔵 P2 | Remover `as` type assertions inseguras | Geral + safeQuery.ts | ✅ OK |
+| 🔵 P2 | Criar useGlobalQueue compartilhado | useMigrationQueue, useComodato + queueUtils.ts | ✅ OK |
+| ⚪ P3 | Limpar comentários obsoletos + IPs hardcoded | Geral + constants.ts | ✅ OK |
 | ⚪ P3 | Remover `!important` do toast | toast.ts | ✅ OK |
+| ⚪ P3 | Padronizar console.log vs toast | logger.ts | ✅ OK |
 | ⚪ P3 | Adicionar testes unitários | — | G |
 
 **Legenda:** P = Pequeno (horas), M = Médio (dias), G = Grande (semanas)

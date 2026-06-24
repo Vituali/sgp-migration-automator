@@ -1,4 +1,5 @@
 import { select2SetValue } from "../select2";
+import { ORIGEM } from "../constants";
 
 export function autoSearchLogin(login: string) {
   sessionStorage.setItem("sgp_search_in_progress", "true");
@@ -103,7 +104,7 @@ export function autoSearchContract(contractId: string, retry = 0) {
       }
     }, 150);
   } else {
-    window.location.href = `http://201.158.20.35:8000/admin/servicos/internet/list/?id=${contractId}&botao_consulta=Consultar&ext_auto_enter=true`;
+    window.location.href = `${ORIGEM}/admin/servicos/internet/list/?id=${contractId}&botao_consulta=Consultar&ext_auto_enter=true`;
   }
 }
 

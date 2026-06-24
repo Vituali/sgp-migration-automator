@@ -1,6 +1,7 @@
 import React from "react";
 import type { MigrationData } from "../../../types/migration";
 import { SELECTORS } from "../../../lib/selectors";
+import { DESTINO } from "../../../lib/constants";
 
 interface FinishSectionProps {
   data: MigrationData;
@@ -32,7 +33,7 @@ export const FinishSection: React.FC<FinishSectionProps> = ({
               if (hasField) {
                 handleSetFixedIp();
               } else {
-                const url = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
+                const url = `${DESTINO}/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
                 window.location.href = url;
               }
             }}

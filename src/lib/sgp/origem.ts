@@ -6,6 +6,7 @@ import { select2SetValue, select2SetByText } from "../select2";
 import { storage } from "../storage";
 import { toast } from "../toast";
 import { extractDocument } from "../cpfCnpj";
+import { $, $$ } from "../domHelpers";
 
 const cleanName = (raw: string): string => {
   if (!raw) return "";
@@ -52,18 +53,13 @@ const cleanName = (raw: string): string => {
 
 export async function collectServiceData(): Promise<Partial<MigrationData>> {
   const data: Partial<MigrationData> = {
-    loginOriginal:
-      (
-        document.querySelector(SELECTORS.origem.login) as HTMLElement
-      )?.innerText.trim() || "",
+    loginOriginal: $(SELECTORS.origem.login)?.innerText.trim() || "",
     servicoIdOrigem:
       window.location.pathname.match(/\/internet\/(\d+)\//)?.[1] || "",
     contratoIdOrigem:
-      (
-        document.querySelector(
-          'a[href*="/admin/contrato/"]'
-        ) as HTMLAnchorElement
-      )?.href.match(/\/contrato\/(\d+)\//)?.[1] || "",
+      $<HTMLAnchorElement>('a[href*="/admin/contrato/"]')?.href.match(
+        /\/contrato\/(\d+)\//
+      )?.[1] || "",
     nomeCliente: "",
   };
 
@@ -72,9 +68,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
   if (urlClientMatch) {
     clienteIdOrigem = urlClientMatch[1];
   } else {
-    const clientLinks = Array.from(
-      document.querySelectorAll('a[href*="/cliente/"]')
-    ) as HTMLAnchorElement[];
+    const clientLinks = $$<HTMLAnchorElement>('a[href*="/cliente/"]');
     for (const link of clientLinks) {
       const match = link.href.match(/\/cliente\/(\d+)/);
       if (match) {
@@ -87,9 +81,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
     data.clienteIdOrigem = clienteIdOrigem;
   }
 
-  const allLabels = Array.from(
-    document.querySelectorAll("td, span, b, label, div")
-  );
+  const allLabels = $$("td, span, b, label, div");
   const nameLabel = allLabels.find((el) => {
     const text = el.textContent || "";
     return (
@@ -110,7 +102,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
   }
 
   if (window.location.pathname.includes("/vendas/")) {
-    const salesRow = Array.from(document.querySelectorAll("tr")).find(
+    const salesRow = $$("tr").find(
       (r) =>
         r.textContent?.includes("Opções") && r.textContent?.includes("Ativo")
     );
@@ -144,7 +136,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
     ];
 
     for (const sel of selectors_list) {
-      const el = document.querySelector(sel) as HTMLElement;
+      const el = $(sel);
       if (el) {
         const cleaned = cleanName(el.innerText);
         if (cleaned && cleaned.length > 3) {
@@ -182,7 +174,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
     }
   }
 
-  const allCells = Array.from(document.querySelectorAll("td, span, b"));
+  const allCells = $$("td, span, b");
   const addrCell = allCells.find((el) => el.textContent?.includes("Addr:"));
   if (addrCell) {
     const parent = addrCell.closest("tr") || addrCell.parentElement;
@@ -192,9 +184,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
     if (val && val.length > 5) data.serial = val;
   }
 
-  const serialInput = document.querySelector(
-    SELECTORS.origem.serial
-  ) as HTMLInputElement;
+  const serialInput = $<HTMLInputElement>(SELECTORS.origem.serial);
   if (serialInput?.value) data.serial = serialInput.value;
 
   const fields = {
@@ -207,7 +197,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
   };
 
   for (const [key, selector] of Object.entries(fields)) {
-    const el = document.querySelector(selector) as HTMLInputElement;
+    const el = $<HTMLInputElement>(selector);
     if (el?.value) {
       const val = el.value.trim().toLowerCase();
       if (val !== "" && val !== "auto") {
@@ -216,15 +206,15 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
     }
   }
 
-  let ipInput = document.querySelector("#id_servicoi-ip") as HTMLInputElement;
+  let ipInput = $<HTMLInputElement>("#id_servicoi-ip");
   if (!ipInput || !ipInput.value) {
-    const serviceTab = Array.from(
-      document.querySelectorAll("a.ui-tabs-anchor")
-    ).find((el) => el.textContent?.includes("Dados do Serviço")) as HTMLElement;
+    const serviceTab = $$<HTMLElement>("a.ui-tabs-anchor").find((el) =>
+      el.textContent?.includes("Dados do Serviço")
+    );
     if (serviceTab) {
       serviceTab.click();
       await new Promise((r) => setTimeout(r, 300));
-      ipInput = document.querySelector("#id_servicoi-ip") as HTMLInputElement;
+      ipInput = $<HTMLInputElement>("#id_servicoi-ip");
     }
   }
   if (ipInput?.value) data.ip = ipInput.value;
@@ -235,7 +225,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
 export function parseFttxDetails(): Partial<MigrationData> {
   const data: Partial<MigrationData> = {};
 
-  const detalhes = document.querySelector("#detalhes") as HTMLElement;
+  const detalhes = $("#detalhes");
   if (detalhes) {
     const text = detalhes.innerText;
     const oltMatch = text.match(/OLT:\s*(.*)/i);
@@ -259,7 +249,7 @@ export function parseFttxDetails(): Partial<MigrationData> {
   }
 
   if (!data.oltNome || !data.serial) {
-    const table = document.querySelector("table.tablelist");
+    const table = $("table.tablelist");
     if (table) {
       const rows = Array.from(table.querySelectorAll("tr"));
       rows.forEach((row) => {
@@ -277,77 +267,35 @@ export function parseFttxDetails(): Partial<MigrationData> {
 }
 
 export async function collectOnuData(): Promise<Partial<MigrationData>> {
-  const ident =
-    (document.querySelector(SELECTORS.origemOnu.ident) as HTMLInputElement)
-      ?.value || "";
+  const ident = $<HTMLInputElement>(SELECTORS.origemOnu.ident)?.value || "";
   const res: Partial<MigrationData> = {
     onuIdOrigem:
       window.location.pathname.match(/\/onu\/(\d+)\/edit/)?.[1] || "",
     templateNome:
-      (
-        document.querySelector(
-          SELECTORS.origemOnu.template
-        ) as HTMLSelectElement
-      )?.selectedOptions[0]?.text || "",
+      $<HTMLSelectElement>(SELECTORS.origemOnu.template)?.selectedOptions[0]
+        ?.text || "",
     ident: ident,
-    onuLogin:
-      (document.querySelector(SELECTORS.origemOnu.onuLogin) as HTMLInputElement)
-        ?.value || "",
+    onuLogin: $<HTMLInputElement>(SELECTORS.origemOnu.onuLogin)?.value || "",
     onuPassword:
-      (
-        document.querySelector(
-          SELECTORS.origemOnu.onuPassword
-        ) as HTMLInputElement
-      )?.value || "",
-    wifiSsid:
-      (document.querySelector(SELECTORS.origemOnu.wifiSsid) as HTMLInputElement)
-        ?.value || "",
+      $<HTMLInputElement>(SELECTORS.origemOnu.onuPassword)?.value || "",
+    wifiSsid: $<HTMLInputElement>(SELECTORS.origemOnu.wifiSsid)?.value || "",
     wifiPassword:
-      (
-        document.querySelector(
-          SELECTORS.origemOnu.wifiPassword
-        ) as HTMLInputElement
-      )?.value || "",
-    wifiSsid5:
-      (
-        document.querySelector(
-          SELECTORS.origemOnu.wifiSsid5
-        ) as HTMLInputElement
-      )?.value || "",
+      $<HTMLInputElement>(SELECTORS.origemOnu.wifiPassword)?.value || "",
+    wifiSsid5: $<HTMLInputElement>(SELECTORS.origemOnu.wifiSsid5)?.value || "",
     wifiPassword5:
-      (
-        document.querySelector(
-          SELECTORS.origemOnu.wifiPassword5
-        ) as HTMLInputElement
-      )?.value || "",
+      $<HTMLInputElement>(SELECTORS.origemOnu.wifiPassword5)?.value || "",
     wifiChannel:
       (
-        (
-          document.querySelector(
-            SELECTORS.origemOnu.wifiChannel
-          ) as HTMLInputElement
-        )?.value || ""
+        $<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel)?.value || ""
       ).toLowerCase() === "auto"
         ? ""
-        : (
-            document.querySelector(
-              SELECTORS.origemOnu.wifiChannel
-            ) as HTMLInputElement
-          )?.value || "",
+        : $<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel)?.value || "",
     wifiChannel5:
       (
-        (
-          document.querySelector(
-            SELECTORS.origemOnu.wifiChannel5
-          ) as HTMLInputElement
-        )?.value || ""
+        $<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel5)?.value || ""
       ).toLowerCase() === "auto"
         ? ""
-        : (
-            document.querySelector(
-              SELECTORS.origemOnu.wifiChannel5
-            ) as HTMLInputElement
-          )?.value || "",
+        : $<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel5)?.value || "",
   };
 
   if (ident && ident.length > 5 && ident !== "---------") {
@@ -358,14 +306,10 @@ export async function collectOnuData(): Promise<Partial<MigrationData>> {
 }
 
 export async function goToEditOnu() {
-  let btn = document.querySelector(
-    SELECTORS.origem.btnEditOnu
-  ) as HTMLAnchorElement;
+  let btn = $<HTMLAnchorElement>(SELECTORS.origem.btnEditOnu);
 
   if (!btn) {
-    const tab = (
-      Array.from(document.querySelectorAll("a.ui-tabs-anchor")) as HTMLElement[]
-    ).find(
+    const tab = $$<HTMLElement>("a.ui-tabs-anchor").find(
       (el) =>
         el.textContent?.includes("FTTx Detalhes") ||
         el.innerText.includes("FTTx Detalhes")
@@ -394,21 +338,17 @@ export async function goToEditOnu() {
 export async function deauthOnu() {
   console.log("[SGP] Iniciando busca pelo botão de descadastro...");
 
-  let btn = document.querySelector(
-    SELECTORS.origemOnu.btnDeauth
-  ) as HTMLElement;
+  let btn = $(SELECTORS.origemOnu.btnDeauth);
 
   if (!btn) {
-    const tab = Array.from(document.querySelectorAll("a.ui-tabs-anchor")).find(
-      (el) => el.textContent?.includes("FTTx Detalhes")
-    ) as HTMLElement;
+    const tab = $$<HTMLElement>("a.ui-tabs-anchor").find((el) =>
+      el.textContent?.includes("FTTx Detalhes")
+    );
     if (tab) {
       tab.click();
       for (let i = 0; i < 10; i++) {
         await new Promise((r) => setTimeout(r, 400));
-        btn = document.querySelector(
-          SELECTORS.origemOnu.btnDeauth
-        ) as HTMLElement;
+        btn = $(SELECTORS.origemOnu.btnDeauth);
         if (btn) break;
       }
     }
@@ -441,19 +381,17 @@ export async function deauthOnu() {
 }
 
 export async function cancelContract(autoSubmit = true) {
-  if (document.querySelector(SELECTORS.origemCancel.status)) {
+  if ($(SELECTORS.origemCancel.status)) {
     select2SetByText(SELECTORS.origemCancel.status, "CANCELADO");
   }
 
   await new Promise((r) => setTimeout(r, 500));
 
-  if (document.querySelector(SELECTORS.origemCancel.motivo)) {
+  if ($(SELECTORS.origemCancel.motivo)) {
     select2SetValue(SELECTORS.origemCancel.motivo, "14");
   }
 
-  const noteEl = document.querySelector(
-    SELECTORS.origemCancel.note
-  ) as HTMLTextAreaElement;
+  const noteEl = $<HTMLTextAreaElement>(SELECTORS.origemCancel.note);
   if (noteEl) {
     noteEl.value = "Migração SGP";
     noteEl.dispatchEvent(new Event("input", { bubbles: true }));
@@ -461,14 +399,10 @@ export async function cancelContract(autoSubmit = true) {
   }
 
   await new Promise((r) => setTimeout(r, 500));
-  const btn = (document.querySelector(SELECTORS.origemCancel.btnSave) ||
-    document.querySelector('input[name="_save"]') ||
-    document.querySelector('input[type="submit"]') ||
-    Array.from(
-      document.querySelectorAll(
-        'button, input[type="submit"], input[type="button"]'
-      )
-    ).find((el) => {
+  const btn = ($(SELECTORS.origemCancel.btnSave) ||
+    $('input[name="_save"]') ||
+    $('input[type="submit"]') ||
+    $$('button, input[type="submit"], input[type="button"]').find((el) => {
       const text = (
         el.textContent ||
         (el as HTMLInputElement).value ||
@@ -542,9 +476,7 @@ export async function cancelContract(autoSubmit = true) {
 }
 
 export async function changeLogin(data: MigrationData, autoSubmit = true) {
-  const loginEl = document.querySelector(
-    SELECTORS.origemLogin.login
-  ) as HTMLInputElement;
+  const loginEl = $<HTMLInputElement>(SELECTORS.origemLogin.login);
   const novoLogin =
     data.loginAlterado || (data.loginOriginal ? data.loginOriginal + "1" : "");
 
@@ -554,9 +486,7 @@ export async function changeLogin(data: MigrationData, autoSubmit = true) {
     loginEl.dispatchEvent(new Event("change", { bubbles: true }));
 
     await new Promise((r) => setTimeout(r, 1000));
-    const btn = document.querySelector(
-      SELECTORS.origemLogin.btnSave
-    ) as HTMLElement;
+    const btn = $(SELECTORS.origemLogin.btnSave);
     if (btn) {
       if (autoSubmit) {
         await clickOrSimulate(

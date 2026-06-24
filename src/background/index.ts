@@ -1,3 +1,5 @@
+import { ORIGEM, DESTINO } from "../lib/constants";
+
 console.log("[SGP Extension] Background service worker loaded.");
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -79,50 +81,47 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({ success: false, error: err.message });
       });
   } else if (message.type === "COUNT_ACTIVE_TABS") {
-    chrome.tabs.query(
-      { url: ["http://201.158.20.53:8000/*", "http://201.158.20.35:8000/*"] },
-      (tabs) => {
-        const keys = tabs
-          .map((tab) => `sgp_migration_${tab.id}`)
-          .filter(Boolean) as string[];
-        chrome.storage.local.get(keys, (storageResult) => {
-          let activeCount = 0;
-          let finishedCount = 0;
+    chrome.tabs.query({ url: [`${DESTINO}/*`, `${ORIGEM}/*`] }, (tabs) => {
+      const keys = tabs
+        .map((tab) => `sgp_migration_${tab.id}`)
+        .filter(Boolean) as string[];
+      chrome.storage.local.get(keys, (storageResult) => {
+        let activeCount = 0;
+        let finishedCount = 0;
 
-          tabs.forEach((tab) => {
-            if (!tab.id) return;
-            const data = storageResult[`sgp_migration_${tab.id}`] as
-              | {
-                  completedSteps?: string[];
-                  status?: string;
-                  loginOriginal?: string;
-                  loginAlterado?: string;
-                }
-              | undefined;
-            if (data) {
-              const steps = data.completedSteps || [];
-              const isFinished = steps.includes("check_online");
-              const isActive =
-                data.status !== "idle" &&
-                (data.loginOriginal || data.loginAlterado) &&
-                !isFinished;
-
-              if (isFinished) {
-                finishedCount++;
-              } else if (isActive) {
-                activeCount++;
+        tabs.forEach((tab) => {
+          if (!tab.id) return;
+          const data = storageResult[`sgp_migration_${tab.id}`] as
+            | {
+                completedSteps?: string[];
+                status?: string;
+                loginOriginal?: string;
+                loginAlterado?: string;
               }
-            }
-          });
+            | undefined;
+          if (data) {
+            const steps = data.completedSteps || [];
+            const isFinished = steps.includes("check_online");
+            const isActive =
+              data.status !== "idle" &&
+              (data.loginOriginal || data.loginAlterado) &&
+              !isFinished;
 
-          sendResponse({
-            count: activeCount,
-            finished: finishedCount,
-            totalTabs: tabs.length,
-          });
+            if (isFinished) {
+              finishedCount++;
+            } else if (isActive) {
+              activeCount++;
+            }
+          }
         });
-      }
-    );
+
+        sendResponse({
+          count: activeCount,
+          finished: finishedCount,
+          totalTabs: tabs.length,
+        });
+      });
+    });
     return true;
   }
   return true;
