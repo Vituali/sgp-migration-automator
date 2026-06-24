@@ -1,6 +1,6 @@
 import { toast } from "../../../lib/toast";
 
-export const getDocument = (): Document => {
+const getDocument = (): Document => {
   const iframe = Array.from(document.querySelectorAll("iframe")).find((f) => {
     try {
       if (!f.contentDocument) return false;
@@ -24,6 +24,40 @@ export const getDocument = (): Document => {
     return iframe.contentDocument;
   }
   return document;
+};
+
+export const findInternetServiceId = (contractId: string): string => {
+  const doc = getDocument();
+  const rows = Array.from(doc.querySelectorAll("tr, .item-contrato, .box"));
+  for (const row of rows) {
+    const text = row.textContent || "";
+    const hasContractId = new RegExp(`\\b${contractId}\\b`).test(text);
+    if (hasContractId) {
+      const link = row.querySelector(
+        'a[href*="/admin/servicos/internet/"]'
+      ) as HTMLAnchorElement;
+      if (link) {
+        const match = link.href.match(/\/servicos\/internet\/(\d+)\//);
+        if (match && match[1]) {
+          return match[1];
+        }
+      }
+    }
+  }
+
+  const allLinks = Array.from(
+    doc.querySelectorAll('a[href*="/admin/servicos/internet/"]')
+  ) as HTMLAnchorElement[];
+  for (const link of allLinks) {
+    const match = link.href.match(/\/servicos\/internet\/(\d+)\//);
+    if (match && match[1]) {
+      if (allLinks.length === 1) {
+        return match[1];
+      }
+    }
+  }
+
+  return "";
 };
 
 export const setSelect2Service = (serviceName: string): boolean => {
@@ -80,4 +114,37 @@ export const submitServiceForm = (): boolean => {
 
   toast.error("Botão de cadastro não encontrado.");
   return false;
+};
+
+export const findAllContractIds = (): string[] => {
+  const doc = getDocument();
+  const ids: string[] = [];
+
+  const cells = Array.from(
+    doc.querySelectorAll(
+      "table.contrato tbody tr td:first-child, table.contrato tbody tr td.sorting_1"
+    )
+  );
+  cells.forEach((cell) => {
+    const text = cell.textContent?.trim() || "";
+    if (text && /^\d+$/.test(text)) {
+      ids.push(text);
+    }
+  });
+
+  if (ids.length > 0) {
+    return Array.from(new Set(ids));
+  }
+
+  const links = Array.from(
+    doc.querySelectorAll('a[href*="/contrato/"]')
+  ) as HTMLAnchorElement[];
+  links.forEach((link) => {
+    const match = link.href.match(/\/contrato\/(\d+)\//);
+    if (match && match[1]) {
+      ids.push(match[1]);
+    }
+  });
+
+  return Array.from(new Set(ids));
 };

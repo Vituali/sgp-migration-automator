@@ -1,11 +1,25 @@
 import type { MigrationData } from "../types/migration";
 import type { ServicosData } from "../types/servicos";
+import {
+  MigrationDataSchema,
+  ServicosDataSchema,
+  UiSettingsSchema,
+  MigrationStatsSchema,
+  MigrationHistoryItemSchema,
+  WorkSettingsSchema,
+  GlobalQueueSchema,
+} from "./schemas";
 
 const getTabKey = (tabId: number) => `sgp_migration_${tabId}`;
 const MIGRATION_COUNT = "sgp_migration_count";
 const UI_SETTINGS = "sgp_ui_settings";
 
-export type WorkMode = "migration" | "comodato" | "servicos" | "menu";
+export type WorkMode =
+  | "migration"
+  | "comodato"
+  | "servicos"
+  | "menu"
+  | "migration_sva";
 
 export interface UiSettings {
   isStepsVisible: boolean;
@@ -57,7 +71,18 @@ export const storage = {
     const tabId = await getCurrentTabId();
     if (!tabId) return null;
     const result = await chrome.storage.local.get(getTabKey(tabId));
-    return (result[getTabKey(tabId)] as MigrationData | undefined) || null;
+    const raw = result[getTabKey(tabId)];
+    if (!raw) return null;
+    const parsed = MigrationDataSchema.safeParse(raw);
+    if (!parsed.success) {
+      console.error(
+        "[Storage] MigrationData corrompido, limpando:",
+        parsed.error
+      );
+      await storage.clearMigrationData();
+      return null;
+    }
+    return parsed.data as MigrationData;
   },
 
   setMigrationData: async (data: MigrationData): Promise<void> => {
@@ -77,7 +102,18 @@ export const storage = {
     if (!tabId) return null;
     const key = `sgp_servicos_${tabId}`;
     const result = await chrome.storage.local.get(key);
-    return (result[key] as ServicosData | undefined) || null;
+    const raw = result[key];
+    if (!raw) return null;
+    const parsed = ServicosDataSchema.safeParse(raw);
+    if (!parsed.success) {
+      console.error(
+        "[Storage] ServicosData corrompido, limpando:",
+        parsed.error
+      );
+      await storage.clearServicosData();
+      return null;
+    }
+    return parsed.data as ServicosData;
   },
 
   setServicosData: async (data: ServicosData): Promise<void> => {
@@ -110,12 +146,13 @@ export const storage = {
 
   getMigrationStats: async (): Promise<MigrationStats> => {
     const result = await chrome.storage.local.get("sgp_migration_stats");
-    return (
-      (result["sgp_migration_stats"] as MigrationStats | undefined) || {
-        totalSeconds: 0,
-        count: 0,
-      }
+    const parsed = MigrationStatsSchema.safeParse(
+      result["sgp_migration_stats"]
     );
+    if (!parsed.success) {
+      console.warn("[Storage] MigrationStats corrompido:", parsed.error);
+    }
+    return parsed.data as MigrationStats;
   },
 
   setMigrationStats: async (stats: MigrationStats): Promise<void> => {
@@ -128,10 +165,21 @@ export const storage = {
 
   getMigrationHistory: async (): Promise<MigrationHistoryItem[]> => {
     const result = await chrome.storage.local.get("sgp_migration_history");
-    return (
-      (result["sgp_migration_history"] as MigrationHistoryItem[] | undefined) ||
-      []
-    );
+    const raw = result["sgp_migration_history"];
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((item: unknown) => {
+        const parsed = MigrationHistoryItemSchema.safeParse(item);
+        if (!parsed.success) {
+          console.warn(
+            "[Storage] MigrationHistoryItem inválido:",
+            parsed.error
+          );
+          return null;
+        }
+        return parsed.data as MigrationHistoryItem;
+      })
+      .filter(Boolean) as MigrationHistoryItem[];
   },
 
   addMigrationHistoryItem: async (
@@ -208,30 +256,14 @@ export const storage = {
 
   getUiSettings: async (): Promise<UiSettings> => {
     const result = await chrome.storage.local.get(UI_SETTINGS);
-    const defaults = {
-      isStepsVisible: false,
-      isStatusVisible: false,
-      opacity: 0.95,
-      isEnabled: true,
-      isMasterEnabled: true,
-      isFullyAutomatic: false,
-      isDeveloperMode: false,
-      isSimulationMode: false,
-      showDataPreview: true,
-      disableOltAltoAlert: false,
-      showWorkPace: false,
-      disableAutoStartTimer: false,
-      autoNextInQueue: false,
-      autoConfirm: false,
-      autoSkipOfflineAndMigrated: true,
-      currentMode: "menu" as WorkMode,
-      comodatoOption: null,
-      autoSkipCompletedComodato: true,
-      autoSkipIfComodatoLaunched: true,
-      skipResetOnu: true,
-      sidebarWidth: "default" as "compact" | "default",
-    };
-    return { ...defaults, ...(result[UI_SETTINGS] as UiSettings | undefined) };
+    const parsed = UiSettingsSchema.safeParse(result[UI_SETTINGS]);
+    if (!parsed.success) {
+      console.warn(
+        "[Storage] UiSettings corrompido, usando defaults:",
+        parsed.error
+      );
+    }
+    return parsed.data as UiSettings;
   },
 
   setUiSettings: async (settings: Partial<UiSettings>): Promise<void> => {
@@ -243,18 +275,11 @@ export const storage = {
 
   getWorkSettings: async (): Promise<WorkSettings> => {
     const result = await chrome.storage.local.get("sgp_work_settings");
-    const defaults: WorkSettings = {
-      startTime: "08:00",
-      endTime: "18:00",
-      lunchStart: "12:00",
-      lunchEnd: "13:00",
-      dailyGoal: 100,
-      isLunchTaken: false,
-    };
-    return {
-      ...defaults,
-      ...(result["sgp_work_settings"] as WorkSettings | undefined),
-    };
+    const parsed = WorkSettingsSchema.safeParse(result["sgp_work_settings"]);
+    if (!parsed.success) {
+      console.warn("[Storage] WorkSettings corrompido:", parsed.error);
+    }
+    return parsed.data as WorkSettings;
   },
 
   setWorkSettings: async (settings: Partial<WorkSettings>): Promise<void> => {
@@ -273,18 +298,23 @@ export const storage = {
     index: number;
     statuses?: Record<string, string>;
     tabAssignments?: Record<number, string>;
-    contractToTaskMap?: Record<string, string>; // Novo: Mapeia ID de contrato para um ID único de tarefa
+    contractToTaskMap?: Record<string, string>;
   } | null> => {
     const result = await chrome.storage.local.get("sgp_migration_queue");
-    return (
-      (result["sgp_migration_queue"] as {
-        queue: string[];
-        index: number;
-        statuses?: Record<string, string>;
-        tabAssignments?: Record<number, string>;
-        contractToTaskMap?: Record<string, string>;
-      }) || null
-    );
+    const raw = result["sgp_migration_queue"];
+    if (!raw) return null;
+    const parsed = GlobalQueueSchema.safeParse(raw);
+    if (!parsed.success) {
+      console.error("[Storage] GlobalQueue corrompido:", parsed.error);
+      return null;
+    }
+    return parsed.data as {
+      queue: string[];
+      index: number;
+      statuses?: Record<string, string>;
+      tabAssignments?: Record<number, string>;
+      contractToTaskMap?: Record<string, string>;
+    };
   },
 
   setGlobalQueue: async (

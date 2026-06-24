@@ -4,6 +4,7 @@ import { clickOrSimulate } from "./clickUtils";
 import { waitForText } from "./waitFor";
 import { select2SetValue, select2SetByText } from "../select2";
 import { toast } from "../toast";
+import { setFlag, getFlag } from "../sessionFlags";
 
 export async function waitAjax(timeoutMs = 10000) {
   return new Promise<void>((resolve) => {
@@ -150,10 +151,8 @@ export async function searchAndClickOnu(serial: string) {
 }
 
 export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
-  if ((window as unknown as { _sgp_auth_filling?: boolean })._sgp_auth_filling)
-    return;
-  (window as unknown as { _sgp_auth_filling?: boolean })._sgp_auth_filling =
-    true;
+  if (getFlag("sgpAuthFilling")) return;
+  setFlag("sgpAuthFilling", true);
 
   console.log(
     "[SGP] Iniciando preenchimento do formulário de provisionamento..."
@@ -278,8 +277,7 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
         )?.textContent;
         if (errorMsg) {
           console.error("[SGP] Erro detectado no formulário:", errorMsg);
-          delete (window as unknown as { _sgp_auth_filling?: boolean })
-            ._sgp_auth_filling;
+          setFlag("sgpAuthFilling", false);
           return;
         }
 
@@ -304,16 +302,14 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
             );
           }
         }
-        delete (window as unknown as { _sgp_auth_filling?: boolean })
-          ._sgp_auth_filling;
+        setFlag("sgpAuthFilling", false);
         resolve();
       }, submitDelay);
     };
 
     executeFill().catch((err) => {
       console.error("Error executing fillAuthOnu:", err);
-      delete (window as unknown as { _sgp_auth_filling?: boolean })
-        ._sgp_auth_filling;
+      setFlag("sgpAuthFilling", false);
       resolve();
     });
   });

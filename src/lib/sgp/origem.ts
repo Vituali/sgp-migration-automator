@@ -5,6 +5,7 @@ import { waitForElement } from "./waitFor";
 import { select2SetValue, select2SetByText } from "../select2";
 import { storage } from "../storage";
 import { toast } from "../toast";
+import { extractDocument } from "../cpfCnpj";
 
 const cleanName = (raw: string): string => {
   if (!raw) return "";
@@ -165,25 +166,18 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
     const parent = documentoLabel.closest("tr") || documentoLabel.parentElement;
     const rowText = (parent?.textContent || "").trim();
 
-    const formattedMatch = rowText.match(
-      /(\d{3}\.\d{3}\.\d{3}-\d{2})|(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/
-    );
-    if (formattedMatch) {
-      data.documentoCliente = formattedMatch[0].replace(/[^\d]/g, "");
+    const doc = extractDocument(rowText);
+    if (doc) {
+      data.documentoCliente = doc;
     } else {
-      const cleanMatch = rowText.match(/\b\d{11}\b|\b\d{14}\b/);
-      if (cleanMatch) {
-        data.documentoCliente = cleanMatch[0];
-      } else {
-        const cleanedText = rowText
-          .replace(/CPF\/CNPJ|Documento:/i, "")
-          .replace(/[^\w\s]/g, "")
-          .trim();
-        const words = cleanedText.split(/\s+/).filter((w) => w.length > 5);
-        const firstNumeric = words.find((w) => /^\d+$/.test(w));
-        if (firstNumeric) {
-          data.documentoCliente = firstNumeric;
-        }
+      const cleanedText = rowText
+        .replace(/CPF\/CNPJ|Documento:/i, "")
+        .replace(/[^\w\s]/g, "")
+        .trim();
+      const words = cleanedText.split(/\s+/).filter((w) => w.length > 5);
+      const firstNumeric = words.find((w) => /^\d+$/.test(w));
+      if (firstNumeric) {
+        data.documentoCliente = firstNumeric;
       }
     }
   }
@@ -493,44 +487,50 @@ export async function cancelContract(autoSubmit = true) {
       console.log("[SGP] Clicando no botão de salvar cancelamento...");
 
       const originalConfirm = window.confirm;
-      const interceptTimeout = setTimeout(() => {
-        window.confirm = originalConfirm;
-        console.log("[SGP] Interceptação de confirm restaurada (timeout).");
-      }, 6000);
+      let interceptTimeout: ReturnType<typeof setTimeout> | undefined;
 
-      window.confirm = (message?: string): boolean => {
-        const msg = (message || "").toLowerCase();
-        const isFidelidadePopup =
-          msg.includes("fidelidade") ||
-          msg.includes("plano de conta") ||
-          msg.includes("multa") ||
-          msg.includes("rescis") ||
-          msg.includes("cancelamento sem t");
+      try {
+        interceptTimeout = setTimeout(() => {
+          window.confirm = originalConfirm;
+          console.log("[SGP] Interceptação de confirm restaurada (timeout).");
+        }, 6000);
 
-        if (isFidelidadePopup) {
-          console.log(
-            "[SGP] Popup de fidelidade detectado e confirmado automaticamente:",
-            message
-          );
-          toast.info(
-            "Fidelidade ativa ignorada: cancelamento sem título de multa.",
-            5000
-          );
+        window.confirm = (message?: string): boolean => {
+          const msg = (message || "").toLowerCase();
+          const isFidelidadePopup =
+            msg.includes("fidelidade") ||
+            msg.includes("plano de conta") ||
+            msg.includes("multa") ||
+            msg.includes("rescis") ||
+            msg.includes("cancelamento sem t");
+
           clearTimeout(interceptTimeout);
           window.confirm = originalConfirm;
-          return true;
-        }
 
-        clearTimeout(interceptTimeout);
+          if (isFidelidadePopup) {
+            console.log(
+              "[SGP] Popup de fidelidade detectado e confirmado automaticamente:",
+              message
+            );
+            toast.info(
+              "Fidelidade ativa ignorada: cancelamento sem título de multa.",
+              5000
+            );
+            return true;
+          }
+
+          return originalConfirm.call(window, message);
+        };
+
+        await clickOrSimulate(
+          btn,
+          "Salvar Cancelamento",
+          SELECTORS.origemCancel.btnSave
+        );
+      } finally {
         window.confirm = originalConfirm;
-        return originalConfirm.call(window, message);
-      };
-
-      await clickOrSimulate(
-        btn,
-        "Salvar Cancelamento",
-        SELECTORS.origemCancel.btnSave
-      );
+        if (interceptTimeout) clearTimeout(interceptTimeout);
+      }
     } else {
       console.log(
         "[SGP] Modo manual: Formulário de cancelamento preenchido, aguardando clique do usuário."

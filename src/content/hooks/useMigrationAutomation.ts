@@ -5,6 +5,8 @@ import { toast } from "../../lib/toast";
 import { SELECTORS } from "../../lib/selectors";
 import { playNotificationSound } from "../../lib/notifications";
 import { getServiceIssue } from "../../lib/domHelpers";
+import { setFlag, getFlag } from "../../lib/sessionFlags";
+import { extractDocument, cleanDocument } from "../../lib/cpfCnpj";
 import type { MigrationData, StepId } from "../../types/migration";
 
 interface UseMigrationAutomationProps {
@@ -387,14 +389,11 @@ export function useMigrationAutomation({
           ""
         ).trim();
 
-        const cpfMatch = rawDoc.match(
-          /(\d{2}[.\-/\s]?\d{3}[.\-/\s]?\d{3}[.\-/\s]?\d{4}[.\-/\s]?\d{2})|(\d{3}[.\-/\s]?\d{3}[.\-/\s]?\d{3}[.\-/\s]?\d{2})/
-        );
-
-        if (cpfMatch) {
-          search = cpfMatch[0].replace(/[.\-/]/g, "").trim();
+        const doc = extractDocument(rawDoc);
+        if (doc) {
+          search = doc;
         } else if (rawDoc && rawDoc.length > 5 && !rawDoc.includes(" ")) {
-          search = rawDoc.replace(/[.\-/]/g, "").trim();
+          search = cleanDocument(rawDoc);
         } else {
           const loginClean = rawLogin.split(/\s+/)[0].replace(/[:]/g, "");
           search = loginClean;
@@ -558,7 +557,7 @@ export function useMigrationAutomation({
     if (isProcessing.current) return;
     console.log("[Sidebar] Iniciando processo de descadastro...");
     isProcessing.current = true;
-    window._isDeauthing = true;
+    setFlag("isDeauthing", true);
 
     const current = await storage.getMigrationData();
     const completedSteps = Array.from(
@@ -586,22 +585,22 @@ export function useMigrationAutomation({
       await sgp.deauthOnu();
 
       setTimeout(() => {
-        if (window._isDeauthing) {
+        if (getFlag("isDeauthing")) {
           isProcessing.current = false;
-          window._isDeauthing = false;
+          setFlag("isDeauthing", false);
         }
       }, 3000);
     } catch (e) {
       console.warn("[Sidebar] Erro ou navegação interrompeu o descadastro:", e);
       isProcessing.current = false;
-      window._isDeauthing = false;
+      setFlag("isDeauthing", false);
     }
   };
 
   const handleProvision = async () => {
     if (isProcessing.current) return;
     isProcessing.current = true;
-    window._auth_fill_triggered = true;
+    setFlag("authFillTriggered", true);
 
     try {
       const newSteps = Array.from(

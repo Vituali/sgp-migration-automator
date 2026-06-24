@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { storage, type UiSettings } from "../../../lib/storage";
 import { toast } from "../../../lib/toast";
 import { sgp } from "../../../lib/sgp";
+import { setFlag, getFlag } from "../../../lib/sessionFlags";
 import {
   fillComodatoForm,
   saveComodatoForm,
@@ -1252,15 +1253,9 @@ export const useComodato = (
         const btnCadastrar = document.querySelector(
           "a.button.green.kitinstalacao_choice"
         ) as HTMLElement;
-        if (
-          btnCadastrar &&
-          !(window as unknown as { _kit_choice_clicked?: boolean })
-            ._kit_choice_clicked
-        ) {
+        if (btnCadastrar && !getFlag("kitChoiceClicked")) {
           console.log("[Comodato] Iniciando novo cadastro...");
-          (
-            window as unknown as { _kit_choice_clicked?: boolean }
-          )._kit_choice_clicked = true;
+          setFlag("kitChoiceClicked", true);
           setIsAutomating(true);
           btnCadastrar.click();
         }
@@ -1289,10 +1284,7 @@ export const useComodato = (
           });
         }
 
-        if (
-          (window as unknown as { _comodato_filled?: boolean })._comodato_filled
-        )
-          return;
+        if (getFlag("comodatoFilled")) return;
 
         console.log(
           "[Comodato] Tela de cadastro detectada. Monitorando carregamento das opções..."
@@ -1358,9 +1350,7 @@ export const useComodato = (
                 docText.includes("COMODATO"))
             ) {
               clearInterval(checkInterval);
-              (
-                window as unknown as { _comodato_filled?: boolean }
-              )._comodato_filled = true;
+              setFlag("comodatoFilled", true);
               console.error(
                 `[Comodato Segurança] BLOQUEIO DE SEGURANÇA: Nome do cliente "${expectedName}" não foi encontrado na página!`
               );
@@ -1398,9 +1388,7 @@ export const useComodato = (
 
           if (isReady) {
             clearInterval(checkInterval);
-            (
-              window as unknown as { _comodato_filled?: boolean }
-            )._comodato_filled = true;
+            setFlag("comodatoFilled", true);
             console.log(
               `[Comodato] Formulário carregado e opções disponíveis em ${Date.now() - startCheck}ms. Preenchendo...`
             );
@@ -1408,9 +1396,7 @@ export const useComodato = (
           } else if (Date.now() - startCheck > 10000) {
             // Timeout de segurança após 10 segundos
             clearInterval(checkInterval);
-            (
-              window as unknown as { _comodato_filled?: boolean }
-            )._comodato_filled = true;
+            setFlag("comodatoFilled", true);
             console.warn(
               "[Comodato] Timeout aguardando opções. Tentando preenchimento direto..."
             );
@@ -1528,64 +1514,10 @@ export const useComodato = (
       documentoCliente: collected.documentoCliente,
     });
 
-    // Se encontramos o ID do cliente no .53, verificamos comodatos existentes antes de prosseguir
     if (targetClientId) {
-      toast.info("Verificando se já existe comodato lançado no .53...");
-      const checkResult = await sgp.checkExistingComodatos(
-        targetClientId,
-        baseUrlDestino
+      console.log(
+        `[Comodato] Cliente destino encontrado: ${targetClientId}. Abrindo formulário de cadastro...`
       );
-      if (checkResult.success) {
-        const existing = checkResult.comodatos || [];
-        if (existing.length > 0) {
-          const firstExisting = existing[0];
-          const matchId = firstExisting.match(/ID:\s*(\d+)/);
-          const latestId = matchId ? matchId[1] : null;
-
-          const comodatoListText = existing.join("\n");
-          let msg = `Atenção: Já existe(m) comodato(s) lançado(s) para este cliente no .53:\n\n${comodatoListText}\n\n`;
-
-          if (latestId) {
-            msg +=
-              `Deseja abrir a página do comodato existente (ID: ${latestId}) para conferir/confirmar o lançamento?\n\n` +
-              `-> Clique em [OK] para ABRIR o comodato existente e verificar.\n` +
-              `-> Clique em [Cancelar] para decidir se quer lançar um novo ou cancelar tudo.`;
-          } else {
-            msg += `Deseja prosseguir e lançar um novo comodato?`;
-          }
-
-          const openExisting = window.confirm(msg);
-          if (openExisting && latestId) {
-            toast.success(`Abrindo comodato existente ID: ${latestId}...`);
-            const urlDestino = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/${latestId}/change&cliente_id=${targetClientId}`;
-            chrome.runtime.sendMessage({
-              type: "OPEN_TAB",
-              url: urlDestino,
-              active: true,
-              data: comodatoData,
-            });
-            return;
-          } else {
-            const launchNew = window.confirm(
-              "Deseja criar e lançar um NOVO comodato mesmo assim?"
-            );
-            if (!launchNew) {
-              toast.info("Lançamento de comodato cancelado pelo usuário.");
-              if (uiSettings?.autoSkipCompletedComodato !== false) {
-                await handleFinishComodato();
-              }
-              return;
-            }
-          }
-        }
-      } else {
-        const errorMsg = checkResult.error || "Erro desconhecido";
-        console.warn(
-          `[Comodato] Falha ao verificar comodatos existentes: ${errorMsg}`
-        );
-      }
-
-      // Prossiga para abrir o formulário de cadastro normal
       toast.success(`Redirecionando via ID do cliente ${targetClientId}`);
       const urlDestino = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${targetClientId}`;
       chrome.runtime.sendMessage({
@@ -1702,11 +1634,14 @@ export const useComodato = (
         return;
 
       setComodatoCheckStatus("checking");
-      // Marcar como checado com status provisório
       sessionStorage.setItem(checkKey, "checking");
 
       console.log(
-        `[Comodato] Verificando automaticamente se já foi lançado para o contrato ${activeContractId}...`
+        `%c[Comodato AutoCheck] >>> Verificando se contrato ${activeContractId} já possui comodato no .53...`,
+        "font-weight:bold;color:#ff9800"
+      );
+      console.log(
+        `[Comodato AutoCheck] Cliente: ${collectedData.nomeCliente || "---"}, Documento: ${collectedData.documentoCliente || "---"}, Login: ${collectedData.loginOriginal || "---"}`
       );
 
       const search = extractSearchTerm(
@@ -1715,10 +1650,16 @@ export const useComodato = (
       );
 
       if (!search) {
+        console.log(
+          `[Comodato AutoCheck] Sem documento/login para buscar. Status: not_launched`
+        );
         setComodatoCheckStatus("not_launched");
         sessionStorage.setItem(checkKey, "not_launched");
         return;
       }
+      console.log(
+        `[Comodato AutoCheck] Termo de busca: "${search}". Buscando cliente no .53...`
+      );
 
       const baseUrlDestino = "http://201.158.20.53:8000";
       const origContractId = Number(activeContractId);
@@ -1735,10 +1676,16 @@ export const useComodato = (
       );
 
       if (!targetClientId) {
+        console.log(
+          `[Comodato AutoCheck] Cliente não encontrado no .53. Status: not_launched`
+        );
         setComodatoCheckStatus("not_launched");
         sessionStorage.setItem(checkKey, "not_launched");
         return;
       }
+      console.log(
+        `[Comodato AutoCheck] Cliente encontrado no .53: ID ${targetClientId}. Buscando comodatos...`
+      );
 
       try {
         const checkResult = await sgp.checkExistingComodatos(
@@ -1756,31 +1703,51 @@ export const useComodato = (
             collectedData.nomeCliente || "desconhecido"
           );
 
-          // Se encontramos um comodato correspondente lançado no .53
           if (hasMatch) {
             setComodatoCheckStatus("launched");
             sessionStorage.setItem(checkKey, "launched");
             console.log(
-              `[Comodato] Contrato ${activeContractId} já possui comodato lançado no .53. Pulando automaticamente!`
+              `%c[Comodato AutoCheck] >>> CONTRATO ${activeContractId} JÁ POSSUI COMODATO no .53! Pulando...`,
+              "font-weight:bold;color:#f44336"
             );
+            if (checkResult.comodatosRaw) {
+              console.log(
+                `[Comodato AutoCheck] Comodatos encontrados:`,
+                checkResult.comodatosRaw
+              );
+            }
             toast.warning(
               `Contrato ${activeContractId} já possui comodato lançado no .53! Pulando...`,
               4000
             );
-
-            // Aguarda 1.5s para o usuário ver a notificação e pula com status "já lançado"
             setTimeout(() => {
               handleFinishComodato("já lançado");
             }, 1500);
             return;
           }
+          console.log(
+            `[Comodato AutoCheck] Nenhum comodato corresponde ao contrato ${activeContractId}. Status: not_launched`
+          );
+        } else {
+          console.log(
+            `[Comodato AutoCheck] Nenhum comodato encontrado para o cliente ${targetClientId} no .53. Status: not_launched`
+          );
         }
+        toast.success(
+          `Contrato ${activeContractId}: nenhum comodato encontrado ✅`,
+          3000
+        );
         setComodatoCheckStatus("not_launched");
         sessionStorage.setItem(checkKey, "not_launched");
       } catch (e) {
+        const errMsg = e instanceof Error ? e.message : String(e);
         console.error(
           "[Comodato AutoCheck] Erro ao verificar comodatos existentes:",
-          e
+          errMsg
+        );
+        toast.warning(
+          `Contrato ${activeContractId}: verificação falhou (${errMsg.slice(0, 60)})`,
+          4000
         );
         setComodatoCheckStatus("not_launched");
         sessionStorage.setItem(checkKey, "not_launched");
@@ -1817,6 +1784,7 @@ export const useComodato = (
     isAutomating,
     uiSettings,
     collectedData,
+    comodatoCheckStatus,
     handleSelectOption,
     handleStartComodato,
     handleLancamentoSaida,

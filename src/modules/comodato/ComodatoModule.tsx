@@ -75,6 +75,7 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
   const {
     selectedOption,
     collectedData,
+    comodatoCheckStatus,
     handleSelectOption,
     handleStartComodato,
     handleLancamentoSaida,
@@ -190,9 +191,44 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
             opacity: 0.8,
             textTransform: "uppercase",
             letterSpacing: "1px",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
           }}
         >
           📦 Módulo: Comodato
+          {comodatoCheckStatus === "checking" && (
+            <span
+              style={{
+                fontSize: "0.6rem",
+                color: "#ff9800",
+              }}
+            >
+              ● Verificando...
+            </span>
+          )}
+          {comodatoCheckStatus === "not_launched" && (
+            <span
+              style={{
+                fontSize: "0.6rem",
+                color: "#4caf50",
+                opacity: 1,
+              }}
+            >
+              ✅ Verificado
+            </span>
+          )}
+          {comodatoCheckStatus === "launched" && (
+            <span
+              style={{
+                fontSize: "0.6rem",
+                color: "#f44336",
+                opacity: 1,
+              }}
+            >
+              ✔ Comodato já existe
+            </span>
+          )}
         </span>
         <button
           className="sgp-btn sgp-btn-secondary"

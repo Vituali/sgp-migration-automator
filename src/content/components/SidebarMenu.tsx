@@ -2,7 +2,9 @@ import React from "react";
 import { storage } from "../../lib/storage";
 
 interface SidebarMenuProps {
-  setWorkMode: (mode: "menu" | "migration" | "comodato" | "servicos") => void;
+  setWorkMode: (
+    mode: "menu" | "migration" | "comodato" | "servicos" | "migration_sva"
+  ) => void;
 }
 
 export const SidebarMenu: React.FC<SidebarMenuProps> = ({ setWorkMode }) => (
@@ -47,6 +49,22 @@ export const SidebarMenu: React.FC<SidebarMenuProps> = ({ setWorkMode }) => (
       >
         <span className="sgp-menu-btn-large-icon">🌐</span> Módulo de Serviços
         Digitais
+      </button>
+      <button
+        className="sgp-btn sgp-menu-btn-large primary"
+        style={{
+          background:
+            "linear-gradient(135deg, rgba(235,94,40,0.15) 0%, rgba(242,100,25,0.15) 100%)",
+          border: "1px solid rgba(235,94,40,0.3)",
+          color: "#fff",
+          marginTop: "8px",
+        }}
+        onClick={async () => {
+          setWorkMode("migration_sva");
+          await storage.setUiSettings({ currentMode: "migration_sva" });
+        }}
+      >
+        <span className="sgp-menu-btn-large-icon">🧪</span> Migração + SVA
       </button>
     </div>
     <div className="sgp-menu-hint-box">

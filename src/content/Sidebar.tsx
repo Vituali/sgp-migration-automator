@@ -5,7 +5,6 @@ import React, {
   useRef,
   useMemo,
 } from "react";
-import "./sidebar.css";
 import { detectScreen } from "../lib/detect";
 import { storage, type WorkMode, type UiSettings } from "../lib/storage";
 import { sgp } from "../lib/sgp";

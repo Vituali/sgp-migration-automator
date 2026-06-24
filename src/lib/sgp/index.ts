@@ -1,32 +1,4 @@
-export { waitForElement, waitForText } from "./waitFor";
-export { clickOrSimulate, clickInMainWorld } from "./clickUtils";
-
-export {
-  collectServiceData,
-  parseFttxDetails,
-  collectOnuData,
-  goToEditOnu,
-  deauthOnu,
-  cancelContract,
-  changeLogin,
-} from "./origem";
-
-export {
-  waitAjax,
-  autoSelectUnauthOnu,
-  searchAndClickOnu,
-  fillAuthOnu,
-  activateClient,
-  sendTl1,
-} from "./destino";
-
-export {
-  autoSearchLogin,
-  autoSearchContract,
-  findClientViaAutocomplete,
-} from "./search";
-
-export { checkExistingComodatos } from "./comodato";
+export { clickOrSimulate } from "./clickUtils";
 
 import {
   collectServiceData,

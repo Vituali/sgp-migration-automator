@@ -53,6 +53,13 @@ export interface MigrationData {
   isSaidaClicked?: boolean;
   suggestedEquipment?: { id: string; label: string; serial?: string } | null;
   hasSearchedSuggestion?: boolean;
+  svaChangePlan?: boolean;
+  svaContractTemplate?: string;
+  svaInternetPlan?: string;
+  svaServicesQueue?: string[];
+  svaActiveService?: string | null;
+  svaIsServiceFormSubmitted?: boolean;
+  svaPlanChanged?: boolean;
 }
 
 export const INITIAL_MIGRATION_DATA: MigrationData = {
@@ -91,6 +98,13 @@ export const INITIAL_MIGRATION_DATA: MigrationData = {
   isSaidaClicked: false,
   suggestedEquipment: null,
   hasSearchedSuggestion: false,
+  svaChangePlan: false,
+  svaContractTemplate: "",
+  svaInternetPlan: "",
+  svaServicesQueue: [],
+  svaActiveService: null,
+  svaIsServiceFormSubmitted: false,
+  svaPlanChanged: false,
 };
 
 type MigrationStatus =
@@ -114,6 +128,8 @@ export type StepId =
   | "edit_onu"
   | "deauth_onu"
   | "find_client_destino"
+  | "launch_svas"
+  | "change_plan_destino"
   | "activate_client"
   | "auth_onu"
   | "tl1"

@@ -160,36 +160,11 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       if (newVal?.status === "done" && oldVal?.status !== "done") {
         const targetContractId = newVal?.searchContractId;
 
-        // Função auxiliar para injetar logs nos consoles das abas ativas
-        const broadcastLog = (msg: string) => {
-          console.log(msg);
-          chrome.tabs.query(
-            { url: ["*://*.158.20.53:*/*", "*://*.158.20.35:*/*"] },
-            (tabs) => {
-              tabs.forEach((t) => {
-                if (t.id) {
-                  chrome.scripting
-                    .executeScript({
-                      target: { tabId: t.id },
-                      func: (logMsg) => console.log(logMsg),
-                      args: [msg],
-                    })
-                    .catch(() => {});
-                }
-              });
-            }
-          );
-        };
-
-        broadcastLog(
-          `[Cérebro Central] Detectada conclusão na aba destino: ${key}`
-        );
-        broadcastLog(
-          `[Cérebro Central] ID do contrato associado: ${targetContractId || "NENHUM"}`
+        console.log(
+          `[Cérebro Central] Conclusão detectada: ${key}, contrato: ${targetContractId || "N/A"}`
         );
 
         if (targetContractId) {
-          // Atualiza a fila global
           chrome.storage.local.get("sgp_migration_queue", (result) => {
             const globalQ = result["sgp_migration_queue"] as
               | {
@@ -197,33 +172,18 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
                   [key: string]: unknown;
                 }
               | undefined;
-            broadcastLog(
-              `[Cérebro Central] Fila Global Atual Encontrada: ${!!globalQ}`
-            );
 
             if (globalQ) {
-              const currentStatus = (globalQ.statuses || {})[targetContractId];
-              broadcastLog(
-                `[Cérebro Central] Status atual na fila para ${targetContractId}: ${currentStatus || "vazio"}`
-              );
-
               const newStatuses = {
                 ...(globalQ.statuses || {}),
                 [targetContractId]: "concluido full",
               };
-              chrome.storage.local.set(
-                {
-                  sgp_migration_queue: {
-                    ...globalQ,
-                    statuses: newStatuses,
-                  },
+              chrome.storage.local.set({
+                sgp_migration_queue: {
+                  ...globalQ,
+                  statuses: newStatuses,
                 },
-                () => {
-                  broadcastLog(
-                    `✅ [Cérebro Central] Queue atualizada com SUCESSO para 'concluido full' no contrato: ${targetContractId}`
-                  );
-                }
-              );
+              });
             }
           });
         }

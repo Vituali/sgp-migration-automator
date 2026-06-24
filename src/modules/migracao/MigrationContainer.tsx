@@ -6,6 +6,7 @@ import {
 } from "../../lib/storage";
 import { sgp } from "../../lib/sgp";
 import { toast } from "../../lib/toast";
+import { extractDocument, cleanDocument } from "../../lib/cpfCnpj";
 import type { MigrationData } from "../../types/migration";
 import type { UseSidebarSettings } from "../../content/hooks/useSidebarSettings";
 import { MigrationModule } from "./MigrationModule";
@@ -256,14 +257,11 @@ export const MigrationContainer: React.FC<MigrationContainerProps> = ({
       let search = "";
       const rawDoc = (data.documentoCliente || "").trim();
       const rawLogin = (data.loginOriginal || data.loginAlterado || "").trim();
-      const cpfRegex = new RegExp(
-        "(\\d{2}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{4}[.\\-/\\s]?\\d{2})|(\\d{3}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{3}[.\\-/\\s]?\\d{2})"
-      );
-      const cpfMatch = rawDoc.match(cpfRegex);
+      const doc = extractDocument(rawDoc);
 
-      if (cpfMatch) search = cpfMatch[0].replace(/[.\-/]/g, "").trim();
+      if (doc) search = doc;
       else if (rawDoc && rawDoc.length > 5 && !rawDoc.includes(" "))
-        search = rawDoc.replace(/[.\-/]/g, "").trim();
+        search = cleanDocument(rawDoc);
       else search = rawLogin.split(/\s+/)[0].replace(/[:]/g, "");
 
       if (search) {

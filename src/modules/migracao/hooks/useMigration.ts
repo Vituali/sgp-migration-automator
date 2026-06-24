@@ -15,6 +15,7 @@ import {
 } from "../../../lib/domHelpers";
 import { playNotificationSound } from "../../../lib/notifications";
 import { checkIfHasOpticsPower } from "../automation";
+import { setFlag, getFlag } from "../../../lib/sessionFlags";
 
 interface UseMigrationProps {
   data: MigrationData;
@@ -85,6 +86,7 @@ export const useMigration = ({
   const lastFinishedUrl = useRef<string | null>(null);
   const lastRedirect = useRef({ url: "", time: 0 });
   const vigiaTimer = useRef<number | null>(null);
+  const autoConfirmRunningRef = useRef(false);
 
   const screen = detectScreen();
 
@@ -164,6 +166,108 @@ export const useMigration = ({
   }, [data.oltNome, data.serial, disableOltAltoAlert]);
 
   // =========================================================================
+  // 🤖 AUTO-CONFIRM (extraído do polling para evitar race conditions)
+  // =========================================================================
+  const runAutoConfirmRef = useRef<
+    (currentData: MigrationData, currentScreen: string) => Promise<void>
+  >(async () => {});
+
+  runAutoConfirmRef.current = async (
+    currentData: MigrationData,
+    currentScreen: string
+  ) => {
+    if (
+      !autoConfirm ||
+      autoConfirmRunningRef.current ||
+      currentData.status === "idle"
+    )
+      return;
+
+    autoConfirmRunningRef.current = true;
+    try {
+      if (
+        currentScreen === "origem_servico" &&
+        currentData.status === "collecting"
+      ) {
+        const hasRequiredData =
+          currentData.loginOriginal &&
+          currentData.serial &&
+          currentData.oltNome &&
+          currentData.templateNome;
+        if (!hasRequiredData) {
+          if (getFlag("autoConfirmTimer")) {
+            setFlag("autoConfirmTimer", false);
+          }
+          return;
+        }
+        if (!getFlag("autoConfirmTimer")) {
+          setFlag("autoConfirmTimer", true);
+          toast.info("Auto-Confirmando dados em 3s...", 3000);
+          setTimeout(() => {
+            setFlag("autoConfirmTimer", false);
+            handleConfirmGathered();
+          }, 3000);
+        }
+      } else if (
+        (currentScreen === "destino_ip_add" ||
+          currentScreen === "destino_servico" ||
+          currentScreen === "destino_servico_info") &&
+        currentData.ip &&
+        (currentData.completedSteps || []).includes("activate_client") &&
+        !(currentData.completedSteps || []).includes("set_fixed_ip")
+      ) {
+        const hasField = document.querySelector(SELECTORS.destinoIp.ip);
+        if (hasField) {
+          console.log("[AutoConfirm] Preenchendo IP Fixo...");
+          automation.handleSetFixedIp();
+        } else {
+          console.log(
+            "[AutoConfirm] Redirecionando para aba 0 para setar IP Fixo..."
+          );
+          autoConfirmRunningRef.current = false;
+          window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${currentData.servicoIdDestino}/?tab=0`;
+          return;
+        }
+      } else if (
+        (currentScreen === "destino_servico" ||
+          currentScreen === "destino_ip_add" ||
+          currentScreen === "destino_servico_info") &&
+        (currentData.completedSteps || []).includes("activate_client") &&
+        (!currentData.ip ||
+          (currentData.completedSteps || []).includes("set_fixed_ip")) &&
+        !(currentData.completedSteps || []).includes("auth_onu")
+      ) {
+        console.log("[AutoConfirm] Iniciando busca OLT/Serial...");
+        automation.handleSearchOnu();
+      } else if (
+        (currentScreen === "destino_servico" ||
+          currentScreen === "destino_ip_add" ||
+          currentScreen === "destino_servico_info") &&
+        !(currentData.completedSteps || []).includes("activate_client")
+      ) {
+        const btn = document.querySelector(
+          'a[href*="/status/add/"]'
+        ) as HTMLElement;
+        if (btn) {
+          await clickOrSimulate(
+            btn,
+            "Navegar para Ativação",
+            'a[href*="/status/add/"]'
+          );
+        }
+      } else if (
+        currentScreen === "destino_status_add" &&
+        !(currentData.completedSteps || []).includes("activate_client")
+      ) {
+        console.log("[AutoConfirm] Executando Ativação automática...");
+        automation.handleActivate();
+      }
+    } finally {
+      autoConfirmRunningRef.current = false;
+    }
+  };
+
+  // =========================================================================
   // 🔄 LOOP DE MONITORAMENTO GLOBAL (POLLING DE 500MS)
   // =========================================================================
   useEffect(() => {
@@ -210,11 +314,11 @@ export const useMigration = ({
         lastHref.current = window.location.href;
         console.log("[Sidebar] URL mudou. Resetando trava de processamento.");
         isProcessing.current = false;
-        delete window._login_warned_1;
-        delete window._service_issue_warned;
-        delete window._status_warned;
-        delete window._duplicate_migrated_warned;
-        delete window._duplicate_active_warned;
+        setFlag("loginWarned1", false);
+        setFlag("serviceIssueWarned", false);
+        setFlag("statusWarned", false);
+        setFlag("duplicateMigratedWarned", false);
+        setFlag("duplicateActiveWarned", false);
       }
 
       // Detecção de Status do Serviço (Real-time)
@@ -299,11 +403,11 @@ export const useMigration = ({
           )?.innerText.trim() || "";
 
         if (currentLogin.endsWith("1")) {
-          if (!window._login_warned_1) {
+          if (!getFlag("loginWarned1")) {
             console.log(
               "[Sidebar] Login já termina com '1'. Ignorando automação total para segurança."
             );
-            window._login_warned_1 = true;
+            setFlag("loginWarned1", true);
             toast.warning("Automação pausada: Login já termina com '1'.", 5000);
           }
           return;
@@ -313,8 +417,8 @@ export const useMigration = ({
         const checkResult =
           await storage.isAlreadyMigratedOrActive(currentLogin);
         if (checkResult.migrated) {
-          if (!window._duplicate_migrated_warned) {
-            window._duplicate_migrated_warned = true;
+          if (!getFlag("duplicateMigratedWarned")) {
+            setFlag("duplicateMigratedWarned", true);
             toast.warning(
               `Cliente "${currentLogin}" já consta como MIGRADO no histórico.`,
               8000
@@ -339,8 +443,8 @@ export const useMigration = ({
           return;
         }
         if (checkResult.active) {
-          if (!window._duplicate_active_warned) {
-            window._duplicate_active_warned = true;
+          if (!getFlag("duplicateActiveWarned")) {
+            setFlag("duplicateActiveWarned", true);
             toast.warning(
               `Cliente "${currentLogin}" já está sendo migrado em OUTRA ABA (Tab: ${checkResult.otherTabId}).`,
               8000
@@ -360,11 +464,11 @@ export const useMigration = ({
 
         if (serviceIssue && data.status === "idle" && stepsCount === 0) {
           const isMigrated = serviceIssue === "migrated";
-          if (!window._service_issue_warned) {
+          if (!getFlag("serviceIssueWarned")) {
             console.log(
               `[Sidebar] Problema detectado: ${serviceIssue}. Cancelando automação automática.`
             );
-            window._service_issue_warned = true;
+            setFlag("serviceIssueWarned", true);
 
             const errorMsg = isMigrated
               ? "Cliente JÁ MIGRADO!"
@@ -406,12 +510,12 @@ export const useMigration = ({
           return;
         }
 
-        if (!window._start_migration_timer_started) {
-          window._start_migration_timer_started = Date.now();
+        if (!getFlag("startMigrationTimerStarted")) {
+          setFlag("startMigrationTimerStarted", Date.now());
           setStartMigrationCountdown(2);
         } else {
           const now = Date.now();
-          const started = window._start_migration_timer_started || 0;
+          const started = getFlag("startMigrationTimerStarted") || 0;
           const elapsed = Math.floor((now - started) / 1000);
           const remaining = Math.max(0, 2 - elapsed);
 
@@ -420,7 +524,7 @@ export const useMigration = ({
           }
 
           if (remaining === 0 && !isProcessing.current) {
-            delete window._start_migration_timer_started;
+            setFlag("startMigrationTimerStarted", null);
             console.log(
               "[Sidebar] Automação TOTAL: Temporizador esgotado. Iniciando migração..."
             );
@@ -428,8 +532,8 @@ export const useMigration = ({
           }
         }
       } else {
-        if (window._start_migration_timer_started) {
-          delete window._start_migration_timer_started;
+        if (getFlag("startMigrationTimerStarted")) {
+          setFlag("startMigrationTimerStarted", null);
         }
         if (startMigrationCountdown !== 0) {
           setStartMigrationCountdown(0);
@@ -465,12 +569,12 @@ export const useMigration = ({
             const stepsCount = (data.completedSteps || []).length;
 
             if (serviceIssue && data.status === "idle" && stepsCount === 0) {
-              if (!window._offline_warned_list) {
+              if (!getFlag("offlineWarnedList")) {
                 const isMigrated = serviceIssue === "migrated";
                 console.log(
                   `[Sidebar] Cliente único encontrado na lista, mas está ${serviceIssue.toUpperCase()}. Ignorando auto-enter.`
                 );
-                window._offline_warned_list = true;
+                setFlag("offlineWarnedList", true);
                 const statusStr = isMigrated
                   ? "já migrado (skipado)"
                   : "offline (skipado)";
@@ -514,9 +618,9 @@ export const useMigration = ({
               const stepsCount = (data.completedSteps || []).length;
 
               if (serviceIssue && data.status === "idle" && stepsCount === 0) {
-                if (!window._offline_warned_list) {
+                if (!getFlag("offlineWarnedList")) {
                   const isMigrated = serviceIssue === "migrated";
-                  window._offline_warned_list = true;
+                  setFlag("offlineWarnedList", true);
                   const statusStr = isMigrated
                     ? "já migrado (skipado)"
                     : "offline (skipado)";
@@ -599,8 +703,8 @@ export const useMigration = ({
                 if (hasLinkedContract) {
                   if (!isLinkedContractDetected)
                     setIsLinkedContractDetected(true);
-                  if (!window._linked_warned) {
-                    window._linked_warned = true;
+                  if (!getFlag("linkedWarned")) {
+                    setFlag("linkedWarned", true);
                     toast.error(
                       "⚠️ ALERTA: Contrato VINCULADO detectado! Verifique antes de prosseguir.",
                       10000
@@ -619,12 +723,12 @@ export const useMigration = ({
                   data.status === "idle" &&
                   stepsCount === 0
                 ) {
-                  if (!window._offline_warned_list) {
+                  if (!getFlag("offlineWarnedList")) {
                     const isMigrated = serviceIssue === "migrated";
                     console.log(
                       `[Sidebar] Contrato encontrado na tabela, mas está ${serviceIssue.toUpperCase()}. Ignorando auto-enter.`
                     );
-                    window._offline_warned_list = true;
+                    setFlag("offlineWarnedList", true);
                     const statusStr = isMigrated
                       ? "já migrado (skipado)"
                       : "offline (skipado)";
@@ -992,8 +1096,8 @@ export const useMigration = ({
           const statusText = currentServiceStatus;
 
           if (statusText === "inativo" || statusText === "desativado") {
-            if (!window._status_warned) {
-              window._status_warned = true;
+            if (!getFlag("statusWarned")) {
+              setFlag("statusWarned", true);
               toast.warning(
                 "⚠️ Atenção: Cliente INATIVO no destino. É necessário ativar antes de provisionar."
               );
@@ -1075,12 +1179,12 @@ export const useMigration = ({
       }
 
       if (activeScreen === "destino_auth_onu") {
-        if (!window._provision_timer_started) {
-          window._provision_timer_started = Date.now();
+        if (!getFlag("provisionTimerStarted")) {
+          setFlag("provisionTimerStarted", Date.now());
           setProvisionCountdown(5);
         } else {
           const now = Date.now();
-          const started = window._provision_timer_started;
+          const started = getFlag("provisionTimerStarted") ?? 0;
           const elapsed = Math.floor((now - started) / 1000);
           const remaining = Math.max(0, 5 - elapsed);
           if (remaining !== provisionCountdown)
@@ -1092,9 +1196,9 @@ export const useMigration = ({
           isMasterEnabled &&
           !isProcessing.current &&
           !(data.completedSteps || []).includes("auth_onu") &&
-          !window._auth_fill_triggered
+          !getFlag("authFillTriggered")
         ) {
-          window._auth_fill_triggered = true;
+          setFlag("authFillTriggered", true);
           if (isFullyAutomatic) {
             console.log(
               "[Sidebar] Automação (Full): Iniciando provisionamento completo..."
@@ -1111,8 +1215,8 @@ export const useMigration = ({
           }
         }
       } else {
-        delete window._provision_timer_started;
-        delete window._auth_fill_triggered;
+        setFlag("provisionTimerStarted", null);
+        setFlag("authFillTriggered", false);
         if (provisionCountdown !== 0) setProvisionCountdown(0);
       }
 
@@ -1203,16 +1307,16 @@ export const useMigration = ({
         ) {
           if (!hasOpticsData_val) {
             // Auto-start timer apenas em modo automático
-            if (!window._fttx_timer_started && isFullyAutomatic) {
-              window._fttx_timer_started = Date.now();
+            if (!getFlag("fttxTimerStarted") && isFullyAutomatic) {
+              setFlag("fttxTimerStarted", Date.now());
               console.log(
                 "[Sidebar] Aguardando potência ONU. Auto-refresh em 15s..."
               );
             }
             // Se o timer foi acionado (auto ou via click manual), mostra countdown
-            if (window._fttx_timer_started) {
+            if (getFlag("fttxTimerStarted")) {
               const elapsed = Math.floor(
-                (Date.now() - window._fttx_timer_started) / 1000
+                (Date.now() - getFlag("fttxTimerStarted")!) / 1000
               );
               const remaining = Math.max(0, 15 - elapsed);
               if (remaining !== refreshCountdown)
@@ -1222,21 +1326,20 @@ export const useMigration = ({
                 console.log(
                   "[Sidebar] Auto-refresh FTTx: recarregando para verificar potência..."
                 );
-                delete window._fttx_timer_started;
+                setFlag("fttxTimerStarted", null);
                 window.location.reload();
               }
             }
-          } else if (window._fttx_timer_started) {
+          } else if (getFlag("fttxTimerStarted")) {
             // Potência detectada: limpa o timer
-            delete window._fttx_timer_started;
+            setFlag("fttxTimerStarted", null);
             setRefreshCountdown(0);
           }
         }
 
         // --- Refresh countdown para o terminal TL1 (manual) ---
         if (activeScreen === "destino_onu_tl1") {
-          const tl1Timer = (window as unknown as Record<string, unknown>)
-            ._tl1_timer_started as number | undefined;
+          const tl1Timer = getFlag("tl1TimerStarted");
           if (tl1Timer) {
             const tl1Elapsed = Math.floor((Date.now() - tl1Timer) / 1000);
             const tl1Remaining = Math.max(0, 8 - tl1Elapsed);
@@ -1244,8 +1347,7 @@ export const useMigration = ({
               setRefreshCountdown(tl1Remaining);
 
             if (tl1Elapsed >= 8) {
-              delete (window as unknown as Record<string, unknown>)
-                ._tl1_timer_started;
+              setFlag("tl1TimerStarted", null);
               window.location.reload();
             }
           }
@@ -1264,7 +1366,7 @@ export const useMigration = ({
             (data.status === "destino_provisionando" ||
               data.status === "destino_ready")
           ) {
-            delete window._tl1_error_refresh_attempted;
+            setFlag("tl1ErrorRefreshAttempted", false);
             console.log(
               "[Sidebar] TL1: COMPLD ou tabelas detectadas. Marcando passo como concluído..."
             );
@@ -1274,10 +1376,7 @@ export const useMigration = ({
             await updateData({ completedSteps: newSteps });
 
             if (isEnabled && isMasterEnabled && isFullyAutomatic) {
-              toast.success(
-                "✅ TL1 concluído! Verificando conexão...",
-                5000
-              );
+              toast.success("✅ TL1 concluído! Verificando conexão...", 5000);
               // Navega de volta para a tela de serviço para verificar se está online
               const serviceId = data.servicoIdDestino;
               if (serviceId) {
@@ -1295,11 +1394,11 @@ export const useMigration = ({
             if (isEnabled && isMasterEnabled && isFullyAutomatic) {
               if (
                 !isProcessing.current &&
-                !window._tl1_error_refresh_scheduled &&
-                !window._tl1_error_refresh_attempted
+                !getFlag("tl1ErrorRefreshScheduled") &&
+                !getFlag("tl1ErrorRefreshAttempted")
               ) {
-                window._tl1_error_refresh_scheduled = true;
-                window._tl1_error_refresh_attempted = true;
+                setFlag("tl1ErrorRefreshScheduled", true);
+                setFlag("tl1ErrorRefreshAttempted", true);
                 console.log(
                   "[Sidebar] TL1: Erro detectado (Fase de Testes). Recarregando terminal em 8s..."
                 );
@@ -1311,8 +1410,8 @@ export const useMigration = ({
                   window.location.reload();
                 }, 8000);
               } else if (
-                window._tl1_error_refresh_attempted &&
-                !window._tl1_error_refresh_scheduled
+                getFlag("tl1ErrorRefreshAttempted") &&
+                !getFlag("tl1ErrorRefreshScheduled")
               ) {
                 toast.error(
                   "❌ Terminal TL1: erro persistiu após reload (Fase de Testes). Verifique manualmente.",
@@ -1321,13 +1420,8 @@ export const useMigration = ({
               }
             } else {
               // Modo Manual
-              if (
-                !(window as unknown as Record<string, unknown>)
-                  ._tl1_manual_error_toast_shown
-              ) {
-                (
-                  window as unknown as Record<string, unknown>
-                )._tl1_manual_error_toast_shown = true;
+              if (!getFlag("tl1ManualErrorToastShown")) {
+                setFlag("tl1ManualErrorToastShown", true);
                 toast.error(
                   "⚠️ Terminal TL1 retornou erro (Fase de Testes). Verifique manualmente.",
                   5000
@@ -1339,13 +1433,11 @@ export const useMigration = ({
       }
       // Limpa flags de erro quando sair da tela do terminal
       if (activeScreen !== "destino_onu_tl1") {
-        delete window._tl1_error_refresh_scheduled;
-        delete window._tl1_error_refresh_attempted;
-        delete (window as unknown as Record<string, unknown>)
-          ._tl1_manual_error_toast_shown;
-        if ((window as unknown as Record<string, unknown>)._tl1_timer_started) {
-          delete (window as unknown as Record<string, unknown>)
-            ._tl1_timer_started;
+        setFlag("tl1ErrorRefreshScheduled", false);
+        setFlag("tl1ErrorRefreshAttempted", false);
+        setFlag("tl1ManualErrorToastShown", false);
+        if (getFlag("tl1TimerStarted")) {
+          setFlag("tl1TimerStarted", null);
           setRefreshCountdown(0);
         }
       }
@@ -1738,8 +1830,8 @@ export const useMigration = ({
         data.status === "collecting"
       ) {
         const isOfflineVal = isOfflineElement(document);
-        if (isOfflineVal && !window._offline_alert_played) {
-          window._offline_alert_played = true;
+        if (isOfflineVal && !getFlag("offlineAlertPlayed")) {
+          setFlag("offlineAlertPlayed", true);
           console.log(
             "[Sidebar] Alerta sonoro: Cliente Offline detectado na origem."
           );
@@ -1874,8 +1966,8 @@ export const useMigration = ({
           console.log(
             "[Sidebar] Status detectado como PENDENTE. Aguardando atualização..."
           );
-          if (!window._pending_refresh_set) {
-            window._pending_refresh_set = true;
+          if (!getFlag("pendingRefreshSet")) {
+            setFlag("pendingRefreshSet", true);
             toast.info(
               "Serviço está PENDENTE. Atualizando página em 4s para sincronizar...",
               4000
@@ -1887,114 +1979,11 @@ export const useMigration = ({
         }
       }
 
-      if (autoConfirm && !isProcessing.current && data.status !== "idle") {
-        if (screen === "origem_servico" && data.status === "collecting") {
-          const hasRequiredData =
-            data.loginOriginal &&
-            data.serial &&
-            data.oltNome &&
-            data.templateNome;
-          if (!hasRequiredData) {
-            if (window._auto_confirm_timer) {
-              delete window._auto_confirm_timer;
-            }
-            return;
-          }
-          if (!window._auto_confirm_timer) {
-            window._auto_confirm_timer = true;
-            toast.info("Auto-Confirmando dados em 3s...", 3000);
-            setTimeout(() => {
-              delete window._auto_confirm_timer;
-              handleConfirmGathered();
-            }, 3000);
-          }
-        } else if (
-          screen === "destino_auth_onu" &&
-          provisionCountdown === 0 &&
-          !(data.completedSteps || []).includes("auth_onu")
-        ) {
-          const btn = document.querySelector(
-            SELECTORS.destinoAuth.btnCadastrar
-          ) as HTMLElement;
-          if (btn) {
-            console.log("[AutoConfirm] Clicando em Confirmar Cadastro...");
-            const completed = Array.from(
-              new Set([...(data.completedSteps || []), "auth_onu"])
-            ) as StepId[];
-            updateData({
-              completedSteps: completed,
-              status: "destino_provisionando",
-            });
-            await clickOrSimulate(
-              btn,
-              "Confirmar Cadastro",
-              SELECTORS.destinoAuth.btnCadastrar
-            );
-          }
-        } else if (
-          (screen === "destino_ip_add" ||
-            screen === "destino_servico" ||
-            screen === "destino_servico_info") &&
-          data.ip &&
-          (data.completedSteps || []).includes("activate_client") &&
-          !(data.completedSteps || []).includes("set_fixed_ip")
-        ) {
-          const hasField = document.querySelector(SELECTORS.destinoIp.ip);
-          if (hasField) {
-            console.log("[AutoConfirm] Preenchendo IP Fixo...");
-            automation.handleSetFixedIp();
-          } else if (autoConfirm && !isProcessing.current) {
-            console.log(
-              "[AutoConfirm] Redirecionando para aba 0 para setar IP Fixo..."
-            );
-            isProcessing.current = true;
-            window.location.href = `http://201.158.20.53:8000/admin/servicos/internet/${data.servicoIdDestino}/?tab=0`;
-          }
-        } else if (
-          (screen === "destino_servico" ||
-            screen === "destino_ip_add" ||
-            screen === "destino_servico_info") &&
-          autoConfirm &&
-          !isProcessing.current &&
-          (data.completedSteps || []).includes("activate_client") &&
-          (!data.ip || (data.completedSteps || []).includes("set_fixed_ip")) &&
-          !(data.completedSteps || []).includes("auth_onu")
-        ) {
-          console.log("[AutoConfirm] Iniciando busca OLT/Serial...");
-          automation.handleSearchOnu();
-        } else if (
-          (screen === "destino_servico" ||
-            screen === "destino_ip_add" ||
-            screen === "destino_servico_info") &&
-          autoConfirm &&
-          !isProcessing.current &&
-          !(data.completedSteps || []).includes("activate_client")
-        ) {
-          const btn = document.querySelector(
-            'a[href*="/status/add/"]'
-          ) as HTMLElement;
-          if (btn) {
-            await clickOrSimulate(
-              btn,
-              "Navegar para Ativação",
-              'a[href*="/status/add/"]'
-            );
-          }
-        } else if (
-          screen === "destino_status_add" &&
-          autoConfirm &&
-          !isProcessing.current &&
-          !(data.completedSteps || []).includes("activate_client")
-        ) {
-          console.log("[AutoConfirm] Executando Ativação automática...");
-          automation.handleActivate();
-        }
-      }
+      await runAutoConfirmRef.current(data, screen);
     }, 500);
 
     return () => clearInterval(interval);
   }, [
-    autoConfirm,
     autoNextInQueue,
     autoSkipOfflineAndMigrated,
     currentServiceStatus,

@@ -75,7 +75,7 @@ export const saveComodatoForm = (contractId?: string) => {
   }
 };
 
-export const finalizeComodatoForm = (
+const finalizeComodatoForm = (
   collectedData: MigrationData,
   uiSettings: { isFullyAutomatic: boolean } | null,
   hasErrors: boolean
