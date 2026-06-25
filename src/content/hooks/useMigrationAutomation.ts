@@ -9,7 +9,7 @@ import { sgp, clickOrSimulate } from "../../lib/sgp";
 import { toast } from "../../lib/toast";
 import { SELECTORS } from "../../lib/selectors";
 import { playNotificationSound } from "../../lib/notifications";
-import { getServiceIssue } from "../../lib/domHelpers";
+import { getServiceIssue, skipServiceContract } from "../../lib/domHelpers";
 import { setFlag, getFlag, getSessionToken } from "../../lib/sessionFlags";
 import { extractDocument, cleanDocument } from "../../lib/cpfCnpj";
 import type { MigrationData, StepId } from "../../types/migration";
@@ -262,35 +262,23 @@ export function useMigrationAutomation({
     const serviceIssue = getServiceIssue(document);
 
     if (serviceIssue && !isManual) {
-      const isMigrated = serviceIssue === "migrated";
       playNotificationSound("alert");
-
-      const errorMsg = isMigrated
-        ? "Cliente já MIGRADO detectado! Ignorando..."
-        : "Cliente OFFLINE! Migração não pode ser iniciada automaticamente.";
-
-      const statusStr = isMigrated
-        ? "já migrado (skipado)"
-        : "offline (skipado)";
-
-      toast.error(errorMsg, 10000);
+      const isMigrated = serviceIssue === "migrated";
+      toast.error(
+        isMigrated
+          ? "Cliente já MIGRADO detectado! Ignorando..."
+          : "Cliente OFFLINE! Migração não pode ser iniciada automaticamente.",
+        10000
+      );
       const searchId = await getMyQueueId(data);
-      if (searchId) await updateQueueStatus(searchId, statusStr);
-
-      if (
-        autoSkipOfflineAndMigrated &&
-        isFullyAutomatic &&
-        queue &&
-        queueIndex < queue.length - 1
-      ) {
-        toast.info(
-          isMigrated
-            ? "Pulando cliente já migrado..."
-            : "Pulando cliente offline na fila...",
-          3000
-        );
-        setTimeout(handleNextInQueue, 2500);
-      }
+      await skipServiceContract(serviceIssue, {
+        searchId,
+        autoSkip: autoSkipOfflineAndMigrated,
+        isFullAuto: isFullyAutomatic,
+        hasNext: !!(queue && queueIndex < queue.length - 1),
+        updateQueueStatus,
+        handleNextInQueue,
+      });
       return;
     }
 
@@ -348,18 +336,6 @@ export function useMigrationAutomation({
       };
     }
 
-    if (!collected.nomeCliente) {
-      const clientNameEl = document.querySelector(
-        ".nome_cliente, .breadcrumb-item.active, h1, #id_cliente_descr"
-      ) as HTMLElement;
-      if (clientNameEl) {
-        const raw =
-          clientNameEl.innerText.split("-").pop()?.trim() ||
-          clientNameEl.innerText.trim();
-        collected.nomeCliente = raw;
-      }
-    }
-
     await storage.setMigrationData(collected as MigrationData);
 
     const newData = {
@@ -393,14 +369,16 @@ export function useMigrationAutomation({
           ""
         ).trim();
 
-        const doc = extractDocument(rawDoc);
-        if (doc) {
-          search = doc;
-        } else if (rawDoc && rawDoc.length > 5 && !rawDoc.includes(" ")) {
-          search = cleanDocument(rawDoc);
-        } else {
-          const loginClean = rawLogin.split(/\s+/)[0].replace(/[:]/g, "");
+        const loginClean = rawLogin.split(/\s+/)[0].replace(/[:]/g, "");
+        if (loginClean) {
           search = loginClean;
+        } else {
+          const doc = extractDocument(rawDoc);
+          search =
+            doc ||
+            (rawDoc && rawDoc.length > 5 && !rawDoc.includes(" ")
+              ? cleanDocument(rawDoc)
+              : "");
         }
       }
 
@@ -458,18 +436,24 @@ export function useMigrationAutomation({
 
       let urlDestino = `${baseUrlDestino}/admin/servicos/internet/list/?tab=1`;
       if (search) {
-        const clientId = await sgp.findClientViaAutocomplete(
-          search,
-          baseUrlDestino,
-          currentData.nomeCliente,
-          currentData.documentoCliente
-        );
-        if (clientId) {
-          urlDestino = `${baseUrlDestino}/admin/cliente/${clientId}/contratos/`;
-          toast.success("Cliente encontrado no .53!");
+        const isNumericSearch = /^\d+$/.test(search);
+        if (isNumericSearch) {
+          const clientId = await sgp.findClientViaAutocomplete(
+            search,
+            baseUrlDestino,
+            currentData.nomeCliente,
+            currentData.documentoCliente
+          );
+          if (clientId) {
+            urlDestino = `${baseUrlDestino}/admin/cliente/${clientId}/contratos/`;
+            toast.success("Cliente encontrado no .53!");
+          } else {
+            urlDestino = `${baseUrlDestino}/admin/cliente/list/?tipoq=cliente&login=${search}&botao_consulta=Consultar`;
+            toast.info("Abrindo busca no .53...");
+          }
         } else {
-          urlDestino = `${baseUrlDestino}/admin/servicos/internet/list/?login=${search}&botao_consulta=Consultar&tab=1`;
-          toast.info("Abrindo busca no .53...");
+          urlDestino = `${baseUrlDestino}/admin/cliente/list/?tipoq=cliente&login=${search}&botao_consulta=Consultar`;
+          toast.info("Buscando cliente por login no .53...");
         }
       }
 
@@ -616,7 +600,10 @@ export function useMigrationAutomation({
       });
       await sgp.fillAuthOnu(data);
     } finally {
-      // isProcessing será resetado no próximo carregamento de página
+      setTimeout(() => {
+        isProcessing.current = false;
+        setFlag("authFillTriggered", false);
+      }, 10000);
     }
   };
 

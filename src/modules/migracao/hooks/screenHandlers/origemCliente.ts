@@ -2,6 +2,7 @@ import {
   $,
   $$,
   getServiceIssue,
+  skipServiceContract,
   findContractLink,
 } from "../../../../lib/domHelpers";
 import { toast } from "../../../../lib/toast";
@@ -83,8 +84,11 @@ export const handleOrigemCliente: ScreenHandler = async (ctx) => {
     workMode === "migration"
   ) {
     const urlParams = new URLSearchParams(window.location.search);
-    const searchId =
-      urlParams.get("id") || urlParams.get("contrato") || data.searchContractId;
+    const searchId: string | null =
+      urlParams.get("id") ||
+      urlParams.get("contrato") ||
+      data.searchContractId ||
+      null;
 
     if (searchId) {
       const tabContratos = $('a#contratosdo, a[href="#contratos"]');
@@ -124,40 +128,29 @@ export const handleOrigemCliente: ScreenHandler = async (ctx) => {
             }
 
             const serviceIssue = getServiceIssue(targetRow);
-            const stepsCount = (data.completedSteps || []).length;
 
-            if (serviceIssue && data.status === "idle" && stepsCount === 0) {
+            if (
+              serviceIssue &&
+              data.status === "idle" &&
+              (data.completedSteps || []).length === 0
+            ) {
               if (!getFlag("offlineWarnedList")) {
+                setFlag("offlineWarnedList", true);
                 const isMigrated = serviceIssue === "migrated";
                 console.log(
-                  `[Sidebar] Contrato encontrado na tabela, mas está ${serviceIssue.toUpperCase()}. Ignorando auto-enter.`
+                  `[Sidebar] Contrato ${isMigrated ? "migrado" : "offline"}. Ignorando.`
                 );
-                setFlag("offlineWarnedList", true);
-                const statusStr = isMigrated
-                  ? "já migrado (skipado)"
-                  : "offline (skipado)";
-                if (searchId) await updateQueueStatus(searchId, statusStr);
-
-                if (
-                  autoSkipOfflineAndMigrated &&
-                  isFullyAutomatic &&
-                  queue &&
-                  queueIndex < queue.length - 1
-                ) {
-                  toast.info(
-                    isMigrated
-                      ? "Pulando cliente já migrado..."
-                      : "Pulando cliente offline na fila...",
-                    2000
-                  );
-                  setTimeout(handleNextInQueue, 1500);
-                } else {
-                  toast.warning(
-                    isMigrated
-                      ? "Contrato encontrado, mas já está MIGRADO no servidor .35."
-                      : "Contrato encontrado, mas está OFFLINE no servidor .35."
-                  );
-                }
+                toast.warning(
+                  isMigrated ? "Já MIGRADO no .35." : "OFFLINE no .35."
+                );
+                await skipServiceContract(serviceIssue, {
+                  searchId,
+                  autoSkip: autoSkipOfflineAndMigrated,
+                  isFullAuto: isFullyAutomatic,
+                  hasNext: !!(queue && queueIndex < queue.length - 1),
+                  updateQueueStatus,
+                  handleNextInQueue,
+                });
               }
             } else {
               const link = targetRow.querySelector(

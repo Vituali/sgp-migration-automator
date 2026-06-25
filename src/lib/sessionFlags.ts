@@ -25,6 +25,7 @@ export interface SessionFlags {
   servicoFilled: boolean;
   servicoProcessed: boolean;
   planoProcessed: boolean;
+  navigatingToTl1: boolean;
 }
 
 const defaults: SessionFlags = {
@@ -54,6 +55,7 @@ const defaults: SessionFlags = {
   servicoFilled: false,
   servicoProcessed: false,
   planoProcessed: false,
+  navigatingToTl1: false,
 };
 
 const flags: SessionFlags = { ...defaults };

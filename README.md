@@ -48,4 +48,4 @@
 - 🛰️ Suporte a busca automática via parâmetro URL `?ext_search_login=`.
 
 ---
-Dúvidas ou sugestões? Consulte o arquivo `claude.md` para detalhes técnicos da arquitetura.
+Dúvidas ou sugestões? Consulte o arquivo `CLAUDE.md` para detalhes técnicos da arquitetura.

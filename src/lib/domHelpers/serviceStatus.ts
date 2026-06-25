@@ -46,3 +46,26 @@ export const getServiceIssue = (
 export const isOfflineElement = (root: Element | Document | null): boolean => {
   return getServiceIssue(root) !== null;
 };
+
+export interface SkipServiceCtx {
+  searchId: string | null;
+  autoSkip: boolean;
+  isFullAuto: boolean;
+  hasNext: boolean;
+  updateQueueStatus: (id: string, s: string) => Promise<void>;
+  handleNextInQueue: () => Promise<void>;
+}
+
+export async function skipServiceContract(
+  issue: ServiceIssue,
+  ctx: SkipServiceCtx
+): Promise<void> {
+  const isMigrated = issue === "migrated";
+  const statusStr = isMigrated ? "já migrado (skipado)" : "offline (skipado)";
+
+  if (ctx.searchId) await ctx.updateQueueStatus(ctx.searchId, statusStr);
+
+  if (ctx.autoSkip && ctx.isFullAuto && ctx.hasNext) {
+    setTimeout(() => ctx.handleNextInQueue(), 1500);
+  }
+}

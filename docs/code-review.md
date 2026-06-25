@@ -10,7 +10,6 @@
 
 | Prioridade | Item | Componente / Arquivo(s) | Esforço |
 | ---------- | ---- | ----------------------- | ------- |
-| ✅ DONE | ~~Tipagem forte para mensagens do runtime Chrome~~ | `src/types/messages.ts` criado, todos os call sites atualizados | — |
 | 🔴 P0 | **Validação do token no `inject.js` (eventos DOM)** | `inject.js`, `clickUtils.ts` | P |
 | 🟡 P1 | **Discriminating union para `onMessage` do background** | `background/index.ts` | P |
 | 🟡 P1 | Reduzir prop drilling usando React Context | `MigrationContainer` / `Sidebar` | G |
@@ -28,34 +27,8 @@ _Legenda de Esforço: P = Pequeno (horas), M = Médio (dias), G = Grande (semana
 
 ---
 
-## ~~1.~~ ✅ Tipagem Forte para Mensagens do Runtime Chrome — CONCLUÍDO
 
-> **Skill:** Chrome Extension & Message Typing (Matt Pocock)
-
-### O que foi implementado
-
-1. **Criado [`src/types/messages.ts`](file:///c:/Users/Dell/Documents/GitHub/extensao-migracao/src/types/messages.ts)** com discriminating unions completas:
-   - `BackgroundRequest` — cobre os 7 tipos de mensagem (`PING`, `GET_TAB_ID`, `OPEN_TAB`, `CLOSE_TAB`, `FETCH_AUTOCOMPLETE`, `FETCH_TEXT`, `COUNT_ACTIVE_TABS`)
-   - `BackgroundResponse` — cobre todas as formas de resposta
-   - O campo `data` no `OPEN_TAB` foi tipado como `MigrationData` (não `unknown`) para máxima segurança
-
-2. **`background/index.ts`** atualizado:
-   - Listener tipado com `message: BackgroundRequest` e `sendResponse: (r: BackgroundResponse) => void`
-   - Cast inline anônimo de 7 campos substituído por `MigrationData | undefined`
-   - Casts de `newVal`/`oldVal` no `storage.onChanged` substituídos por `Pick<MigrationData, "status" | "searchContractId">`
-
-3. **Todos os 10 call sites** nos content scripts atualizados com `chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(...)`:
-   - `storage.ts`, `Sidebar.tsx`, `useMigrationAutomation.ts`, `MigrationContainer.tsx`
-   - `useComodato.ts`, `useServicos.ts`, `WorkPace.tsx`, `search.ts`, `comodato.ts`
-
-### Correções adicionais aplicadas durante verificação
-
-- ⚠️ **Bug de import corrigido:** `messages.ts` importava `MigrationData` via `"../types/migration"` (path circular — o arquivo já está dentro de `src/types/`). Corrigido para `"./migration"`.
-- **`tsc --noEmit` passou sem erros** após as correções.
-
----
-
-## 2. 🔴 Segurança: Validação do Token no `inject.js` (P)
+## 1. 🔴 Segurança: Validação do Token no `inject.js` (P)
 
 > **Skill:** Code Review & Security — Secure Window Message Passing
 
@@ -88,7 +61,7 @@ window.addEventListener("SGP_CLICK_ELEMENT", (event) => {
 
 ---
 
-## 3. 🟡 Dispatcher de Mensagens com Discriminating Union (P)
+## 2. 🟡 Dispatcher de Mensagens com Discriminating Union (P)
 
 > **Skill:** Chrome Extension & Message Typing + Code Simplifier — Guard Clauses
 
@@ -130,7 +103,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundRequest, sender, sendRe
 
 ---
 
-## 4. 🟡 Arquitetura: Reduzir Prop Drilling com Context (G)
+## 3. 🟡 Arquitetura: Reduzir Prop Drilling com Context (G)
 
 > **Skill:** Code Review & Security — Component Size Limit
 
@@ -163,7 +136,7 @@ export function useMigrationContext(): MigrationContextValue {
 
 ---
 
-## 5. 🔵 Modularizar Componentes com +300 Linhas (M)
+## 4. 🔵 Modularizar Componentes com +300 Linhas (M)
 
 > **Skill:** Code Review & Security — Component Size Limit
 
@@ -191,7 +164,7 @@ Dois componentes ultrapassam o limite máximo de 300 linhas:
 
 ---
 
-## 6. 🔵 Funções de Fallback Inline — `findAllContractIds()` Chamado 3× (P)
+## 5. 🔵 Funções de Fallback Inline — `findAllContractIds()` Chamado 3× (P)
 
 > **Skill:** Code Simplifier — Function Extraction + Minimizing Local State
 
@@ -229,7 +202,7 @@ const [isManualInput, setIsManualInput] = useState(
 
 ---
 
-## 7. ⚪ Unificar `cleanName` e `normalizeStr` (P)
+## 6. ⚪ Unificar `cleanName` e `normalizeStr` (P)
 
 > **Skill:** Code Simplifier — Function Extraction
 
@@ -258,7 +231,7 @@ export const cleanName = (raw: string): string => {
 
 ---
 
-## 8. ⚪ Limitar Profundidade Recursiva de `getTextDeep` (P)
+## 7. ⚪ Limitar Profundidade Recursiva de `getTextDeep` (P)
 
 > **Skill:** Code Review & Security — Memory Management
 
@@ -297,7 +270,7 @@ export const getTextDeep = (root: Node, depth = 10): string => {
 
 ---
 
-## 9. ⚪ Cachear DOM Queries no Heartbeat (P)
+## 8. ⚪ Cachear DOM Queries no Heartbeat (P)
 
 > **Skill:** Code Review & Security — Memory Management
 
@@ -328,7 +301,7 @@ function getRoot(): HTMLElement | null {
 
 ---
 
-## 10. ⚪ Extrair Lógica de "Pular Offline/Migrado" da Fila (P)
+## 9. ⚪ Extrair Lógica de "Pular Offline/Migrado" da Fila (P)
 
 > **Skill:** Code Simplifier — Guard Clauses & Early Exits
 
@@ -356,7 +329,7 @@ export function shouldSkipQueueItem(
 
 ---
 
-## 11. ⚪ Adicionar Testes Unitários e de Integração (G)
+## 10. ⚪ Adicionar Testes Unitários e de Integração (G)
 
 ### Problema
 
@@ -379,4 +352,4 @@ Cobertura inicial recomendada:
 
 ---
 
-_Última atualização: 2026-06-24 — Revisão aplicando as skills: Code Review & Security, Code Simplifier, Chrome Extension MV3 e Chrome Extension & Message Typing._
+_Última atualização: 2026-06-25 — Revisão aplicando as skills: Code Review & Security, Code Simplifier, Chrome Extension MV3 e Chrome Extension & Message Typing._

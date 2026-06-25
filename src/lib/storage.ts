@@ -67,6 +67,12 @@ export interface WorkSettings {
   isLunchTaken: boolean;
 }
 
+interface CheckCacheEntry {
+  login: string;
+  result: { migrated: boolean; active: boolean; otherTabId?: number };
+  time: number;
+}
+
 export const storage = {
   getMigrationData: async (): Promise<MigrationData | null> => {
     const tabId = await getCurrentTabId();
@@ -187,8 +193,7 @@ export const storage = {
     item: MigrationHistoryItem
   ): Promise<void> => {
     const history = await storage.getMigrationHistory();
-    // Evita duplicata exata no topo (mesmo login)
-    if (history.length > 0 && history[0].login === item.login) return;
+    if (history.some((h) => h.login === item.login)) return;
 
     const newHistory = [item, ...history].slice(0, 10);
     await chrome.storage.local.set({ sgp_migration_history: newHistory });
@@ -206,6 +211,15 @@ export const storage = {
 
     const normLogin = login.trim().toLowerCase();
 
+    const now = Date.now();
+    if (
+      checkCache &&
+      checkCache.login === normLogin &&
+      now - checkCache.time < 3000
+    ) {
+      return checkCache.result;
+    }
+
     // 1. Verificar histórico de migrações concluídas
     const history = await storage.getMigrationHistory();
     const isMigrated = history.some((item) => {
@@ -218,14 +232,16 @@ export const storage = {
     });
 
     if (isMigrated) {
-      return { migrated: true, active: false };
+      const result = { migrated: true, active: false };
+      checkCache = { login: normLogin, result, time: Date.now() };
+      return result;
     }
 
     // 2. Verificar se está ativa em outra aba
-    const all = await chrome.storage.local.get(null);
+    const keys = await chrome.storage.local.get(null);
     const selfTabId = currentTabId || (await getCurrentTabId());
 
-    for (const key of Object.keys(all)) {
+    for (const key of Object.keys(keys)) {
       if (key.startsWith("sgp_migration_")) {
         const tabIdStr = key.replace("sgp_migration_", "");
         const tabId = parseInt(tabIdStr, 10);
@@ -233,7 +249,7 @@ export const storage = {
         if (isNaN(tabId)) continue;
         if (selfTabId && tabId === selfTabId) continue;
 
-        const otherData = all[key] as MigrationData;
+        const otherData = keys[key] as MigrationData;
         if (otherData && otherData.status !== "idle") {
           const otherOrig = (otherData.loginOriginal || "")
             .trim()
@@ -246,13 +262,17 @@ export const storage = {
             otherOrig + "1" === normLogin ||
             otherOrig === normLogin + "1"
           ) {
-            return { migrated: false, active: true, otherTabId: tabId };
+            const result = { migrated: false, active: true, otherTabId: tabId };
+            checkCache = { login: normLogin, result, time: Date.now() };
+            return result;
           }
         }
       }
     }
 
-    return { migrated: false, active: false };
+    const result = { migrated: false, active: false };
+    checkCache = { login: normLogin, result, time: Date.now() };
+    return result;
   },
 
   getUiSettings: async (): Promise<UiSettings> => {
@@ -342,6 +362,7 @@ export const storage = {
 };
 
 let cachedTabId: number | null = null;
+let checkCache: CheckCacheEntry | null = null;
 
 async function getCurrentTabId(): Promise<number | null> {
   if (cachedTabId !== null) return cachedTabId;

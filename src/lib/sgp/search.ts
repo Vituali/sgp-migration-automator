@@ -147,33 +147,6 @@ export async function findClientViaAutocomplete(
     const data = "data" in result ? result.data : undefined;
     if (Array.isArray(data) && data.length > 0) {
       const isNumericSearch = /^\d+$/.test(term);
-      if (isNumericSearch && term.length >= 11) {
-        const matchDoc = data.find((item) => {
-          const labelNumbers = (item.label || "").replace(/\D/g, "");
-          return labelNumbers.includes(term);
-        });
-        if (matchDoc) {
-          console.log(
-            `[SGP] Cliente encontrado via Documento no Match: ${matchDoc.label}`
-          );
-          return String(matchDoc.id || matchDoc.value);
-        }
-      }
-
-      if (clientDoc && clientDoc.length > 5) {
-        const docClean = clientDoc.replace(/[.\-/]/g, "").trim();
-        const matchDoc = data.find((item) => {
-          const labelClean = (item.label || "").replace(/[.\-/]/g, "");
-          return labelClean.includes(docClean);
-        });
-        if (matchDoc) {
-          console.log(
-            `[SGP] Cliente encontrado via Documento (clientDoc): ${matchDoc.label}`
-          );
-          return String(matchDoc.id || matchDoc.value);
-        }
-      }
-
       const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const regexLogin = new RegExp(`Login:\\s*${escapedTerm}($|\\s|-)`, "i");
       const regexWord = new RegExp(`\\b${escapedTerm}\\b`, "i");
@@ -182,7 +155,34 @@ export async function findClientViaAutocomplete(
         data.find((item) => regexLogin.test(item.label || "")) ||
         data.find((item) => regexWord.test(item.label || ""));
 
-      if (!match && clientName && clientName.length > 3) {
+      if (!match && isNumericSearch && term.length >= 11) {
+        match = data.find((item) => {
+          const labelNumbers = (item.label || "").replace(/\D/g, "");
+          return labelNumbers.includes(term);
+        });
+        if (match) {
+          console.log(
+            `[SGP] Cliente encontrado via Documento term: ${match.label}`
+          );
+          return String(match.id || match.value);
+        }
+      }
+
+      if (!match && isNumericSearch && clientDoc && clientDoc.length > 5) {
+        const docClean = clientDoc.replace(/[.\-/]/g, "").trim();
+        match = data.find((item) => {
+          const labelClean = (item.label || "").replace(/[.\-/]/g, "");
+          return labelClean.includes(docClean);
+        });
+        if (match) {
+          console.log(
+            `[SGP] Cliente encontrado via Documento (clientDoc): ${match.label}`
+          );
+          return String(match.id || match.value);
+        }
+      }
+
+      if (!match && isNumericSearch && clientName && clientName.length > 3) {
         const normalizedTarget = clientName
           .toLowerCase()
           .normalize("NFD")
@@ -199,7 +199,7 @@ export async function findClientViaAutocomplete(
         });
       }
 
-      if (!match && data.length === 1) {
+      if (!match && isNumericSearch && data.length === 1) {
         const singleLabel = (data[0].label || "").toLowerCase();
         if (
           clientName &&
@@ -211,16 +211,14 @@ export async function findClientViaAutocomplete(
 
       if (!match) {
         console.warn(
-          `[SGP] Nenhum match exato para o login "${term}" nos ${data.length} resultados.`
+          `[SGP] Nenhum match para "${term}" nos ${data.length} resultados.`
         );
         return null;
       }
 
       const id = match.id || match.value;
       if (id && !isNaN(Number(id))) {
-        console.log(
-          `[SGP] Cliente selecionado via Match: ${match.label} (ID: ${id})`
-        );
+        console.log(`[SGP] Cliente selecionado: ${match.label} (ID: ${id})`);
         return String(id);
       }
     }

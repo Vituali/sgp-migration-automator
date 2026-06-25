@@ -256,45 +256,45 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
         }
       }
 
-      const isSensitive =
-        serial.startsWith("FHTT") || serial.startsWith("NBEL");
-      const submitDelay = isSensitive ? 2500 : 2500;
+      const delay =
+        serial.startsWith("FHTT") || serial.startsWith("NBEL") ? 2500 : 2500;
       console.log(
-        `[SGP] Modelo ONU: ${isSensitive ? "Sensível (FHTT/NBEL)" : "Normal"}. Aguardando ${submitDelay}ms para estabilizar antes de cadastrar...`
+        `[SGP] Aguardando ${delay}ms para estabilizar antes de cadastrar...`
       );
 
-      setTimeout(async () => {
-        const errorMsg = document.querySelector(
-          ".alert-error, .alert-danger, .errorlist"
-        )?.textContent;
-        if (errorMsg) {
-          console.error("[SGP] Erro detectado no formulário:", errorMsg);
-          setFlag("sgpAuthFilling", false);
-          return;
-        }
+      await new Promise((r) => setTimeout(r, delay));
 
-        const btn = $(SELECTORS.destinoAuth.btnCadastrar);
-        if (btn) {
-          btn.style.display = "inline-block";
-          btn.style.visibility = "visible";
-          btn.classList.remove("disabled", "hidden");
-
-          if (autoSubmit) {
-            console.log("[SGP] Tentando Cadastrar/Salvar...");
-            await clickOrSimulate(
-              btn,
-              "Provisionar ONU",
-              SELECTORS.destinoAuth.btnCadastrar
-            );
-          } else {
-            console.log(
-              "[SGP] Modo manual: Formulário preenchido, aguardando clique do usuário."
-            );
-          }
-        }
+      const errorMsg = document.querySelector(
+        ".alert-error, .alert-danger, .errorlist"
+      )?.textContent;
+      if (errorMsg) {
+        console.error("[SGP] Erro detectado no formulário:", errorMsg);
         setFlag("sgpAuthFilling", false);
         resolve();
-      }, submitDelay);
+        return;
+      }
+
+      const btn = $(SELECTORS.destinoAuth.btnCadastrar);
+      if (btn) {
+        btn.style.display = "inline-block";
+        btn.style.visibility = "visible";
+        btn.classList.remove("disabled", "hidden");
+
+        if (autoSubmit) {
+          console.log("[SGP] Tentando Cadastrar/Salvar...");
+          await clickOrSimulate(
+            btn,
+            "Provisionar ONU",
+            SELECTORS.destinoAuth.btnCadastrar
+          );
+        } else {
+          console.log(
+            "[SGP] Modo manual: Formulário preenchido, aguardando clique do usuário."
+          );
+        }
+      }
+      setFlag("sgpAuthFilling", false);
+      resolve();
     };
 
     executeFill().catch((err) => {

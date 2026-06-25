@@ -263,6 +263,81 @@ export const useMigration = ({
     }
   };
 
+  const ctxRef = useRef({
+    data,
+    updateData,
+    setData,
+    automation,
+    screen: detectScreen(),
+    isEnabled,
+    isMasterEnabled,
+    currentServiceStatus,
+    setCurrentServiceStatus,
+    isLinkedContractDetected,
+    setIsLinkedContractDetected,
+    isFullyAutomatic,
+    autoSkipOfflineAndMigrated,
+    autoNextInQueue,
+    disableAutoStartTimer,
+    autoConfirm,
+    isSimulationMode,
+    skipResetOnu,
+    queue,
+    queueIndex,
+    workMode,
+    initialData,
+    updateQueueStatus,
+    getMyQueueId,
+    handleNextInQueue,
+    handleConfirmGathered,
+    setIsOffline,
+    setIsMigrated,
+    setStartMigrationCountdown,
+    provisionCountdown,
+    setProvisionCountdown,
+    setRefreshCountdown,
+    setHasTerminalError,
+    setHasOpticsData,
+    setIsNavigatingToTl1,
+  });
+  ctxRef.current = {
+    data,
+    updateData,
+    setData,
+    automation,
+    screen: detectScreen(),
+    isEnabled,
+    isMasterEnabled,
+    currentServiceStatus,
+    setCurrentServiceStatus,
+    isLinkedContractDetected,
+    setIsLinkedContractDetected,
+    isFullyAutomatic,
+    autoSkipOfflineAndMigrated,
+    autoNextInQueue,
+    disableAutoStartTimer,
+    autoConfirm,
+    isSimulationMode,
+    skipResetOnu,
+    queue,
+    queueIndex,
+    workMode,
+    initialData,
+    updateQueueStatus,
+    getMyQueueId,
+    handleNextInQueue,
+    handleConfirmGathered,
+    setIsOffline,
+    setIsMigrated,
+    setStartMigrationCountdown,
+    provisionCountdown,
+    setProvisionCountdown,
+    setRefreshCountdown,
+    setHasTerminalError,
+    setHasOpticsData,
+    setIsNavigatingToTl1,
+  };
+
   useEffect(() => {
     let moTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -273,8 +348,6 @@ export const useMigration = ({
       window.removeEventListener("popstate", onChange);
       window.removeEventListener("hashchange", onChange);
     };
-
-    let heartbeatSkipped = false;
 
     const run = async () => {
       let contextValid = true;
@@ -294,10 +367,11 @@ export const useMigration = ({
 
       if (!isMasterEnabled || !isEnabled || !isReady) return;
 
+      const c = ctxRef.current;
       const activeScreen = detectScreen();
 
       if (
-        data.status === "idle" &&
+        c.data.status === "idle" &&
         activeScreen !== "origem_servico" &&
         activeScreen !== "origem_servico_list" &&
         activeScreen !== "origem_cliente"
@@ -318,13 +392,13 @@ export const useMigration = ({
 
       const statusEl = $(SELECTORS.origem.serviceStatus);
       const statusText = statusEl?.textContent?.trim().toLowerCase() || "";
-      if (statusText !== currentServiceStatus) {
-        setCurrentServiceStatus(statusText);
+      if (statusText !== c.currentServiceStatus) {
+        c.setCurrentServiceStatus(statusText);
       }
 
-      const clientName = data.loginOriginal || data.nomeCliente || "...";
+      const clientName = c.data.loginOriginal || c.data.nomeCliente || "...";
 
-      if ((data.retryCount || 0) >= 10) {
+      if ((c.data.retryCount || 0) >= 10) {
         const blockedTitle = `❌ ${clientName} — BLOQUEADO (Loop)`;
         if (document.title !== blockedTitle) document.title = blockedTitle;
         return;
@@ -334,13 +408,13 @@ export const useMigration = ({
         .replace(/_/g, " ")
         .replace(/\b\w/g, (c) => c.toUpperCase());
       const statusPrefix =
-        data.status === "collecting"
+        c.data.status === "collecting"
           ? "📋"
-          : data.status === "confirming"
+          : c.data.status === "confirming"
             ? "✅"
-            : data.status?.startsWith("origem_")
+            : c.data.status?.startsWith("origem_")
               ? "✂️"
-              : data.status?.startsWith("destino_")
+              : c.data.status?.startsWith("destino_")
                 ? "🚀"
                 : "";
       const title =
@@ -351,40 +425,40 @@ export const useMigration = ({
 
       const isOrigem = !window.location.host.includes("53");
       const isOriginDone =
-        data.status.startsWith("destino_") ||
-        (data.completedSteps || []).includes("deauth_onu" as StepId);
+        c.data.status.startsWith("destino_") ||
+        (c.data.completedSteps || []).includes("deauth_onu" as StepId);
       if (
         isOrigem &&
         isOriginDone &&
-        autoNextInQueue &&
-        queue &&
-        queue.length > 0
+        c.autoNextInQueue &&
+        c.queue &&
+        c.queue.length > 0
       ) {
         if (!isProcessing.current) {
           isProcessing.current = true;
-          const oldSearchId = data.searchContractId;
+          const oldSearchId = c.data.searchContractId;
           console.log(
             "[Sidebar] Trabalho da origem concluído. Avançando a fila..."
           );
           if (oldSearchId) {
-            await updateQueueStatus(oldSearchId, "concluido .35");
+            await c.updateQueueStatus(oldSearchId, "concluido .35");
           }
-          if (queueIndex < queue.length - 1) {
+          if (c.queueIndex < c.queue.length - 1) {
             toast.success(
               "Origem concluída! Carregando próximo cliente da fila...",
               3000
             );
             await storage.clearMigrationData();
-            setData(initialData);
+            c.setData(c.initialData);
             isProcessing.current = false;
-            await handleNextInQueue();
+            await c.handleNextInQueue();
           } else {
             toast.success(
               "Pronto! Fila de origem totalmente processada.",
               3000
             );
             await storage.clearMigrationData();
-            setData(initialData);
+            c.setData(c.initialData);
             isProcessing.current = false;
           }
         }
@@ -392,96 +466,96 @@ export const useMigration = ({
       }
 
       if (
-        data.status !== "idle" &&
-        data.status !== "collecting" &&
-        !isCorrectTab(data)
+        c.data.status !== "idle" &&
+        c.data.status !== "collecting" &&
+        !isCorrectTab(c.data)
       ) {
         return;
       }
 
       if (
-        data.status?.startsWith("destino_") &&
+        c.data.status?.startsWith("destino_") &&
         (activeScreen === "destino_servico" ||
           activeScreen === "destino_servico_info" ||
           activeScreen === "destino_cliente" ||
           activeScreen === "destino_cliente_list") &&
-        !(data.completedSteps || []).includes("find_client_destino")
+        !(c.data.completedSteps || []).includes("find_client_destino")
       ) {
         console.log(
           "[Sidebar] Cliente encontrado no destino. Marcando etapa como concluída."
         );
-        updateData({
+        c.updateData({
           completedSteps: Array.from(
-            new Set([...(data.completedSteps || []), "find_client_destino"])
+            new Set([...(c.data.completedSteps || []), "find_client_destino"])
           ) as StepId[],
         });
       }
 
       if (
-        data.status?.startsWith("destino_") &&
-        !(data.completedSteps || []).includes("tl1")
+        c.data.status?.startsWith("destino_") &&
+        !(c.data.completedSteps || []).includes("tl1")
       ) {
-        const serialUpper = (data.serial || "").toUpperCase();
+        const serialUpper = (c.data.serial || "").toUpperCase();
         const isFHTT = serialUpper.startsWith("FHTT");
         const isNBEL = serialUpper.startsWith("NBEL");
-        if (isNBEL || (isFHTT && skipResetOnu)) {
+        if (isNBEL || (isFHTT && c.skipResetOnu)) {
           console.log(
             "[Sidebar] Modelo com desativação de TL1 detectado. Autocompletando etapa TL1."
           );
-          updateData({
+          c.updateData({
             completedSteps: Array.from(
-              new Set([...(data.completedSteps || []), "tl1" as StepId])
+              new Set([...(c.data.completedSteps || []), "tl1" as StepId])
             ),
           });
         }
       }
 
       await dispatchScreenHandlers({
-        data,
-        setData,
-        updateData,
+        data: c.data,
+        setData: c.setData,
+        updateData: c.updateData,
         screen: activeScreen,
-        isEnabled,
-        isMasterEnabled,
+        isEnabled: c.isEnabled,
+        isMasterEnabled: c.isMasterEnabled,
         lastHref,
         lastFinishedUrl,
         lastRedirect,
         vigiaTimer,
         isProcessing,
-        currentServiceStatus,
-        setCurrentServiceStatus,
-        setIsOffline,
-        setIsMigrated,
-        isLinkedContractDetected,
-        setIsLinkedContractDetected,
-        setStartMigrationCountdown,
-        provisionCountdown,
-        setProvisionCountdown,
-        setRefreshCountdown,
-        setHasTerminalError,
-        setHasOpticsData,
-        setIsNavigatingToTl1,
-        isFullyAutomatic,
-        autoSkipOfflineAndMigrated,
-        autoNextInQueue,
-        disableAutoStartTimer,
-        autoConfirm,
-        isSimulationMode,
-        skipResetOnu,
-        queue,
-        queueIndex,
-        workMode,
-        initialData,
-        updateQueueStatus,
-        getMyQueueId,
-        handleNextInQueue,
-        handleConfirmGathered,
-        automation,
+        currentServiceStatus: c.currentServiceStatus,
+        setCurrentServiceStatus: c.setCurrentServiceStatus,
+        setIsOffline: c.setIsOffline,
+        setIsMigrated: c.setIsMigrated,
+        isLinkedContractDetected: c.isLinkedContractDetected,
+        setIsLinkedContractDetected: c.setIsLinkedContractDetected,
+        setStartMigrationCountdown: c.setStartMigrationCountdown,
+        provisionCountdown: c.provisionCountdown,
+        setProvisionCountdown: c.setProvisionCountdown,
+        setRefreshCountdown: c.setRefreshCountdown,
+        setHasTerminalError: c.setHasTerminalError,
+        setHasOpticsData: c.setHasOpticsData,
+        setIsNavigatingToTl1: c.setIsNavigatingToTl1,
+        isFullyAutomatic: c.isFullyAutomatic,
+        autoSkipOfflineAndMigrated: c.autoSkipOfflineAndMigrated,
+        autoNextInQueue: c.autoNextInQueue,
+        disableAutoStartTimer: c.disableAutoStartTimer,
+        autoConfirm: c.autoConfirm,
+        isSimulationMode: c.isSimulationMode,
+        skipResetOnu: c.skipResetOnu,
+        queue: c.queue,
+        queueIndex: c.queueIndex,
+        workMode: c.workMode,
+        initialData: c.initialData,
+        updateQueueStatus: c.updateQueueStatus,
+        getMyQueueId: c.getMyQueueId,
+        handleNextInQueue: c.handleNextInQueue,
+        handleConfirmGathered: c.handleConfirmGathered,
+        automation: c.automation,
         interval: 0,
         clearPolling: cleanup,
       });
 
-      await runAutoConfirmRef.current(data, screen);
+      await runAutoConfirmRef.current(c.data, activeScreen);
     };
 
     const onChange = () => run();
@@ -493,7 +567,6 @@ export const useMigration = ({
       if (!moTimer) {
         moTimer = setTimeout(() => {
           moTimer = null;
-          heartbeatSkipped = true;
           run();
         }, 300);
       }
@@ -505,52 +578,11 @@ export const useMigration = ({
     });
 
     const heartbeat = setInterval(() => {
-      if (heartbeatSkipped) {
-        heartbeatSkipped = false;
-        return;
-      }
       run();
-    }, 1000);
+    }, 2000);
 
     return cleanup;
-  }, [
-    autoConfirm,
-    autoNextInQueue,
-    autoSkipOfflineAndMigrated,
-    currentServiceStatus,
-    data,
-    disableAutoStartTimer,
-    getMyQueueId,
-    automation,
-    handleConfirmGathered,
-    handleNextInQueue,
-    hasOpticsData,
-    hasSignal,
-    hasTerminalError,
-    isEnabled,
-    isFullyAutomatic,
-    isLinkedContractDetected,
-    isMasterEnabled,
-    isMigrated,
-    isOffline,
-    isProcessing,
-    isReady,
-    isSimulationMode,
-    isSgpLoadingPower,
-    provisionCountdown,
-    queue,
-    queueIndex,
-    refreshCountdown,
-    screen,
-    skipResetOnu,
-    startMigrationCountdown,
-    updateData,
-    updateQueueStatus,
-    workMode,
-    initialData,
-    setData,
-    setIsEnabled,
-  ]);
+  }, [isReady, isMasterEnabled, isEnabled]);
 
   useEffect(() => {
     const handleKeydown = async (e: KeyboardEvent) => {

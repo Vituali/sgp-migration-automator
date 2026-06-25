@@ -11,8 +11,9 @@ export const SELECTORS = {
     btnAlterLogin: 'a[href*="/login/change/"].button.rosy',
     btnEditOnu:
       '#detalhes a[href*="/admin/network/onu/"][href*="/edit/"].button.rosy, a[href*="/admin/network/onu/"][href*="/edit/"].button.rosy',
-    contractLink: 'table.contrato a[href*="/admin/servicos/internet/"]',
-    serviceStatus: ".ss_bold2, .status_servico, #id_status_servico",
+    contractLink:
+      'table.tablelistclientecontratocentralacesso a[href*="/admin/servicos/internet/"]',
+    serviceStatus: '#box span[style*="float: right"] .tbold, .badge.badge_3',
   },
 
   // SGP ORIGEM (.35) — Tela: /admin/network/onu/<ID>/edit/

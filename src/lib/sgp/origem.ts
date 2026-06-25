@@ -81,7 +81,8 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
     data.clienteIdOrigem = clienteIdOrigem;
   }
 
-  const allLabels = $$("td, span, b, label, div");
+  const boxEl = document.querySelector("#box");
+  const allLabels = boxEl ? $$("td, label", boxEl) : $$("td, label");
   const nameLabel = allLabels.find((el) => {
     const text = el.textContent || "";
     return (
@@ -97,6 +98,27 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
       const match = fullText.match(/Nome\/Razão\s*Social\s*:\s*([^|]+)/i);
       if (match && match[1]) {
         data.nomeCliente = cleanName(match[1]);
+      }
+    }
+  }
+
+  if (!data.nomeCliente || !data.documentoCliente) {
+    const boxHeader = document.querySelector("#box.box-header");
+    if (boxHeader) {
+      const boxText = boxHeader.textContent || "";
+      if (!data.nomeCliente) {
+        const match = boxText.match(/Nome\/Razão\s*Social\s*:\s*([^\n\r]+)/i);
+        if (match && match[1]) {
+          const cleaned = cleanName(match[1]);
+          if (cleaned && cleaned.length > 3) data.nomeCliente = cleaned;
+        }
+      }
+      if (!data.documentoCliente) {
+        const docMatch = boxText.match(/CPF\/CNPJ\s*:\s*([^\n\r]+)/i);
+        if (docMatch && docMatch[1]) {
+          const cleaned = docMatch[1].trim();
+          if (cleaned.length > 5) data.documentoCliente = cleaned;
+        }
       }
     }
   }
@@ -126,27 +148,6 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
       }
     }
   }
-  if (!data.nomeCliente) {
-    const selectors_list = [
-      ".box-title",
-      "h1.page-header",
-      ".nome_cliente b",
-      "#id_cliente_descr",
-      ".breadcrumb-item.active",
-    ];
-
-    for (const sel of selectors_list) {
-      const el = $(sel);
-      if (el) {
-        const cleaned = cleanName(el.innerText);
-        if (cleaned && cleaned.length > 3) {
-          data.nomeCliente = cleaned;
-          break;
-        }
-      }
-    }
-  }
-
   const documentoLabel = allLabels.find((el) => {
     const text = el.textContent || "";
     return (
@@ -174,7 +175,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
     }
   }
 
-  const allCells = $$("td, span, b");
+  const allCells = boxEl ? $$("td", boxEl) : $$("td");
   const addrCell = allCells.find((el) => el.textContent?.includes("Addr:"));
   if (addrCell) {
     const parent = addrCell.closest("tr") || addrCell.parentElement;

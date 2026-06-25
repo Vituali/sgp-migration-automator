@@ -1,4 +1,8 @@
-export { getServiceIssue, isOfflineElement } from "./serviceStatus";
+export {
+  getServiceIssue,
+  isOfflineElement,
+  skipServiceContract,
+} from "./serviceStatus";
 export { getTextDeep } from "./textUtils";
 export { findContractLink } from "./contractLink";
 export { isCorrectTab } from "./tabValidator";

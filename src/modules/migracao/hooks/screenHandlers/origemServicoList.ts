@@ -1,4 +1,8 @@
-import { $$, getServiceIssue } from "../../../../lib/domHelpers";
+import {
+  $$,
+  getServiceIssue,
+  skipServiceContract,
+} from "../../../../lib/domHelpers";
 import { toast } from "../../../../lib/toast";
 import { getFlag, setFlag } from "../../../../lib/sessionFlags";
 import type { ScreenHandler } from "./types";
@@ -23,8 +27,11 @@ export const handleOrigemServicoList: ScreenHandler = async (ctx) => {
   ) {
     const urlParams = new URLSearchParams(window.location.search);
     const shouldAutoEnter = urlParams.get("ext_auto_enter") === "true";
-    const searchId =
-      urlParams.get("id") || urlParams.get("contrato") || data.searchContractId;
+    const searchId: string | null =
+      urlParams.get("id") ||
+      urlParams.get("contrato") ||
+      data.searchContractId ||
+      null;
 
     if (shouldAutoEnter || searchId) {
       const links = $$('a[href*="/admin/servicos/internet/"]');
@@ -37,40 +44,27 @@ export const handleOrigemServicoList: ScreenHandler = async (ctx) => {
         const row = targetLink.closest("tr");
 
         const serviceIssue = getServiceIssue(row);
-        const stepsCount = (data.completedSteps || []).length;
 
-        if (serviceIssue && data.status === "idle" && stepsCount === 0) {
+        if (
+          serviceIssue &&
+          data.status === "idle" &&
+          (data.completedSteps || []).length === 0
+        ) {
           if (!getFlag("offlineWarnedList")) {
+            setFlag("offlineWarnedList", true);
             const isMigrated = serviceIssue === "migrated";
             console.log(
-              `[Sidebar] Cliente único encontrado na lista, mas está ${serviceIssue.toUpperCase()}. Ignorando auto-enter.`
+              `[Sidebar] Único resultado, mas ${isMigrated ? "migrado" : "offline"}. Ignorando.`
             );
-            setFlag("offlineWarnedList", true);
-            const statusStr = isMigrated
-              ? "já migrado (skipado)"
-              : "offline (skipado)";
-            if (searchId) await updateQueueStatus(searchId, statusStr);
-
-            if (
-              autoSkipOfflineAndMigrated &&
-              isFullyAutomatic &&
-              queue &&
-              queueIndex < queue.length - 1
-            ) {
-              toast.info(
-                isMigrated
-                  ? "Pulando cliente já migrado..."
-                  : "Pulando cliente offline na fila...",
-                2000
-              );
-              setTimeout(handleNextInQueue, 1500);
-            } else {
-              toast.warning(
-                isMigrated
-                  ? "Cliente único encontrado, mas já está MIGRADO."
-                  : "Cliente único encontrado, mas está OFFLINE."
-              );
-            }
+            toast.warning(isMigrated ? "Já MIGRADO." : "OFFLINE.");
+            await skipServiceContract(serviceIssue, {
+              searchId,
+              autoSkip: autoSkipOfflineAndMigrated,
+              isFullAuto: isFullyAutomatic,
+              hasNext: !!(queue && queueIndex < queue.length - 1),
+              updateQueueStatus,
+              handleNextInQueue,
+            });
           }
         } else {
           console.log(
@@ -86,37 +80,27 @@ export const handleOrigemServicoList: ScreenHandler = async (ctx) => {
         if (exactMatch) {
           const row = exactMatch.closest("tr");
           const serviceIssue = getServiceIssue(row);
-          const stepsCount = (data.completedSteps || []).length;
 
-          if (serviceIssue && data.status === "idle" && stepsCount === 0) {
+          if (
+            serviceIssue &&
+            data.status === "idle" &&
+            (data.completedSteps || []).length === 0
+          ) {
             if (!getFlag("offlineWarnedList")) {
-              const isMigrated = serviceIssue === "migrated";
               setFlag("offlineWarnedList", true);
-              const statusStr = isMigrated
-                ? "já migrado (skipado)"
-                : "offline (skipado)";
-              if (searchId) await updateQueueStatus(searchId, statusStr);
-
-              if (
-                autoSkipOfflineAndMigrated &&
-                isFullyAutomatic &&
-                queue &&
-                queueIndex < queue.length - 1
-              ) {
-                toast.info(
-                  isMigrated
-                    ? "Pulando cliente já migrado..."
-                    : "Pulando cliente offline na fila...",
-                  2000
-                );
-                setTimeout(handleNextInQueue, 1500);
-              } else {
-                toast.warning(
-                  isMigrated
-                    ? "Contrato encontrado, mas já está MIGRADO."
-                    : "Contrato encontrado, mas está OFFLINE."
-                );
-              }
+              const isMigrated = serviceIssue === "migrated";
+              console.log(
+                `[Sidebar] Match exato, mas ${isMigrated ? "migrado" : "offline"}. Ignorando.`
+              );
+              toast.warning(isMigrated ? "Já MIGRADO." : "OFFLINE.");
+              await skipServiceContract(serviceIssue, {
+                searchId,
+                autoSkip: autoSkipOfflineAndMigrated,
+                isFullAuto: isFullyAutomatic,
+                hasNext: !!(queue && queueIndex < queue.length - 1),
+                updateQueueStatus,
+                handleNextInQueue,
+              });
             }
           } else {
             console.log("[Sidebar] Resultado exato encontrado. Entrando...");

@@ -264,12 +264,17 @@ export const MigrationContainer: React.FC<MigrationContainerProps> = ({
       let search = "";
       const rawDoc = (data.documentoCliente || "").trim();
       const rawLogin = (data.loginOriginal || data.loginAlterado || "").trim();
-      const doc = extractDocument(rawDoc);
+      const loginClean = rawLogin.split(/\s+/)[0].replace(/[:]/g, "");
 
-      if (doc) search = doc;
-      else if (rawDoc && rawDoc.length > 5 && !rawDoc.includes(" "))
-        search = cleanDocument(rawDoc);
-      else search = rawLogin.split(/\s+/)[0].replace(/[:]/g, "");
+      if (loginClean) search = loginClean;
+      else {
+        const doc = extractDocument(rawDoc);
+        search =
+          doc ||
+          (rawDoc && rawDoc.length > 5 && !rawDoc.includes(" ")
+            ? cleanDocument(rawDoc)
+            : "");
+      }
 
       if (search) {
         try {

@@ -83,12 +83,17 @@ export const handleTl1Terminal: ScreenHandler = async (ctx) => {
       (data.completedSteps || []).includes("auth_onu") &&
       !(data.completedSteps || []).includes("tl1")
     ) {
+      if (getFlag("navigatingToTl1")) {
+        return;
+      }
+
       // Estratégia 1: extrair ID da ONU da URL direta (/network/onu/<ID>/detail/)
       const onuMatch = window.location.pathname.match(
         /\/admin\/network\/onu\/(\d+)\//
       );
 
       if (onuMatch?.[1]) {
+        setFlag("navigatingToTl1", true);
         console.log(
           "[Sidebar] Navegando para o terminal TL1 após provisionamento..."
         );
@@ -107,6 +112,7 @@ export const handleTl1Terminal: ScreenHandler = async (ctx) => {
           ?.match(/\/admin\/network\/onu\/(\d+)\//);
 
         if (tl1HrefMatch?.[1]) {
+          setFlag("navigatingToTl1", true);
           console.log(
             "[Sidebar] Navegando para o terminal TL1 via link DOM (aba FTTx)..."
           );
@@ -115,6 +121,7 @@ export const handleTl1Terminal: ScreenHandler = async (ctx) => {
         }
 
         // Estratégia 3: clicar no link diretamente se o href já for absoluto
+        setFlag("navigatingToTl1", true);
         console.log(
           "[Sidebar] Clicando no botão TL1 encontrado no DOM (aba FTTx)..."
         );

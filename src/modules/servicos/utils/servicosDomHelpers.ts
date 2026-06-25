@@ -122,7 +122,7 @@ export const findAllContractIds = (): string[] => {
 
   const cells = Array.from(
     doc.querySelectorAll(
-      "table.contrato tbody tr td:first-child, table.contrato tbody tr td.sorting_1"
+      "table.tablelistclientecontratocentralacesso tbody tr td:first-child, table.tablelistclientecontratocentralacesso tbody tr td.sorting_1"
     )
   );
   cells.forEach((cell) => {

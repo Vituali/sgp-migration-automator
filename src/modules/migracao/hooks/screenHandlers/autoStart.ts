@@ -1,6 +1,10 @@
 import { storage } from "../../../../lib/storage";
 import { toast } from "../../../../lib/toast";
-import { $, getServiceIssue } from "../../../../lib/domHelpers";
+import {
+  $,
+  getServiceIssue,
+  skipServiceContract,
+} from "../../../../lib/domHelpers";
 import { SELECTORS } from "../../../../lib/selectors";
 import { setFlag, getFlag } from "../../../../lib/sessionFlags";
 import type { ScreenHandler } from "./types";
@@ -13,6 +17,7 @@ export const handleAutoStart: ScreenHandler = async (ctx) => {
     setStartMigrationCountdown,
     isProcessing,
     autoSkipOfflineAndMigrated,
+    isFullyAutomatic,
     disableAutoStartTimer,
     queue,
     queueIndex,
@@ -82,44 +87,32 @@ export const handleAutoStart: ScreenHandler = async (ctx) => {
   }
 
   const serviceIssue = getServiceIssue(document);
-  const stepsCount = (data.completedSteps || []).length;
 
   setIsOffline(serviceIssue === "offline");
   setIsMigrated(serviceIssue === "migrated");
 
-  if (serviceIssue && data.status === "idle" && stepsCount === 0) {
-    const isMigrated = serviceIssue === "migrated";
+  if (
+    serviceIssue &&
+    data.status === "idle" &&
+    (data.completedSteps || []).length === 0
+  ) {
     if (!getFlag("serviceIssueWarned")) {
-      console.log(
-        `[Sidebar] Problema detectado: ${serviceIssue}. Cancelando automação automática.`
-      );
       setFlag("serviceIssueWarned", true);
-
-      const errorMsg = isMigrated ? "Cliente JÁ MIGRADO!" : "Cliente OFFLINE!";
-      const statusStr = isMigrated
-        ? "já migrado (skipado)"
-        : "offline (skipado)";
-
-      toast.error(errorMsg, 10000);
-
+      const isMigrated = serviceIssue === "migrated";
+      console.log(`[Sidebar] ${isMigrated ? "Migrado" : "Offline"} detectado.`);
+      toast.error(
+        isMigrated ? "Cliente JÁ MIGRADO!" : "Cliente OFFLINE!",
+        10000
+      );
       const searchId = await getMyQueueId();
-      if (
-        queue &&
-        queue.length > 0 &&
-        queueIndex < queue.length - 1 &&
-        autoSkipOfflineAndMigrated
-      ) {
-        if (searchId) updateQueueStatus(searchId, statusStr);
-        toast.info(
-          isMigrated
-            ? "Pulando cliente já migrado..."
-            : "Pulando cliente offline na fila...",
-          3000
-        );
-        setTimeout(() => handleNextInQueue(), 2500);
-      } else if (searchId) {
-        await updateQueueStatus(searchId, statusStr);
-      }
+      await skipServiceContract(serviceIssue, {
+        searchId,
+        autoSkip: autoSkipOfflineAndMigrated,
+        isFullAuto: isFullyAutomatic,
+        hasNext: !!(queue && queueIndex < queue.length - 1),
+        updateQueueStatus,
+        handleNextInQueue,
+      });
     }
     return;
   }

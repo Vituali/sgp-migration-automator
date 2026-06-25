@@ -52,7 +52,7 @@ const Sidebar: React.FC = () => {
         if (!cachedTabId.current)
           cachedTabId.current = await storage.getCurrentTabId();
         const saved = await storage.getMigrationData();
-        const updated = { ...(saved || data), ...newData };
+        const updated = { ...(saved || INITIAL_MIGRATION_DATA), ...newData };
         if (
           newData.completedSteps &&
           newData.completedSteps.length > (saved?.completedSteps || []).length
