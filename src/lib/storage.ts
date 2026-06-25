@@ -1,5 +1,6 @@
 import type { MigrationData } from "../types/migration";
 import type { ServicosData } from "../types/servicos";
+import type { BackgroundRequest, BackgroundResponse } from "../types/messages";
 import {
   MigrationDataSchema,
   ServicosDataSchema,
@@ -347,17 +348,20 @@ async function getCurrentTabId(): Promise<number | null> {
 
   return new Promise((resolve) => {
     try {
-      chrome.runtime.sendMessage({ type: "GET_TAB_ID" }, (response) => {
-        if (chrome.runtime.lastError) {
-          resolve(null);
-          return;
+      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
+        { type: "GET_TAB_ID" },
+        (response) => {
+          if (chrome.runtime.lastError) {
+            resolve(null);
+            return;
+          }
+          const tabId = response && "tabId" in response ? response.tabId : null;
+          if (tabId !== null) {
+            cachedTabId = tabId;
+          }
+          resolve(tabId);
         }
-        const tabId = response?.tabId ?? null;
-        if (tabId !== null) {
-          cachedTabId = tabId;
-        }
-        resolve(tabId);
-      });
+      );
     } catch {
       resolve(null);
     }

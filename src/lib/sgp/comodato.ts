@@ -1,3 +1,7 @@
+import type {
+  BackgroundRequest,
+  BackgroundResponse,
+} from "../../types/messages";
 export async function checkExistingComodatos(
   clientIdDestino: string,
   baseUrlDestino: string
@@ -18,33 +22,45 @@ export async function checkExistingComodatos(
       `[SGP] Verificando comodatos existentes para o cliente ${clientIdDestino} em: ${url}`
     );
 
-    const result = await new Promise<{
-      success: boolean;
-      data?: string;
-      error?: string;
-    }>((resolve) => {
-      chrome.runtime.sendMessage({ type: "FETCH_TEXT", url }, (response) => {
-        resolve(response);
-      });
-    });
+    const result = await new Promise<BackgroundResponse | undefined>(
+      (resolve) => {
+        chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
+          { type: "FETCH_TEXT", url },
+          (response) => {
+            resolve(response);
+          }
+        );
+      }
+    );
 
-    if (!result || !result.success || !result.data) {
+    if (
+      !result ||
+      !("success" in result) ||
+      !result.success ||
+      !("data" in result) ||
+      !result.data
+    ) {
       return {
         success: false,
-        error: result?.error || "Sem resposta do background script",
+        error:
+          result && typeof result === "object" && "error" in result
+            ? String(result.error)
+            : "Sem resposta do background script",
       };
     }
 
+    const dataStr = result.data as string;
     if (
-      result.data.includes('name="username"') ||
-      result.data.includes("/admin/login") ||
-      result.data.includes('id="id_username"')
+      dataStr &&
+      (dataStr.includes('name="username"') ||
+        dataStr.includes("/admin/login") ||
+        dataStr.includes('id="id_username"'))
     ) {
       return { success: false, error: "Usuário deslogado no .53" };
     }
 
     const parser = new DOMParser();
-    const doc = parser.parseFromString(result.data, "text/html");
+    const doc = parser.parseFromString(dataStr, "text/html");
 
     if (
       !doc.body ||

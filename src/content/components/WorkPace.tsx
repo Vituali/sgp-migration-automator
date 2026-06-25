@@ -1,4 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
+import type {
+  BackgroundRequest,
+  BackgroundResponse,
+} from "../../types/messages";
 import { storage, type WorkSettings } from "../../lib/storage";
 
 interface WorkPaceProps {
@@ -145,15 +149,18 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
 
     // Monitor de Abas: Atualiza a cada 10 segundos
     const tabMonitorInterval = setInterval(() => {
-      chrome.runtime.sendMessage({ type: "COUNT_ACTIVE_TABS" }, (response) => {
-        if (response) {
-          setMetrics((prev) => ({
-            ...prev,
-            activeTabs: response.count,
-            totalTabs: response.totalTabs,
-          }));
+      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
+        { type: "COUNT_ACTIVE_TABS" },
+        (response) => {
+          if (response && "count" in response) {
+            setMetrics((prev) => ({
+              ...prev,
+              activeTabs: response.count,
+              totalTabs: response.totalTabs,
+            }));
+          }
         }
-      });
+      );
     }, 10000);
 
     return () => {

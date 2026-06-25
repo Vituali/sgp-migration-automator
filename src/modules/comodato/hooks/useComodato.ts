@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { storage, type UiSettings } from "../../../lib/storage";
 import { toast } from "../../../lib/toast";
+import type {
+  BackgroundRequest,
+  BackgroundResponse,
+} from "../../../types/messages";
 import { sgp } from "../../../lib/sgp";
 import { setFlag, getFlag } from "../../../lib/sessionFlags";
 import {
@@ -1078,7 +1082,9 @@ export const useComodato = (
       if (!isOrigem) {
         toast.info("Fechando página em instantes...");
         setTimeout(() => {
-          chrome.runtime.sendMessage({ type: "CLOSE_TAB" });
+          chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({
+            type: "CLOSE_TAB",
+          });
         }, 1000);
         // Limpar dados .35 só depois, já que a aba .53 vai fechar
         await storage.clearMigrationData();
@@ -1433,7 +1439,7 @@ export const useComodato = (
       );
       toast.success(`Redirecionando via ID do cliente ${targetClientId}`);
       const urlDestino = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${targetClientId}`;
-      chrome.runtime.sendMessage({
+      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({
         type: "OPEN_TAB",
         url: urlDestino,
         active: true,
@@ -1444,7 +1450,7 @@ export const useComodato = (
 
     toast.info("Abrindo busca direta no .53...");
     const urlFallback = `${baseUrlDestino}/admin/cliente/list/?cpf=${search}&botao_consulta=Consultar`;
-    chrome.runtime.sendMessage({
+    chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({
       type: "OPEN_TAB",
       url: urlFallback,
       active: true,

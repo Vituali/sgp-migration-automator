@@ -1,4 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
+import type {
+  BackgroundRequest,
+  BackgroundResponse,
+} from "../../types/messages";
 import {
   storage,
   type MigrationStats,
@@ -181,7 +185,9 @@ export const MigrationContainer: React.FC<MigrationContainerProps> = ({
 
       if (shouldClose) {
         setTimeout(() => {
-          chrome.runtime.sendMessage({ type: "CLOSE_TAB" });
+          chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({
+            type: "CLOSE_TAB",
+          });
         }, 1500);
       }
     },

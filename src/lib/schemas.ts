@@ -159,7 +159,26 @@ export const UiSettingsSchema = z
       .optional()
       .catch("default"),
   })
-  .passthrough();
+  .passthrough()
+  .catch({
+    isStepsVisible: false,
+    isStatusVisible: false,
+    opacity: 0.95,
+    isEnabled: true,
+    isMasterEnabled: true,
+    isFullyAutomatic: false,
+    isDeveloperMode: false,
+    isSimulationMode: false,
+    showDataPreview: true,
+    disableOltAltoAlert: false,
+    showWorkPace: false,
+    disableAutoStartTimer: false,
+    autoNextInQueue: false,
+    autoConfirm: false,
+    autoSkipOfflineAndMigrated: true,
+    currentMode: "menu" as const,
+    comodatoOption: null,
+  });
 
 // =========================================================================
 // 📦 MigrationStats
@@ -169,7 +188,8 @@ export const MigrationStatsSchema = z
     totalSeconds: z.number().catch(0),
     count: z.number().catch(0),
   })
-  .passthrough();
+  .passthrough()
+  .catch({ totalSeconds: 0, count: 0 });
 
 // =========================================================================
 // 📦 MigrationHistoryItem
@@ -194,7 +214,15 @@ export const WorkSettingsSchema = z
     dailyGoal: z.number().catch(100),
     isLunchTaken: z.boolean().catch(false),
   })
-  .passthrough();
+  .passthrough()
+  .catch({
+    startTime: "08:00",
+    endTime: "18:00",
+    lunchStart: "12:00",
+    lunchEnd: "13:00",
+    dailyGoal: 100,
+    isLunchTaken: false,
+  });
 
 // =========================================================================
 // 📦 GlobalQueue

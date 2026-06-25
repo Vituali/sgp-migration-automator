@@ -1,5 +1,9 @@
 import { select2SetValue } from "../select2";
 import { ORIGEM } from "../constants";
+import type {
+  BackgroundRequest,
+  BackgroundResponse,
+} from "../../types/messages";
 
 export function autoSearchLogin(login: string) {
   sessionStorage.setItem("sgp_search_in_progress", "true");
@@ -120,29 +124,27 @@ export async function findClientViaAutocomplete(
     );
     const url = `${baseUrl}/public/autocomplete/ClienteAutocomplete?term=${encodeURIComponent(term)}`;
 
-    const result = await new Promise<{
-      success: boolean;
-      data?: Array<{
-        id?: string | number;
-        value?: string | number;
-        label?: string;
-      }>;
-      error?: string;
-    }>((resolve) => {
-      chrome.runtime.sendMessage(
-        { type: "FETCH_AUTOCOMPLETE", url },
-        (response) => {
-          resolve(response);
-        }
-      );
-    });
+    const result = await new Promise<BackgroundResponse | undefined>(
+      (resolve) => {
+        chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
+          { type: "FETCH_AUTOCOMPLETE", url },
+          (response) => {
+            resolve(response);
+          }
+        );
+      }
+    );
 
-    if (!result || !result.success) {
-      console.warn(`[SGP] Falha no fetch via background: ${result?.error}`);
+    if (!result || !("success" in result) || !result.success) {
+      console.warn(
+        `[SGP] Falha no fetch via background: ${
+          result && "error" in result ? result.error : "unknown error"
+        }`
+      );
       return null;
     }
 
-    const data = result.data;
+    const data = "data" in result ? result.data : undefined;
     if (Array.isArray(data) && data.length > 0) {
       const isNumericSearch = /^\d+$/.test(term);
       if (isNumericSearch && term.length >= 11) {

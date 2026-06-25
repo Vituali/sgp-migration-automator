@@ -5,6 +5,7 @@ import React, {
   useRef,
   useMemo,
 } from "react";
+import type { BackgroundRequest, BackgroundResponse } from "../types/messages";
 import { detectScreen } from "../lib/detect";
 import { storage, type WorkMode, type UiSettings } from "../lib/storage";
 import { sgp } from "../lib/sgp";
@@ -128,9 +129,13 @@ const Sidebar: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    chrome.runtime.sendMessage({ type: "GET_TAB_ID" }, (response) => {
-      if (response?.tabId) cachedTabId.current = response.tabId;
-    });
+    chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
+      { type: "GET_TAB_ID" },
+      (response) => {
+        if (response && "tabId" in response && response.tabId)
+          cachedTabId.current = response.tabId;
+      }
+    );
 
     async function init() {
       const saved = await storage.getMigrationData();

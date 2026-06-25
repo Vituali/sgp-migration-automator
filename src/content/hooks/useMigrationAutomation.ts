@@ -1,4 +1,8 @@
 import { useState, useCallback } from "react";
+import type {
+  BackgroundRequest,
+  BackgroundResponse,
+} from "../../types/messages";
 import { DESTINO } from "../../lib/constants";
 import { storage } from "../../lib/storage";
 import { sgp, clickOrSimulate } from "../../lib/sgp";
@@ -469,7 +473,7 @@ export function useMigrationAutomation({
         }
       }
 
-      chrome.runtime.sendMessage({
+      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({
         type: "OPEN_TAB",
         url: urlDestino,
         active,

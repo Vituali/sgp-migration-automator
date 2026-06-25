@@ -83,9 +83,11 @@ export const handleTl1Terminal: ScreenHandler = async (ctx) => {
       (data.completedSteps || []).includes("auth_onu") &&
       !(data.completedSteps || []).includes("tl1")
     ) {
+      // Estratégia 1: extrair ID da ONU da URL direta (/network/onu/<ID>/detail/)
       const onuMatch = window.location.pathname.match(
         /\/admin\/network\/onu\/(\d+)\//
       );
+
       if (onuMatch?.[1]) {
         console.log(
           "[Sidebar] Navegando para o terminal TL1 após provisionamento..."
@@ -93,6 +95,38 @@ export const handleTl1Terminal: ScreenHandler = async (ctx) => {
         window.location.href = `${DESTINO}/admin/network/onu/${onuMatch[1]}/tl1/cmd/`;
         return;
       }
+
+      // Estratégia 2: extrair ID do link TL1 presente no DOM da aba FTTx
+      const tl1LinkEl = document.querySelector(
+        'a[href*="/tl1/cmd/"]'
+      ) as HTMLAnchorElement | null;
+
+      if (tl1LinkEl) {
+        const tl1HrefMatch = tl1LinkEl
+          .getAttribute("href")
+          ?.match(/\/admin\/network\/onu\/(\d+)\//);
+
+        if (tl1HrefMatch?.[1]) {
+          console.log(
+            "[Sidebar] Navegando para o terminal TL1 via link DOM (aba FTTx)..."
+          );
+          window.location.href = `${DESTINO}/admin/network/onu/${tl1HrefMatch[1]}/tl1/cmd/`;
+          return;
+        }
+
+        // Estratégia 3: clicar no link diretamente se o href já for absoluto
+        console.log(
+          "[Sidebar] Clicando no botão TL1 encontrado no DOM (aba FTTx)..."
+        );
+        tl1LinkEl.setAttribute("target", "_self");
+        tl1LinkEl.click();
+        return;
+      }
+
+      console.warn(
+        "[Sidebar] Não foi possível encontrar o ID da ONU para navegar ao TL1. URL:",
+        window.location.href
+      );
     }
 
     // Auto-refresh da tela FTTx enquanto aguarda potência

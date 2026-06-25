@@ -1,5 +1,9 @@
 import { useState, useEffect } from "react";
 import { DESTINO } from "../../../lib/constants";
+import type {
+  BackgroundRequest,
+  BackgroundResponse,
+} from "../../../types/messages";
 import { storage } from "../../../lib/storage";
 import { toast } from "../../../lib/toast";
 import { detectScreen } from "../../../lib/detect";
@@ -48,14 +52,19 @@ export const useServicos = () => {
     ) => {
       if (areaName !== "local" || !isMounted) return;
 
-      chrome.runtime.sendMessage({ type: "GET_TAB_ID" }, (response) => {
-        const key = `sgp_servicos_${response?.tabId}`;
-        if (changes[key]) {
-          setData(
-            (changes[key].newValue as ServicosData) || INITIAL_SERVICOS_DATA
-          );
+      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
+        { type: "GET_TAB_ID" },
+        (response) => {
+          const key = `sgp_servicos_${
+            response && "tabId" in response ? response.tabId : null
+          }`;
+          if (changes[key]) {
+            setData(
+              (changes[key].newValue as ServicosData) || INITIAL_SERVICOS_DATA
+            );
+          }
         }
-      });
+      );
     };
 
     chrome.storage.onChanged.addListener(handleStorageChange);
