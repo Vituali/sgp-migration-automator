@@ -1,5 +1,5 @@
-import React from "react";
-
+import type React from "react";
+import { Icon } from "../../../lib/Icon";
 import type { MigrationData } from "../../../types/migration";
 
 interface CollectedClientCardProps {
@@ -20,42 +20,18 @@ export const CollectedClientCard: React.FC<CollectedClientCardProps> = ({
   }
 
   return (
-    <div
-      style={{
-        marginTop: "0px",
-        marginBottom: "16px",
-        padding: "12px",
-        background: "rgba(166, 227, 161, 0.1)",
-        borderRadius: "8px",
-        border: "1px solid rgba(166, 227, 161, 0.3)",
-      }}
-    >
-      <h4
-        style={{
-          margin: "0 0 10px 0",
-          fontSize: "0.85rem",
-          color: "#a6e3a1",
-          display: "flex",
-          alignItems: "center",
-          gap: "6px",
-        }}
-      >
-        👤 Cliente Coletado (.35)
+    <div className="sgp-collected-client-card">
+      <h4>
+        <Icon name="👤" size={14} /> Cliente Coletado (.35)
       </h4>
-      <div
-        style={{
-          fontSize: "0.8rem",
-          color: "var(--sgp-text-muted)",
-          lineHeight: "1.4",
-        }}
-      >
-        <div style={{ marginBottom: "4px" }}>
+      <div className="sgp-collected-client-body">
+        <div className="sgp-mb-4">
           <b style={{ color: "#fff" }}>Nome:</b>{" "}
           {collectedData.nomeCliente || "---"}
         </div>
         <div>
           <b style={{ color: "#fff" }}>Contrato Origem:</b>{" "}
-          <span style={{ color: "#a6e3a1" }}>
+          <span className="sgp-text-success">
             {collectedData.searchContractId ||
               collectedData.contratoIdOrigem ||
               collectedData.contratoInfoOrigem?.id ||

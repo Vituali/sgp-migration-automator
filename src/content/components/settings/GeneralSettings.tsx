@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "../../../lib/Icon";
 import { storage } from "../../../lib/storage";
 
 interface GeneralSettingsProps {
@@ -19,57 +20,27 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
 
   return (
     <>
-      <div className="setting-group" style={{ marginBottom: "8px" }}>
+      <div className="setting-group sgp-mb-8">
         <div
           onClick={() => setExpandedGeral((p) => !p)}
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            cursor: "pointer",
-            padding: "8px 10px",
-            background: "rgba(255, 255, 255, 0.02)",
-            border: "1px solid rgba(255, 255, 255, 0.05)",
-            borderRadius: "6px",
-            marginBottom: "6px",
-            userSelect: "none",
-            transition: "background 0.2s",
-          }}
-          className="sgp-glass-card-hover"
+          className="sgp-settings-collapsible-header"
         >
-          <span
-            className="setting-label"
-            style={{
-              fontSize: "0.7rem",
-              margin: 0,
-              color: "rgba(255, 255, 255, 0.8)",
-              fontWeight: "bold",
-            }}
-          >
-            ⚙️ Geral
+          <span className="sgp-settings-label-small">
+            <Icon name="⚙️" size={14} /> Geral
           </span>
           <span
-            style={{
-              fontSize: "0.65rem",
-              color: "var(--sgp-text-muted)",
-              transform: expandedGeral ? "rotate(180deg)" : "none",
-              transition: "transform 0.2s ease",
-            }}
+            className={`sgp-settings-collapsible-arrow${expandedGeral ? " expanded" : ""}`}
           >
-            ▼
+            <Icon name="▼" size={10} />
           </span>
         </div>
         {expandedGeral && (
-          <div
-            className="setting-control popup-settings-list animate-fade"
-            style={{ padding: "10px", marginTop: "4px", marginBottom: "8px" }}
-          >
+          <div className="setting-control popup-settings-list animate-fade sgp-settings-content">
             <div className="popup-settings-row">
               <div className="popup-settings-info-col">
                 <span
-                  className="popup-title-text"
+                  className="popup-title-text sgp-settings-title-sm"
                   style={{
-                    fontSize: "0.8rem",
                     color: isSimulationMode
                       ? "var(--sgp-warning)"
                       : "var(--sgp-text-bold)",
@@ -78,10 +49,7 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
                 >
                   Modo Simulação (SAFE)
                 </span>
-                <span
-                  className="popup-desc-text"
-                  style={{ fontSize: "0.65rem" }}
-                >
+                <span className="popup-desc-text sgp-settings-desc-sm">
                   Bloqueia salvamento no SGP
                 </span>
               </div>
@@ -99,84 +67,28 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
         )}
       </div>
 
-      <div className="setting-group" style={{ marginBottom: "8px" }}>
+      <div className="setting-group sgp-mb-8">
         <div
           onClick={() => setExpandedInterface((p) => !p)}
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            cursor: "pointer",
-            padding: "8px 10px",
-            background: "rgba(255, 255, 255, 0.02)",
-            border: "1px solid rgba(255, 255, 255, 0.05)",
-            borderRadius: "6px",
-            marginBottom: "6px",
-            userSelect: "none",
-            transition: "background 0.2s",
-          }}
-          className="sgp-glass-card-hover"
+          className="sgp-settings-collapsible-header"
         >
-          <span
-            className="setting-label"
-            style={{
-              fontSize: "0.7rem",
-              margin: 0,
-              color: "rgba(255, 255, 255, 0.8)",
-              fontWeight: "bold",
-            }}
-          >
-            🎨 Interface
+          <span className="sgp-settings-label-small">
+            <Icon name="🎨" size={14} /> Interface
           </span>
           <span
-            style={{
-              fontSize: "0.65rem",
-              color: "var(--sgp-text-muted)",
-              transform: expandedInterface ? "rotate(180deg)" : "none",
-              transition: "transform 0.2s ease",
-            }}
+            className={`sgp-settings-collapsible-arrow${expandedInterface ? " expanded" : ""}`}
           >
-            ▼
+            <Icon name="▼" size={10} />
           </span>
         </div>
         {expandedInterface && (
-          <div
-            className="setting-control popup-settings-list animate-fade"
-            style={{ padding: "10px", marginTop: "4px", marginBottom: "8px" }}
-          >
-            <div
-              className="popup-settings-row"
-              style={{
-                flexDirection: "column",
-                alignItems: "stretch",
-                gap: "6px",
-                padding: "8px",
-              }}
-            >
-              <div
-                className="popup-settings-info-col"
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <span
-                  className="popup-title-text"
-                  style={{
-                    fontSize: "0.75rem",
-                    fontWeight: "bold",
-                  }}
-                >
+          <div className="setting-control popup-settings-list animate-fade sgp-settings-content">
+            <div className="sgp-flex-col-gap-6 sgp-p-8">
+              <div className="sgp-flex-row">
+                <span className="popup-title-text sgp-text-bold sgp-text-sm">
                   Largura da Sidebar
                 </span>
-                <span
-                  style={{
-                    color: "var(--sgp-accent)",
-                    fontWeight: "bold",
-                    fontSize: "0.75rem",
-                  }}
-                >
+                <span className="sgp-text-accent sgp-text-bold sgp-text-sm">
                   {sidebarWidth === "compact"
                     ? "300px"
                     : sidebarWidth === "expanded"
@@ -206,17 +118,9 @@ export const GeneralSettings: React.FC<GeneralSettingsProps> = ({
                   setSidebarWidth(map[idx]);
                   await storage.setUiSettings({ sidebarWidth: map[idx] });
                 }}
-                style={{ width: "100%", margin: "2px 0" }}
+                className="sgp-w-full"
               />
-              <div
-                className="setting-info"
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "0.6rem",
-                  color: "var(--sgp-text-muted)",
-                }}
-              >
+              <div className="setting-info sgp-text-xxs">
                 <span>300px</span>
                 <span>350px</span>
                 <span>400px</span>

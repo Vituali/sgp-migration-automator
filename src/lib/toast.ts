@@ -28,10 +28,10 @@ const styles = `
   border-left: 5px solid rgba(0,0,0,0.1);
   display: block;
 }
-#sgp-toast-container > div.sgp-toast-error { background: #ff3b30; }
-#sgp-toast-container > div.sgp-toast-success { background: #34c759; }
-#sgp-toast-container > div.sgp-toast-warning { background: #ff9500; }
-#sgp-toast-container > div.sgp-toast-info { background: #007aff; }
+#sgp-toast-container > div.sgp-toast-error { background: #ef4444; }
+#sgp-toast-container > div.sgp-toast-success { background: #10b981; }
+#sgp-toast-container > div.sgp-toast-warning { background: #f59e0b; }
+#sgp-toast-container > div.sgp-toast-info { background: #0891b2; }
 `;
 
 class ToastManager {

@@ -1,14 +1,15 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { detectScreen } from "../../../lib/detect";
-import { storage, type WorkMode } from "../../../lib/storage";
-import { clickOrSimulate } from "../../../lib/sgp";
-import { toast } from "../../../lib/toast";
-import { SELECTORS } from "../../../lib/selectors";
-import type { MigrationData, StepId } from "../../../types/migration";
+import type React from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMigrationAutomation } from "../../../content/hooks/useMigrationAutomation";
-import { isCorrectTab, $ } from "../../../lib/domHelpers";
-import { setFlag, getFlag, getSessionToken } from "../../../lib/sessionFlags";
 import { DESTINO } from "../../../lib/constants";
+import { detectScreen } from "../../../lib/detect";
+import { $, isCorrectTab } from "../../../lib/domHelpers";
+import { SELECTORS } from "../../../lib/selectors";
+import { getFlag, getSessionToken, setFlag } from "../../../lib/sessionFlags";
+import { clickOrSimulate } from "../../../lib/sgp";
+import { storage, type WorkMode } from "../../../lib/storage";
+import { toast } from "../../../lib/toast";
+import type { MigrationData, StepId } from "../../../types/migration";
 import { dispatchScreenHandlers } from "./screenHandlers";
 
 interface UseMigrationProps {
@@ -263,43 +264,8 @@ export const useMigration = ({
     }
   };
 
-  const ctxRef = useRef({
-    data,
-    updateData,
-    setData,
-    automation,
-    screen: detectScreen(),
-    isEnabled,
-    isMasterEnabled,
-    currentServiceStatus,
-    setCurrentServiceStatus,
-    isLinkedContractDetected,
-    setIsLinkedContractDetected,
-    isFullyAutomatic,
-    autoSkipOfflineAndMigrated,
-    autoNextInQueue,
-    disableAutoStartTimer,
-    autoConfirm,
-    isSimulationMode,
-    skipResetOnu,
-    queue,
-    queueIndex,
-    workMode,
-    initialData,
-    updateQueueStatus,
-    getMyQueueId,
-    handleNextInQueue,
-    handleConfirmGathered,
-    setIsOffline,
-    setIsMigrated,
-    setStartMigrationCountdown,
-    provisionCountdown,
-    setProvisionCountdown,
-    setRefreshCountdown,
-    setHasTerminalError,
-    setHasOpticsData,
-    setIsNavigatingToTl1,
-  });
+  // biome-ignore lint/suspicious/noExplicitAny: ctxRef stores 35+ dynamic hook fields
+  const ctxRef = useRef<any>(null);
   ctxRef.current = {
     data,
     updateData,
@@ -352,7 +318,7 @@ export const useMigration = ({
     const run = async () => {
       let contextValid = true;
       try {
-        contextValid = !!(chrome && chrome.runtime && chrome.runtime.id);
+        contextValid = !!chrome?.runtime?.id;
       } catch {
         contextValid = false;
       }
@@ -448,6 +414,9 @@ export const useMigration = ({
               "Origem concluída! Carregando próximo cliente da fila...",
               3000
             );
+            if (oldSearchId) {
+              await storage.removeBackup(oldSearchId);
+            }
             await storage.clearMigrationData();
             c.setData(c.initialData);
             isProcessing.current = false;
@@ -457,6 +426,9 @@ export const useMigration = ({
               "Pronto! Fila de origem totalmente processada.",
               3000
             );
+            if (oldSearchId) {
+              await storage.removeBackup(oldSearchId);
+            }
             await storage.clearMigrationData();
             c.setData(c.initialData);
             isProcessing.current = false;
@@ -577,12 +549,16 @@ export const useMigration = ({
       attributes: true,
     });
 
-    const heartbeat = setInterval(() => {
-      run();
+    const heartbeat = setInterval(async () => {
+      try {
+        await run();
+      } catch (err) {
+        console.error("[Sidebar] Erro no heartbeat:", err);
+      }
     }, 2000);
 
     return cleanup;
-  }, [isReady, isMasterEnabled, isEnabled]);
+  }, [isReady, isMasterEnabled, isEnabled, isProcessing]);
 
   useEffect(() => {
     const handleKeydown = async (e: KeyboardEvent) => {

@@ -1,17 +1,17 @@
-import { useState, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { DESTINO } from "../../lib/constants";
+import { cleanDocument, extractDocument } from "../../lib/cpfCnpj";
+import { getServiceIssue, skipServiceContract } from "../../lib/domHelpers";
+import { playNotificationSound } from "../../lib/notifications";
+import { SELECTORS } from "../../lib/selectors";
+import { getFlag, getSessionToken, setFlag } from "../../lib/sessionFlags";
+import { clickOrSimulate, sgp } from "../../lib/sgp";
+import { storage } from "../../lib/storage";
+import { toast } from "../../lib/toast";
 import type {
   BackgroundRequest,
   BackgroundResponse,
 } from "../../types/messages";
-import { DESTINO } from "../../lib/constants";
-import { storage } from "../../lib/storage";
-import { sgp, clickOrSimulate } from "../../lib/sgp";
-import { toast } from "../../lib/toast";
-import { SELECTORS } from "../../lib/selectors";
-import { playNotificationSound } from "../../lib/notifications";
-import { getServiceIssue, skipServiceContract } from "../../lib/domHelpers";
-import { setFlag, getFlag, getSessionToken } from "../../lib/sessionFlags";
-import { extractDocument, cleanDocument } from "../../lib/cpfCnpj";
 import type { MigrationData, StepId } from "../../types/migration";
 
 interface UseMigrationAutomationProps {
@@ -49,6 +49,20 @@ export function useMigrationAutomation({
   setIsEnabled,
   lastFinishedUrl,
 }: UseMigrationAutomationProps) {
+  const timeoutRefs = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const trackTimeout = useCallback((id: ReturnType<typeof setTimeout>) => {
+    timeoutRefs.current.add(id);
+  }, []);
+
+  useEffect(() => {
+    const refs = timeoutRefs.current;
+    return () => {
+      for (const id of refs) {
+        clearTimeout(id);
+      }
+      refs.clear();
+    };
+  }, []);
   const [isSearchingOnu, setIsSearchingOnu] = useState(false);
 
   const handleCollectOnu = useCallback(async () => {
@@ -73,11 +87,13 @@ export function useMigrationAutomation({
         window.history.back();
       }
 
-      setTimeout(() => {
-        isProcessing.current = false;
-      }, 5000);
+      trackTimeout(
+        setTimeout(() => {
+          isProcessing.current = false;
+        }, 5000)
+      );
     }
-  }, [data, updateData, isProcessing]);
+  }, [data, updateData, isProcessing, trackTimeout]);
 
   const handleGoToCancel = useCallback(async () => {
     const btn =
@@ -156,10 +172,11 @@ export function useMigrationAutomation({
     const isAlreadyCancelled = (data.completedSteps || []).includes(
       "cancel_contract"
     );
+    const bodyText = document.body.innerText.toLowerCase();
     const hasFidelidadeWarning =
-      document.body.innerText.toLowerCase().includes("fidelidade") ||
-      document.body.innerText.toLowerCase().includes("plano de conta") ||
-      document.body.innerText.toLowerCase().includes("multa");
+      bodyText.includes("fidelidade") ||
+      bodyText.includes("plano de conta") ||
+      bodyText.includes("multa");
 
     if (!isAlreadyCancelled || hasFidelidadeWarning) {
       isProcessing.current = true;
@@ -177,11 +194,13 @@ export function useMigrationAutomation({
 
       await sgp.cancelContract(true);
 
-      setTimeout(() => {
-        isProcessing.current = false;
-      }, 12000);
+      trackTimeout(
+        setTimeout(() => {
+          isProcessing.current = false;
+        }, 12000)
+      );
     }
-  }, [data, updateData, isProcessing]);
+  }, [data, updateData, isProcessing, trackTimeout]);
 
   const handleChangeLogin = useCallback(async () => {
     if (isProcessing.current) return;
@@ -194,7 +213,7 @@ export function useMigrationAutomation({
       isProcessing.current = true;
       console.log("[Sidebar] Iniciando processo de alteração de login...");
 
-      const newLogin = (data.loginOriginal || "cliente") + "1";
+      const newLogin = `${data.loginOriginal || "cliente"}1`;
       const newSteps = Array.from(
         new Set([...(data.completedSteps || []), "change_login"])
       ) as StepId[];
@@ -223,16 +242,18 @@ export function useMigrationAutomation({
         toast.error("Erro ao trocar login automaticamente.");
       }
 
-      setTimeout(() => {
-        if (isProcessing.current) {
-          console.warn(
-            "[Sidebar] Timeout atingido na troca de login. Destravando..."
-          );
-          isProcessing.current = false;
-        }
-      }, 10000);
+      trackTimeout(
+        setTimeout(() => {
+          if (isProcessing.current) {
+            console.warn(
+              "[Sidebar] Timeout atingido na troca de login. Destravando..."
+            );
+            isProcessing.current = false;
+          }
+        }, 10000)
+      );
     }
-  }, [data, updateData, setData, isProcessing]);
+  }, [data, updateData, setData, isProcessing, trackTimeout]);
 
   const handleActivate = useCallback(async () => {
     if (isProcessing.current) return;
@@ -312,7 +333,7 @@ export function useMigrationAutomation({
           queueIndex < queue.length - 1
         ) {
           toast.info("Pulando cliente já migrado...", 3000);
-          setTimeout(handleNextInQueue, 2500);
+          trackTimeout(setTimeout(handleNextInQueue, 2500));
         }
         return;
       }
@@ -424,6 +445,9 @@ export function useMigrationAutomation({
         console.log(
           "[Sidebar] Resetando estado da migração via comando manual..."
         );
+        if (currentData.searchContractId) {
+          await storage.removeBackup(currentData.searchContractId);
+        }
         await storage.clearMigrationData();
         setData(initialData);
         isProcessing.current = false;
@@ -465,64 +489,71 @@ export function useMigrationAutomation({
       });
 
       if (isOrigem && active) {
-        setTimeout(async () => {
-          console.log("[Sidebar] Iniciando limpeza da tela de origem (.35)...");
+        trackTimeout(
+          setTimeout(async () => {
+            console.log(
+              "[Sidebar] Iniciando limpeza da tela de origem (.35)..."
+            );
 
-          document.querySelectorAll("input").forEach((input) => {
-            try {
-              const isSelect2 =
-                input.classList.contains("select2-search__field") ||
-                input.closest(".select2-container");
-              if (
-                !isSelect2 &&
-                ["text", "search", "tel", "number", "email"].includes(
-                  input.type
-                )
-              ) {
-                input.value = "";
-                input.dispatchEvent(new Event("change", { bubbles: true }));
-                input.dispatchEvent(new Event("input", { bubbles: true }));
+            document.querySelectorAll("input").forEach((input) => {
+              try {
+                const isSelect2 =
+                  input.classList.contains("select2-search__field") ||
+                  input.closest(".select2-container");
+                if (
+                  !isSelect2 &&
+                  ["text", "search", "tel", "number", "email"].includes(
+                    input.type
+                  )
+                ) {
+                  input.value = "";
+                  input.dispatchEvent(new Event("change", { bubbles: true }));
+                  input.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+              } catch {
+                /* empty */
               }
-            } catch {
-              /* empty */
+            });
+
+            const oldSearchId = currentData.searchContractId;
+            if (isFullyAutomatic || shouldReset) {
+              if (oldSearchId) {
+                await storage.removeBackup(oldSearchId);
+              }
+              await storage.clearMigrationData();
+              setData(initialData);
             }
-          });
 
-          const oldSearchId = currentData.searchContractId;
-          if (isFullyAutomatic || shouldReset) {
-            await storage.clearMigrationData();
-            setData(initialData);
-          }
+            lastFinishedUrl.current = window.location.href;
 
-          lastFinishedUrl.current = window.location.href;
-
-          if (!isFullyAutomatic) {
-            setIsEnabled(false);
-            toast.info("Origem limpa. Continue a ativação no servidor .53.");
-            if (oldSearchId)
-              await updateQueueStatus(oldSearchId, "concluido .35");
-          } else {
-            if (
-              autoNextInQueue &&
-              queue &&
-              queue.length > 0 &&
-              queueIndex < queue.length - 1
-            ) {
-              toast.success(
-                "Enviado! Carregando próximo cliente da fila...",
-                3000
-              );
-              isProcessing.current = false;
+            if (!isFullyAutomatic) {
+              setIsEnabled(false);
+              toast.info("Origem limpa. Continue a ativação no servidor .53.");
               if (oldSearchId)
                 await updateQueueStatus(oldSearchId, "concluido .35");
-              handleNextInQueue();
             } else {
-              toast.success("Pronto para o próximo cliente!");
-              if (oldSearchId)
-                await updateQueueStatus(oldSearchId, "concluido .35");
+              if (
+                autoNextInQueue &&
+                queue &&
+                queue.length > 0 &&
+                queueIndex < queue.length - 1
+              ) {
+                toast.success(
+                  "Enviado! Carregando próximo cliente da fila...",
+                  3000
+                );
+                isProcessing.current = false;
+                if (oldSearchId)
+                  await updateQueueStatus(oldSearchId, "concluido .35");
+                handleNextInQueue();
+              } else {
+                toast.success("Pronto para o próximo cliente!");
+                if (oldSearchId)
+                  await updateQueueStatus(oldSearchId, "concluido .35");
+              }
             }
-          }
-        }, 1500);
+          }, 1500)
+        );
       }
     },
     [
@@ -538,6 +569,7 @@ export function useMigrationAutomation({
       setData,
       setIsEnabled,
       updateQueueStatus,
+      trackTimeout,
     ]
   );
 
@@ -572,12 +604,14 @@ export function useMigrationAutomation({
     try {
       await sgp.deauthOnu();
 
-      setTimeout(() => {
-        if (getFlag("isDeauthing")) {
-          isProcessing.current = false;
-          setFlag("isDeauthing", false);
-        }
-      }, 3000);
+      trackTimeout(
+        setTimeout(() => {
+          if (getFlag("isDeauthing")) {
+            isProcessing.current = false;
+            setFlag("isDeauthing", false);
+          }
+        }, 3000)
+      );
     } catch (e) {
       console.warn("[Sidebar] Erro ou navegação interrompeu o descadastro:", e);
       isProcessing.current = false;
@@ -600,10 +634,12 @@ export function useMigrationAutomation({
       });
       await sgp.fillAuthOnu(data);
     } finally {
-      setTimeout(() => {
-        isProcessing.current = false;
-        setFlag("authFillTriggered", false);
-      }, 10000);
+      trackTimeout(
+        setTimeout(() => {
+          isProcessing.current = false;
+          setFlag("authFillTriggered", false);
+        }, 10000)
+      );
     }
   };
 
@@ -634,35 +670,39 @@ export function useMigrationAutomation({
         })
       );
 
-      setTimeout(async () => {
-        const btn = document.querySelector(
-          SELECTORS.destinoIp.btnSave
-        ) as HTMLElement;
-        if (btn) {
-          const newSteps = Array.from(
-            new Set([...(data.completedSteps || []), "set_fixed_ip"])
-          ) as StepId[];
-          await updateData({ completedSteps: newSteps });
-          await clickOrSimulate(
-            btn,
-            "Salvar IP Fixo",
+      trackTimeout(
+        setTimeout(async () => {
+          const btn = document.querySelector(
             SELECTORS.destinoIp.btnSave
-          );
-        } else {
-          toast.error("Botão de Salvar IP não encontrado.");
-          isProcessing.current = false;
-        }
-      }, 800);
+          ) as HTMLElement;
+          if (btn) {
+            const newSteps = Array.from(
+              new Set([...(data.completedSteps || []), "set_fixed_ip"])
+            ) as StepId[];
+            await updateData({ completedSteps: newSteps });
+            await clickOrSimulate(
+              btn,
+              "Salvar IP Fixo",
+              SELECTORS.destinoIp.btnSave
+            );
+          } else {
+            toast.error("Botão de Salvar IP não encontrado.");
+            isProcessing.current = false;
+          }
+        }, 800)
+      );
 
-      setTimeout(() => {
-        isProcessing.current = false;
-      }, 6000);
+      trackTimeout(
+        setTimeout(() => {
+          isProcessing.current = false;
+        }, 6000)
+      );
     } else {
-      if (document.querySelector(SELECTORS.destinoIp.ip)) {
-        toast.error("Campo de IP não encontrado ou sem IP coletado.");
+      if (input) {
+        toast.error("IP não coletado para preencher.");
       }
     }
-  }, [data.ip, data.completedSteps, updateData, isProcessing]);
+  }, [data.ip, data.completedSteps, updateData, isProcessing, trackTimeout]);
 
   const handleSearchOnu = useCallback(async () => {
     if (isProcessing.current) return;

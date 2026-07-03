@@ -1,19 +1,19 @@
 console.log("[SGP Extension] Main world bridge loaded.");
 
-var getSgpToken = function () {
+var getSgpToken = () => {
   var el = document.documentElement;
-  if (el && el.dataset && el.dataset.sgpToken) {
+  if (el?.dataset?.sgpToken) {
     return el.dataset.sgpToken;
   }
   return "";
 };
 
-var isValidSgpEvent = function (detail) {
+var isValidSgpEvent = (detail) => {
   var expected = getSgpToken();
   return expected && detail && detail.sgpToken === expected;
 };
 
-window.addEventListener("SGP_SELECT2_SET_VALUE", function (e) {
+window.addEventListener("SGP_SELECT2_SET_VALUE", (e) => {
   var detail = e.detail;
   if (!isValidSgpEvent(detail)) {
     console.warn(
@@ -29,7 +29,10 @@ window.addEventListener("SGP_SELECT2_SET_VALUE", function (e) {
     var finalValue = value;
 
     if ($el.attr("type") === "number") {
-      if (value && (value.toLowerCase() === "auto" || isNaN(Number(value)))) {
+      if (
+        value &&
+        (value.toLowerCase() === "auto" || Number.isNaN(Number(value)))
+      ) {
         finalValue = "0";
       }
     }
@@ -46,7 +49,7 @@ window.addEventListener("SGP_SELECT2_SET_VALUE", function (e) {
   }
 });
 
-window.addEventListener("SGP_SELECT2_SET_BY_TEXT", function (e) {
+window.addEventListener("SGP_SELECT2_SET_BY_TEXT", (e) => {
   var detail = e.detail;
   if (!isValidSgpEvent(detail)) {
     console.warn(
@@ -86,7 +89,7 @@ window.addEventListener("SGP_SELECT2_SET_BY_TEXT", function (e) {
   }
 });
 
-window.addEventListener("SGP_CLICK_ELEMENT", function (e) {
+window.addEventListener("SGP_CLICK_ELEMENT", (e) => {
   var detail = e.detail;
   if (!isValidSgpEvent(detail)) {
     console.warn(
@@ -97,7 +100,7 @@ window.addEventListener("SGP_CLICK_ELEMENT", function (e) {
   var selector = detail.selector;
   var $ = window.jQuery || window.$;
 
-  var attemptClick = function (el) {
+  var attemptClick = (el) => {
     if (!el) return false;
     try {
       if (el.tagName === "A" && el.target === "_blank") {
@@ -143,11 +146,9 @@ window.addEventListener("SGP_CLICK_ELEMENT", function (e) {
         selector.indexOf("Remo") !== -1;
       var bypassDuration = isDisconnect ? 10000 : 50;
 
-      window.confirm = function () {
-        return true;
-      };
+      window.confirm = () => true;
 
-      window.alert = function (msg) {
+      window.alert = (msg) => {
         if (msg) {
           var token = getSgpToken();
           var alertMsg = msg.toLowerCase();
@@ -166,7 +167,7 @@ window.addEventListener("SGP_CLICK_ELEMENT", function (e) {
       try {
         attemptClick(el);
       } finally {
-        setTimeout(function () {
+        setTimeout(() => {
           window.confirm = originalConfirm;
           window.alert = originalAlert;
           console.log("[SGP Inject] Restaurados confirm e alert originais.");

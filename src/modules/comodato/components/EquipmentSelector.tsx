@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
+import { Icon } from "../../../lib/Icon";
 
 interface EquipmentOption {
   id: string;
@@ -38,33 +40,33 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
 
     if (id.startsWith("alcl")) {
       return {
-        bg: "rgba(137, 180, 250, 0.12)",
-        border: "rgba(137, 180, 250, 0.3)",
-        text: "#89b4fa", // Catppuccin Blue
+        bg: "rgba(96, 165, 250, 0.12)",
+        border: "rgba(96, 165, 250, 0.3)",
+        text: "#60a5fa",
         brand: "NOKIA",
       };
     }
     if (id === "nbel") {
       return {
-        bg: "rgba(203, 166, 247, 0.12)",
-        border: "rgba(203, 166, 247, 0.3)",
-        text: "#cba6f7", // Catppuccin Mauve
+        bg: "rgba(167, 139, 250, 0.12)",
+        border: "rgba(167, 139, 250, 0.3)",
+        text: "#a78bfa",
         brand: "CALIX",
       };
     }
     if (id.startsWith("fiberhome")) {
       return {
-        bg: "rgba(166, 227, 161, 0.12)",
-        border: "rgba(166, 227, 161, 0.3)",
-        text: "#a6e3a1", // Catppuccin Green
+        bg: "rgba(52, 211, 153, 0.12)",
+        border: "rgba(52, 211, 153, 0.3)",
+        text: "#34d399",
         brand: "FIBER",
       };
     }
 
     return {
-      bg: "rgba(245, 194, 231, 0.12)",
-      border: "rgba(245, 194, 231, 0.3)",
-      text: "#f5c2e7", // Catppuccin Pink
+      bg: "rgba(244, 114, 182, 0.12)",
+      border: "rgba(244, 114, 182, 0.3)",
+      text: "#f472b6",
       brand: "EQUIP",
     };
   };
@@ -77,60 +79,28 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
   };
 
   return (
-    <div style={{ marginBottom: "16px" }} className="animate-fade">
+    <div className="sgp-equipment-selector animate-fade">
       {/* Cabeçalho com título e controle de fechar (se expandido) */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "8px",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <h4
-            style={{
-              margin: 0,
-              fontSize: "0.85rem",
-              color: "var(--sgp-text-muted)",
-              fontWeight: "600",
-            }}
-          >
-            1. Tipo de Equipamento
-          </h4>
+      <div className="sgp-equipment-header-row">
+        <div className="sgp-equipment-title-area">
+          <h4>1. Tipo de Equipamento</h4>
           {onFindSuggestion && window.location.host.includes("35") && (
             <button
               type="button"
               onClick={onFindSuggestion}
               disabled={isSearchingSuggestion}
-              style={{
-                background: isSearchingSuggestion
-                  ? "rgba(255, 255, 255, 0.05)"
-                  : "rgba(249, 226, 175, 0.08)",
-                border: isSearchingSuggestion
-                  ? "1px solid rgba(255, 255, 255, 0.1)"
-                  : "1px solid rgba(249, 226, 175, 0.2)",
-                color: isSearchingSuggestion
-                  ? "var(--sgp-text-muted)"
-                  : "#f9e2af",
-                fontSize: "0.62rem",
-                cursor: isSearchingSuggestion ? "not-allowed" : "pointer",
-                padding: "2px 6px",
-                borderRadius: "4px",
-                fontWeight: "bold",
-                display: "flex",
-                alignItems: "center",
-                gap: "2px",
-                transition: "all 0.15s ease",
-                opacity: isSearchingSuggestion ? 0.6 : 1,
-              }}
-              className={isSearchingSuggestion ? "" : "sgp-btn-hover-opacity"}
+              className="sgp-equipment-suggestion-btn"
+              style={{ opacity: isSearchingSuggestion ? 0.6 : 1 }}
               title="Vasculhar histórico e contratos em busca de palpite"
             >
               {isSearchingSuggestion ? (
-                <>⏳ Analisando...</>
+                <>
+                  <Icon name="⏳" size={14} /> Analisando...
+                </>
               ) : (
-                <>🔍 Buscar Palpite</>
+                <>
+                  <Icon name="🔍" size={14} /> Buscar Palpite
+                </>
               )}
             </button>
           )}
@@ -139,59 +109,20 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
           <button
             type="button"
             onClick={() => setIsExpanded(false)}
-            style={{
-              background: "none",
-              border: "none",
-              color: "var(--sgp-accent)",
-              fontSize: "0.75rem",
-              cursor: "pointer",
-              padding: "2px 6px",
-              opacity: 0.8,
-            }}
-            className="sgp-btn-hover-opacity"
+            className="sgp-equipment-collapse-btn"
           >
-            Recolher ✕
+            Recolher <Icon name="✕" size={12} />
           </button>
         )}
       </div>
 
       {suggestedEquipment && !isSearchingSuggestion && (
-        <div
-          className="animate-fade"
-          style={{
-            background: "rgba(249, 226, 175, 0.06)",
-            border: "1px solid rgba(249, 226, 175, 0.2)",
-            borderRadius: "8px",
-            padding: "10px 12px",
-            marginBottom: "12px",
-            fontSize: "0.72rem",
-            color: "#f9e2af",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)",
-          }}
-        >
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              gap: "2px",
-            }}
-          >
-            <span
-              style={{
-                fontWeight: "bold",
-                display: "flex",
-                alignItems: "center",
-                gap: "4px",
-              }}
-            >
-              💡 Palpite do Sistema
+        <div className="sgp-equipment-suggestion-banner animate-fade">
+          <div className="sgp-equipment-suggestion-text">
+            <span className="sgp-equipment-suggestion-label">
+              <Icon name="💡" size={14} /> Palpite do Sistema
             </span>
-            <span style={{ opacity: 0.85 }}>
+            <span className="sgp-equipment-suggestion-desc">
               ONU <b>{suggestedEquipment.serial}</b> desvinculada recentemente.
               Sugerimos selecionar: <b>{suggestedEquipment.label}</b>.
             </span>
@@ -199,20 +130,10 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
           {selectedOption !== suggestedEquipment.id && (
             <button
               type="button"
-              className="sgp-btn sgp-btn-success"
-              style={{
-                width: "auto",
-                padding: "4px 8px",
-                fontSize: "0.65rem",
-                fontWeight: "bold",
-                whiteSpace: "nowrap",
-                background: "rgba(166, 227, 161, 0.15)",
-                border: "1px solid rgba(166, 227, 161, 0.3)",
-                color: "#a6e3a1",
-              }}
+              className="sgp-btn sgp-equipment-use-btn"
               onClick={() => onSelectOption(suggestedEquipment.id)}
             >
-              🎯 1. Usar Palpite
+              <Icon name="🎯" size={14} /> 1. Usar Palpite
             </button>
           )}
         </div>
@@ -220,84 +141,34 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
 
       {/* Visão 1: Colapsado (Design Glassmorphic Premium) */}
       {!isExpanded && selectedOpt ? (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "10px 12px",
-            background: "rgba(255, 255, 255, 0.02)",
-            border: "1px solid var(--sgp-border)",
-            borderRadius: "var(--sgp-radius-md, 8px)",
-            backdropFilter: "blur(4px)",
-            transition: "all 0.2s ease",
-          }}
-          className="sgp-glass-card-hover"
-        >
+        <div className="sgp-equipment-collapsed sgp-glass-card-hover">
           {/* Badge de Marca e Nome do Equipamento */}
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <div className="sgp-equipment-collapsed-info">
             <span
+              className="sgp-equipment-brand-badge"
               style={{
-                display: "inline-block",
-                padding: "3px 8px",
-                fontSize: "0.65rem",
-                fontWeight: "bold",
-                borderRadius: "4px",
                 background: brand.bg,
                 border: `1px solid ${brand.border}`,
                 color: brand.text,
-                letterSpacing: "0.5px",
               }}
             >
               {brand.brand}
             </span>
-            <span
-              style={{
-                fontSize: "0.82rem",
-                fontWeight: "500",
-                color: "var(--sgp-text-bold)",
-              }}
-            >
-              {selectedOpt.label}
-            </span>
+            <span className="sgp-equipment-name">{selectedOpt.label}</span>
           </div>
 
           {/* Botão de Alteração */}
           <button
             type="button"
-            className="sgp-btn"
-            style={{
-              width: "auto",
-              padding: "4px 8px",
-              fontSize: "0.72rem",
-              background: "rgba(137, 180, 250, 0.08)",
-              border: "1px solid rgba(137, 180, 250, 0.2)",
-              color: "var(--sgp-accent)",
-              borderRadius: "6px",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "4px",
-            }}
+            className="sgp-btn sgp-equipment-change-btn"
             onClick={() => setIsExpanded(true)}
           >
-            ✏️ Alterar
+            <Icon name="✏️" size={14} /> Alterar
           </button>
         </div>
       ) : (
         /* Visão 2: Expandido (Lista Completa) */
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
-            padding: "10px",
-            background: "rgba(255, 255, 255, 0.01)",
-            border: "1px solid rgba(255, 255, 255, 0.05)",
-            borderRadius: "var(--sgp-radius-md, 8px)",
-            animation: "fadeIn 0.2s ease-out",
-          }}
-        >
+        <div className="sgp-equipment-list">
           {options.map((opt) => {
             const optBrand = getBrandStyle(opt.id);
             const isSelected = selectedOption === opt.id;
@@ -306,31 +177,13 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
               <button
                 key={opt.id}
                 type="button"
-                className={`sgp-btn ${isSelected ? "sgp-btn-primary" : "sgp-btn-secondary"}`}
-                style={{
-                  textAlign: "left",
-                  padding: "8px 12px",
-                  fontSize: "0.8rem",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  border: isSelected
-                    ? "1px solid var(--sgp-accent)"
-                    : "1px solid rgba(255, 255, 255, 0.06)",
-                  background: isSelected
-                    ? "rgba(137, 180, 250, 0.15)"
-                    : "rgba(255, 255, 255, 0.03)",
-                  transition: "all 0.15s ease",
-                }}
+                className={`sgp-btn sgp-equipment-option ${isSelected ? "selected" : "unselected"}`}
                 onClick={() => handleSelect(opt.id)}
               >
                 <span>{opt.label}</span>
                 <span
+                  className="sgp-equipment-option-brand"
                   style={{
-                    fontSize: "0.62rem",
-                    fontWeight: "bold",
-                    padding: "2px 6px",
-                    borderRadius: "4px",
                     background: optBrand.bg,
                     border: `1px solid ${optBrand.border}`,
                     color: optBrand.text,

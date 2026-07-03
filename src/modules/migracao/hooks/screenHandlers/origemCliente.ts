@@ -1,12 +1,12 @@
 import {
   $,
   $$,
+  findContractLink,
   getServiceIssue,
   skipServiceContract,
-  findContractLink,
 } from "../../../../lib/domHelpers";
-import { toast } from "../../../../lib/toast";
 import { getFlag, setFlag } from "../../../../lib/sessionFlags";
+import { toast } from "../../../../lib/toast";
 import type { ScreenHandler } from "./types";
 
 export const handleOrigemCliente: ScreenHandler = async (ctx) => {

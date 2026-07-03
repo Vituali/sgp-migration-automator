@@ -1,4 +1,4 @@
-import { ORIGEM, DESTINO } from "../lib/constants";
+import { DESTINO, ORIGEM } from "../lib/constants";
 import type { BackgroundRequest, BackgroundResponse } from "../types/messages";
 import type { MigrationData } from "../types/migration";
 
@@ -162,7 +162,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 
         if (targetContractId) {
           chrome.storage.local.get("sgp_migration_queue", (result) => {
-            const globalQ = result["sgp_migration_queue"] as
+            const globalQ = result.sgp_migration_queue as
               | {
                   statuses?: Record<string, string>;
                   [key: string]: unknown;

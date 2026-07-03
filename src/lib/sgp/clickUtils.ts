@@ -1,6 +1,6 @@
+import { getSessionToken } from "../sessionFlags";
 import { storage } from "../storage";
 import { toast } from "../toast";
-import { getSessionToken } from "../sessionFlags";
 
 export async function clickOrSimulate(
   el: HTMLElement | HTMLInputElement | null,
@@ -27,8 +27,9 @@ export async function clickOrSimulate(
     console.log(`[SIMULAÇÃO] Clique bloqueado: ${actionName}`);
     toast.info(`[MODO SIMULAÇÃO] Clique evitado: ${actionName}`, 4000);
     const htmlEl = el as HTMLElement;
-    htmlEl.style.outline = "4px solid #f38ba8";
-    htmlEl.style.boxShadow = "0 0 20px #f38ba8, inset 0 0 10px #f38ba8";
+    htmlEl.style.outline = "4px solid var(--sgp-error)";
+    htmlEl.style.boxShadow =
+      "0 0 20px var(--sgp-error), inset 0 0 10px var(--sgp-error)";
     htmlEl.style.transition = "all 0.3s ease";
     return;
   }

@@ -21,7 +21,7 @@ export const handleCancelContract: ScreenHandler = async (ctx) => {
   ) {
     const currentLoginOnPage =
       $(SELECTORS.origem.login)?.innerText.trim() || "";
-    const expectedAlteredLogin = (data.loginOriginal || "") + "1";
+    const expectedAlteredLogin = `${data.loginOriginal || ""}1`;
 
     if (
       currentLoginOnPage === expectedAlteredLogin &&

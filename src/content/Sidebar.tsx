@@ -1,26 +1,22 @@
-import React, {
-  useState,
-  useEffect,
-  useCallback,
-  useRef,
-  useMemo,
-} from "react";
-import type { BackgroundRequest, BackgroundResponse } from "../types/messages";
+import type React from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { detectScreen } from "../lib/detect";
-import { storage, type WorkMode, type UiSettings } from "../lib/storage";
+import { Icon } from "../lib/Icon";
 import { sgp } from "../lib/sgp";
+import { storage, type UiSettings, type WorkMode } from "../lib/storage";
 import { toast } from "../lib/toast";
+import { ComodatoModule } from "../modules/comodato/ComodatoModule";
+import { MigrationContainer } from "../modules/migracao/MigrationContainer";
+import { ServicosModule } from "../modules/servicos/ServicosModule";
+import type { BackgroundRequest, BackgroundResponse } from "../types/messages";
 import type { MigrationData } from "../types/migration";
 import { INITIAL_MIGRATION_DATA } from "../types/migration";
-import { SidebarSettings, SidebarMenu, SidebarQueue } from "./components";
+import { SidebarMenu, SidebarQueue, SidebarSettings } from "./components";
 import {
   useDeveloperMode,
   useMigrationQueue,
   useSidebarSettings,
 } from "./hooks";
-import { ComodatoModule } from "../modules/comodato/ComodatoModule";
-import { MigrationContainer } from "../modules/migracao/MigrationContainer";
-import { ServicosModule } from "../modules/servicos/ServicosModule";
 
 const Sidebar: React.FC = () => {
   const [isInitialized, setIsInitialized] = useState(false);
@@ -45,38 +41,37 @@ const Sidebar: React.FC = () => {
     sidebarWidth,
   } = settings;
   const cachedTabId = useRef<number | null>(null);
+  const dataRef = useRef(data);
+  dataRef.current = data;
 
-  const updateData = useCallback(
-    async (newData: Partial<MigrationData>) => {
-      try {
-        if (!cachedTabId.current)
-          cachedTabId.current = await storage.getCurrentTabId();
-        const saved = await storage.getMigrationData();
-        const updated = { ...(saved || INITIAL_MIGRATION_DATA), ...newData };
-        if (
-          newData.completedSteps &&
-          newData.completedSteps.length > (saved?.completedSteps || []).length
-        ) {
-          updated.retryCount = 0;
-          updated.lastAttemptStep = "";
-        }
-        await storage.setMigrationData(updated);
-        if (updated.searchContractId) {
-          await chrome.storage.local.set({
-            [`sgp_migration_backup_${updated.searchContractId}`]: updated,
-          });
-        }
-        setData(updated);
-        return updated;
-      } catch (e) {
-        console.error("[Sidebar] Erro em updateData, usando estado local:", e);
-        const updated = { ...data, ...newData };
-        setData(updated);
-        return updated;
+  const updateData = useCallback(async (newData: Partial<MigrationData>) => {
+    try {
+      if (!cachedTabId.current)
+        cachedTabId.current = await storage.getCurrentTabId();
+      const saved = await storage.getMigrationData();
+      const updated = { ...(saved || INITIAL_MIGRATION_DATA), ...newData };
+      if (
+        newData.completedSteps &&
+        newData.completedSteps.length > (saved?.completedSteps || []).length
+      ) {
+        updated.retryCount = 0;
+        updated.lastAttemptStep = "";
       }
-    },
-    [data]
-  );
+      await storage.setMigrationData(updated);
+      if (updated.searchContractId) {
+        await chrome.storage.local.set({
+          [`sgp_migration_backup_${updated.searchContractId}`]: updated,
+        });
+      }
+      setData(updated);
+      return updated;
+    } catch (e) {
+      console.error("[Sidebar] Erro em updateData, usando estado local:", e);
+      const updated = { ...dataRef.current, ...newData };
+      setData(updated);
+      return updated;
+    }
+  }, []);
 
   const isProcessingRef = useRef(false);
   const [isProcessingVal, setIsProcessingVal] = useState(false);
@@ -120,6 +115,10 @@ const Sidebar: React.FC = () => {
         "Deseja realmente limpar todos os dados e reiniciar o fluxo?"
       )
     ) {
+      const currentData = await storage.getMigrationData();
+      if (currentData?.searchContractId) {
+        await storage.removeBackup(currentData.searchContractId);
+      }
       await storage.clearMigrationData();
       setData(INITIAL_MIGRATION_DATA);
       isProcessing.current = false;
@@ -149,6 +148,9 @@ const Sidebar: React.FC = () => {
       applyUiSettings(ui);
       if (saved) {
         if (Date.now() - saved.timestamp > 2 * 60 * 60 * 1000) {
+          if (saved.searchContractId) {
+            await storage.removeBackup(saved.searchContractId);
+          }
           await storage.clearMigrationData();
           setData(INITIAL_MIGRATION_DATA);
         } else setData(saved);
@@ -163,7 +165,7 @@ const Sidebar: React.FC = () => {
       const cleanSearch = extSearch.trim();
       if (cleanSearch) {
         setTimeout(() => {
-          if (!isNaN(Number(cleanSearch))) {
+          if (!Number.isNaN(Number(cleanSearch))) {
             sgp.autoSearchContract(cleanSearch);
           } else {
             sgp.autoSearchLogin(cleanSearch);
@@ -177,8 +179,8 @@ const Sidebar: React.FC = () => {
       area: string
     ) => {
       if (area !== "local") return;
-      if (changes["sgp_ui_settings"]) {
-        const n = changes["sgp_ui_settings"].newValue as UiSettings;
+      if (changes.sgp_ui_settings) {
+        const n = changes.sgp_ui_settings.newValue as UiSettings;
         if (!n) return;
         setIsMasterEnabled(n.isMasterEnabled !== false);
         setIsEnabled(n.isEnabled !== false);
@@ -200,18 +202,41 @@ const Sidebar: React.FC = () => {
       }
     };
     chrome.storage.onChanged.addListener(onChange);
+
+    const onMessage = async (
+      msg: { type: string; contractId?: string },
+      _sender: chrome.runtime.MessageSender
+    ) => {
+      if (msg.type === "SGP_START_NEXT_CONTRACT" && msg.contractId) {
+        const contractId: string = msg.contractId;
+        await storage.setMigrationData({
+          ...INITIAL_MIGRATION_DATA,
+          searchContractId: contractId,
+          status: "idle",
+          timestamp: Date.now(),
+          hasSearchedSuggestion: false,
+        });
+        setTimeout(() => {
+          sgp.autoSearchContract(contractId);
+        }, 500);
+      }
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
+
     return () => {
       isMounted = false;
       chrome.storage.onChanged.removeListener(onChange);
+      chrome.runtime.onMessage.removeListener(onMessage);
     };
   }, [setIsDeveloperMode, applyUiSettings]);
 
   // Listener global para atalhos numéricos (1 a 9)
   useEffect(() => {
+    const ac = new AbortController();
+
     const handleGlobalKeydown = (e: KeyboardEvent) => {
       const activeEl = document.activeElement;
 
-      // Ignora atalhos se o foco estiver em campos de texto/seleção
       if (
         activeEl &&
         (activeEl.tagName === "INPUT" ||
@@ -222,7 +247,6 @@ const Sidebar: React.FC = () => {
         return;
       }
 
-      // Captura teclas de 1 a 9 sem modificadores (Alt, Ctrl, Meta)
       if (
         !e.altKey &&
         !e.ctrlKey &&
@@ -244,38 +268,53 @@ const Sidebar: React.FC = () => {
           return txt.includes(`${digit}.`) || txt.includes(`${digit} .`);
         });
 
-        if (targetBtn) {
-          if (!targetBtn.disabled) {
-            e.preventDefault();
-            targetBtn.click();
-          }
+        if (targetBtn && !targetBtn.disabled) {
+          e.preventDefault();
+          targetBtn.click();
         }
       }
     };
 
-    window.addEventListener("keydown", handleGlobalKeydown);
-    return () => window.removeEventListener("keydown", handleGlobalKeydown);
+    window.addEventListener("keydown", handleGlobalKeydown, {
+      signal: ac.signal,
+    });
+    return () => ac.abort();
   }, []);
+
+  const queueProps = useMemo(
+    () => ({
+      queue: q.queue,
+      queueIndex: q.queueIndex,
+      queueStatuses: q.queueStatuses,
+      queueTabAssignments: q.queueTabAssignments,
+      showQueueStatus: q.showQueueStatus,
+      setShowQueueStatus: q.setShowQueueStatus,
+      setShowQueueModal: q.setShowQueueModal,
+      handleNextInQueue: q.handleNextInQueue,
+      handleClearQueue: q.handleClearQueue,
+      updateQueueStatus: q.updateQueueStatus,
+    }),
+    [
+      q.queue,
+      q.queueIndex,
+      q.queueStatuses,
+      q.queueTabAssignments,
+      q.showQueueStatus,
+      q.setShowQueueStatus,
+      q.setShowQueueModal,
+      q.handleNextInQueue,
+      q.handleClearQueue,
+      q.updateQueueStatus,
+    ]
+  );
 
   if (!isInitialized) return null;
   if (!isMasterEnabled) return null;
 
-  const queueProps = {
-    queue: q.queue,
-    queueIndex: q.queueIndex,
-    queueStatuses: q.queueStatuses,
-    queueTabAssignments: q.queueTabAssignments,
-    showQueueStatus: q.showQueueStatus,
-    setShowQueueStatus: q.setShowQueueStatus,
-    setShowQueueModal: q.setShowQueueModal,
-    handleNextInQueue: q.handleNextInQueue,
-    handleClearQueue: q.handleClearQueue,
-    updateQueueStatus: q.updateQueueStatus,
-  };
-
   return (
     <>
       <button
+        type="button"
         onClick={() => setIsMinimized(!isMinimized)}
         className="sgp-minimize-handle"
         style={{
@@ -289,7 +328,7 @@ const Sidebar: React.FC = () => {
         }}
         title={isMinimized ? "Expandir" : "Recolher"}
       >
-        {isMinimized ? "◀" : "▶"}
+        {isMinimized ? <Icon name="◀" /> : <Icon name="▶" />}
       </button>
 
       <div
@@ -309,6 +348,7 @@ const Sidebar: React.FC = () => {
       >
         <div className="sgp-sidebar-header">
           <button
+            type="button"
             onClick={() => {
               const next = !isEnabled;
               setIsEnabled(next);
@@ -325,13 +365,17 @@ const Sidebar: React.FC = () => {
             className={`sgp-sidebar-title ${settings.isFullyAutomatic ? "sgp-sidebar-title-auto" : ""}`}
             style={{ opacity: isEnabled ? 1 : 0.5 }}
           >
-            Nexus SGP {settings.isFullyAutomatic && "🚀"}
+            Nexus SGP{" "}
+            {settings.isFullyAutomatic && (
+              <Icon name="🚀" size={14} className="sgp-icon-inline" />
+            )}
           </h1>
           <button
+            type="button"
             onClick={() => setShowSettings(!showSettings)}
             className={`sgp-settings-toggle-btn ${showSettings ? "active" : ""}`}
           >
-            ⚙️
+            <Icon name="⚙️" />
           </button>
         </div>
 
@@ -345,7 +389,7 @@ const Sidebar: React.FC = () => {
 
         {isSimulationMode && (
           <div className="sgp-simulation-banner">
-            ⚠️ MODO SIMULAÇÃO: ENVIO BLOQUEADO
+            <Icon name="⚠️" size={14} /> MODO SIMULAÇÃO: ENVIO BLOQUEADO
           </div>
         )}
 
@@ -396,17 +440,17 @@ const Sidebar: React.FC = () => {
           />
         </div>
 
-        <div
-          className="sgp-version-footer-row"
-          style={{ justifyContent: "center" }}
-        >
-          <div
+        <div className="sgp-version-footer-row sgp-flex-justify-center">
+          <button
+            type="button"
             onClick={handleVersionClick}
-            className="sgp-version-footer"
-            style={{ flex: 1, textAlign: "center" }}
+            className="sgp-version-footer sgp-version-footer-btn"
           >
-            Nexus SGP v1.0.0 {isDeveloperMode && "🛠️"}
-          </div>
+            Nexus SGP v1.0.0{" "}
+            {isDeveloperMode && (
+              <Icon name="🛠️" size={14} className="sgp-icon-inline" />
+            )}
+          </button>
         </div>
       </div>
     </>

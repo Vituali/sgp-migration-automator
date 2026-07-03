@@ -1,17 +1,17 @@
 import type { SGPScreen } from "../../../../lib/detect";
-import type { ScreenHandlerContext } from "./types";
-import { handleAutoStart } from "./autoStart";
 import { handleActivateClient } from "./activateClient";
-import { handleProvisionOnu } from "./provisionOnu";
+import { handleAutoStart } from "./autoStart";
+import { handleCancelContract } from "./cancelContract";
 import { handleCheckOnline } from "./checkOnline";
-import { handleTl1Terminal } from "./tl1Terminal";
-import { handleOrigemServicoList } from "./origemServicoList";
-import { handleOrigemCliente } from "./origemCliente";
-import { handleDestinoClientList } from "./destinoClientList";
 import { handleCollectFttx } from "./collectFttx";
 import { handleDeauthOnu } from "./deauthOnu";
-import { handleCancelContract } from "./cancelContract";
+import { handleDestinoClientList } from "./destinoClientList";
 import { handleEditOnu } from "./editOnu";
+import { handleOrigemCliente } from "./origemCliente";
+import { handleOrigemServicoList } from "./origemServicoList";
+import { handleProvisionOnu } from "./provisionOnu";
+import { handleTl1Terminal } from "./tl1Terminal";
+import type { ScreenHandlerContext } from "./types";
 
 const handlers: Partial<
   Record<SGPScreen, (ctx: ScreenHandlerContext) => Promise<void>>

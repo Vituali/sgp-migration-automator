@@ -1,12 +1,12 @@
-import { storage } from "../../../../lib/storage";
-import { toast } from "../../../../lib/toast";
 import {
   $,
   getServiceIssue,
   skipServiceContract,
 } from "../../../../lib/domHelpers";
 import { SELECTORS } from "../../../../lib/selectors";
-import { setFlag, getFlag } from "../../../../lib/sessionFlags";
+import { getFlag, setFlag } from "../../../../lib/sessionFlags";
+import { storage } from "../../../../lib/storage";
+import { toast } from "../../../../lib/toast";
 import type { ScreenHandler } from "./types";
 
 export const handleAutoStart: ScreenHandler = async (ctx) => {

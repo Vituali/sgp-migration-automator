@@ -72,17 +72,36 @@ export async function updateQueueStatusAndAdvance(
   const globalQ = await storage.getGlobalQueue();
   if (!globalQ) return null;
   const newStatuses = { ...(globalQ.statuses || {}), [id]: status };
+  const skipStatuses = new Set(["concluido", "concluido full", "já lançado"]);
   let nextIndex = globalQ.index;
+
   if (globalQ.queue[globalQ.index] === id) {
+    // Caminho normal: index da fila aponta para o contrato atual
     nextIndex = globalQ.index + 1;
-    const skipStatuses = new Set(["concluido", "concluido full", "já lançado"]);
     while (
       nextIndex < globalQ.queue.length &&
       skipStatuses.has(newStatuses[globalQ.queue[nextIndex]])
     ) {
       nextIndex++;
     }
+  } else {
+    // Index desincronizado: localizar o contrato na fila e avançar a partir dele
+    const idxOfId = globalQ.queue.indexOf(id);
+    console.log(
+      `[Queue] Index desincronizado para contrato ${id}. Index atual: ${globalQ.index}, posição na fila: ${idxOfId}`
+    );
+    if (idxOfId !== -1) {
+      nextIndex = idxOfId + 1;
+      while (
+        nextIndex < globalQ.queue.length &&
+        skipStatuses.has(newStatuses[globalQ.queue[nextIndex]])
+      ) {
+        nextIndex++;
+      }
+    }
+    // Se não encontrou na fila, mantém o index atual (não regressamos)
   }
+
   await storage.setGlobalQueue(
     globalQ.queue,
     nextIndex,

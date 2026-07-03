@@ -1,7 +1,7 @@
 import { $, $$, findContractLink } from "../../../../lib/domHelpers";
+import { getFlag, setFlag } from "../../../../lib/sessionFlags";
 import { clickOrSimulate } from "../../../../lib/sgp";
 import { toast } from "../../../../lib/toast";
-import { getFlag, setFlag } from "../../../../lib/sessionFlags";
 import type { ScreenHandler } from "./types";
 
 export const handleActivateClient: ScreenHandler = async (ctx) => {

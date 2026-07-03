@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
-import { storage } from "./lib/storage";
-import type { UiSettings } from "./lib/storage";
 import { useDeveloperMode } from "./content/hooks/useDeveloperMode";
+import { Icon } from "./lib/Icon";
+import type { UiSettings } from "./lib/storage";
+import { storage } from "./lib/storage";
 
 function App() {
   const { isDeveloperMode, handleVersionClick } = useDeveloperMode();
@@ -141,7 +142,9 @@ function App() {
 
       {/* CATEGORIA: GERAL */}
       <div className="setting-group">
-        <span className="setting-label">⚙️ Geral</span>
+        <span className="setting-label">
+          <Icon name="⚙️" size={14} /> Geral
+        </span>
         <div
           className={`setting-control master-control ${!settings.isMasterEnabled ? "disabled" : ""} popup-settings-list`}
         >
@@ -220,7 +223,9 @@ function App() {
       <div
         className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
       >
-        <span className="setting-label">🚀 Migração</span>
+        <span className="setting-label">
+          <Icon name="🚀" size={14} /> Migração
+        </span>
         <div className="setting-control popup-settings-list">
           {/* Opções de Visibilidade de Migração */}
           <div className="popup-settings-row">
@@ -343,7 +348,9 @@ function App() {
       <div
         className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
       >
-        <span className="setting-label">📦 Comodato</span>
+        <span className="setting-label">
+          <Icon name="📦" size={14} /> Comodato
+        </span>
         <div className="setting-control popup-settings-list">
           <div className="popup-settings-row">
             <span className="popup-item-label">
@@ -374,16 +381,11 @@ function App() {
       <div
         className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
       >
-        <span className="setting-label">🛠️ Serviços</span>
+        <span className="setting-label">
+          <Icon name="🛠️" size={14} /> Serviços
+        </span>
         <div className="setting-control popup-settings-list">
-          <div
-            style={{
-              fontSize: "11px",
-              color: "var(--sgp-text-muted)",
-              fontStyle: "italic",
-              padding: "8px",
-            }}
-          >
+          <div className="popup-empty-placeholder">
             Sem opções disponíveis no momento.
           </div>
         </div>
@@ -393,37 +395,17 @@ function App() {
       <div
         className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
       >
-        <span className="setting-label">🎨 Interface</span>
+        <span className="setting-label">
+          <Icon name="🎨" size={14} /> Interface
+        </span>
         <div className="setting-control popup-settings-list">
           {/* Largura da Sidebar */}
-          <div
-            className="popup-settings-row"
-            style={{
-              flexDirection: "column",
-              alignItems: "stretch",
-              gap: "8px",
-              padding: "8px",
-            }}
-          >
-            <div
-              className="popup-settings-info-col"
-              style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <span className="popup-item-label" style={{ fontWeight: "bold" }}>
+          <div className="popup-settings-col">
+            <div className="sgp-flex-row sgp-flex-justify-between sgp-flex-align-center">
+              <span className="popup-item-label sgp-text-bold">
                 Largura da Sidebar
               </span>
-              <span
-                className="popup-desc-text"
-                style={{
-                  color: "var(--sgp-accent)",
-                  fontWeight: "bold",
-                  fontSize: "12px",
-                }}
-              >
+              <span className="popup-value-accent">
                 {settings.sidebarWidth === "compact"
                   ? "300px"
                   : settings.sidebarWidth === "expanded"
@@ -454,39 +436,17 @@ function App() {
                 setSettings((prev) => ({ ...prev, sidebarWidth: val }));
                 await storage.setUiSettings({ sidebarWidth: val });
               }}
-              style={{ width: "100%", margin: "4px 0" }}
+              className="popup-range-slider"
             />
-            <div
-              className="setting-info"
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                fontSize: "10px",
-                color: "var(--sgp-text-muted)",
-              }}
-            >
+            <div className="popup-range-labels">
               <span>Compacto 300px</span>
               <span>Padrão 350px</span>
               <span>Expandido 400px</span>
             </div>
           </div>
 
-          <div
-            className="popup-settings-row popup-settings-row-divider"
-            style={{
-              flexDirection: "column",
-              alignItems: "stretch",
-              gap: "8px",
-              padding: "8px",
-              paddingTop: "12px",
-            }}
-          >
-            <span
-              className="popup-item-label"
-              style={{ fontSize: "12px", fontWeight: "bold" }}
-            >
-              Opacidade da Sidebar
-            </span>
+          <div className="popup-settings-col-divider">
+            <span className="popup-label-bold">Opacidade da Sidebar</span>
             <input
               type="range"
               min="0.3"
@@ -494,19 +454,11 @@ function App() {
               step="0.05"
               value={settings.opacity}
               onChange={(e) => updateOpacity(parseFloat(e.target.value))}
-              style={{ width: "100%", margin: "4px 0" }}
+              className="popup-range-slider"
             />
-            <div
-              className="setting-info"
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                fontSize: "10px",
-                color: "var(--sgp-text-muted)",
-              }}
-            >
+            <div className="popup-range-labels">
               <span>Transparente</span>
-              <span style={{ color: "var(--sgp-accent)", fontWeight: "bold" }}>
+              <span className="popup-value-accent">
                 {Math.round(settings.opacity * 100)}%
               </span>
               <span>Sólido</span>
@@ -515,9 +467,16 @@ function App() {
         </div>
       </div>
 
-      <div onClick={handleVersionClick} className="version-footer">
-        Nexus SGP v1.0.0 {isDeveloperMode && "🛠️"}
-      </div>
+      <button
+        type="button"
+        onClick={handleVersionClick}
+        className="version-footer popup-reset-btn"
+      >
+        Nexus SGP v1.0.0{" "}
+        {isDeveloperMode && (
+          <Icon name="🛠️" size={14} className="sgp-icon-inline" />
+        )}
+      </button>
     </div>
   );
 }

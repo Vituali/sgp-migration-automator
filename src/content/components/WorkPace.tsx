@@ -1,15 +1,16 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
+import { Icon } from "../../lib/Icon";
+import { storage, type WorkSettings } from "../../lib/storage";
 import type {
   BackgroundRequest,
   BackgroundResponse,
 } from "../../types/messages";
-import { storage, type WorkSettings } from "../../lib/storage";
 
 interface WorkPaceProps {
   currentCount: number;
 }
 
-const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
+const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
   const [settings, setSettings] = useState<WorkSettings>({
     startTime: "08:00",
     endTime: "18:00",
@@ -188,15 +189,15 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
           onClick={() => setShowMilestones(!showMilestones)}
           className="sgp-cursor-pointer"
         >
-          📊 {showMilestones ? "Tabela" : "Meta Diária"}{" "}
-          {showMilestones ? "◀" : "▶"}
+          <Icon name="📊" /> {showMilestones ? "Tabela" : "Meta Diária"}{" "}
+          {showMilestones ? <Icon name="◀" /> : <Icon name="▶" />}
         </span>
         <div className="sgp-flex-row-gap-8">
           <button
             onClick={() => setIsEditing(!isEditing)}
             className="sgp-pace-edit-btn"
           >
-            {isEditing ? "✖" : "⚙️"}
+            {isEditing ? <Icon name="✖" /> : <Icon name="⚙️" />}
           </button>
         </div>
       </div>
@@ -210,18 +211,28 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
               >
                 <div className="sgp-flex-row-baseline">
                   <span className="sgp-pace-mini-label">
-                    {metrics.isCloseToLunch
-                      ? "🏃 SPRINT P/ ALMOÇO"
-                      : "Métricas Agora:"}
+                    {metrics.isCloseToLunch ? (
+                      <>
+                        <Icon name="🏃" /> SPRINT P/ ALMOÇO
+                      </>
+                    ) : (
+                      "Métricas Agora:"
+                    )}
                   </span>
                   <span
                     className={`sgp-pace-status-indicator ${metrics.isCloseToLunch ? "sprint" : currentCount >= metrics.shouldHaveNow ? "ok" : "slow"}`}
                   >
-                    {metrics.isCloseToLunch
-                      ? "MISSÃO"
-                      : currentCount >= metrics.shouldHaveNow
-                        ? "📈 OK"
-                        : "📉 LENTO"}
+                    {metrics.isCloseToLunch ? (
+                      "MISSÃO"
+                    ) : currentCount >= metrics.shouldHaveNow ? (
+                      <>
+                        <Icon name="📈" /> OK
+                      </>
+                    ) : (
+                      <>
+                        <Icon name="📉" /> LENTO
+                      </>
+                    )}
                   </span>
                 </div>
                 <div className="sgp-flex-row sgp-mt-4">
@@ -249,7 +260,9 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
 
               <div className="sgp-mb-12">
                 <div className="sgp-flex-row sgp-pace-progress-header">
-                  <span>🎯 Meta Migrações</span>
+                  <span>
+                    <Icon name="🎯" /> Meta Migrações
+                  </span>
                   <span>{Math.round(metrics.percentage)}%</span>
                 </div>
                 <div className="sgp-pace-progress-bar">
@@ -262,7 +275,9 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
 
               <div className="sgp-mb-16">
                 <div className="sgp-flex-row sgp-pace-progress-header">
-                  <span>⏱️ Jornada de Trabalho</span>
+                  <span>
+                    <Icon name="⏱️" /> Jornada de Trabalho
+                  </span>
                   <span>{Math.round(metrics.timePercentage)}%</span>
                 </div>
                 <div className="sgp-pace-progress-bar thin-dim">
@@ -371,9 +386,10 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
                   rows.push({
                     label: `${sStart.getHours().toString().padStart(2, "0")}:${sStart.getMinutes().toString().padStart(2, "0")} - ${sEnd.getHours().toString().padStart(2, "0")}:${sEnd.getMinutes().toString().padStart(2, "0")}`,
                     target: isLunchFull
-                      ? "ALMOÇO ☕"
+                      ? "ALMOÇO"
                       : Math.min(settings.dailyGoal, target),
                     isLunch: lunchMs > 0,
+                    isLunchFull,
                   });
 
                   curr = sEnd;
@@ -382,13 +398,20 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
                 return rows.map((row, i) => (
                   <div
                     key={i}
-                    className={`sgp-milestone-row ${row.isLunch ? "lunch" : ""} ${row.isLunch && row.target === "ALMOÇO ☕" ? "lunch-full" : ""}`}
+                    className={`sgp-milestone-row ${row.isLunch ? "lunch" : ""} ${row.isLunch && row.isLunchFull ? "lunch-full" : ""}`}
                   >
                     <span className="label">{row.label}</span>
                     <span
-                      className={`val ${row.target === "ALMOÇO ☕" ? "lunch-accent" : ""}`}
+                      className={`val ${row.isLunchFull ? "lunch-accent" : ""}`}
                     >
-                      {row.target}
+                      {row.isLunchFull ? (
+                        <>
+                          <span>ALMOÇO </span>
+                          <Icon name="☕" size={14} />
+                        </>
+                      ) : (
+                        row.target
+                      )}
                     </span>
                   </div>
                 ));
@@ -478,6 +501,6 @@ const WorkPace: React.FC<WorkPaceProps> = ({ currentCount }) => {
       )}
     </div>
   );
-};
+});
 
 export default WorkPace;

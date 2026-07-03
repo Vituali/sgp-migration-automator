@@ -1,9 +1,11 @@
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
+import { Icon } from "../../lib/Icon";
 import { storage } from "../../lib/storage";
 import { useServicos } from "./hooks/useServicos";
 import {
-  findInternetServiceId,
   findAllContractIds,
+  findInternetServiceId,
 } from "./utils/servicosDomHelpers";
 
 interface ServicosModuleProps {
@@ -50,14 +52,14 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
     (() => {
       const path = window.location.pathname;
       const match = path.match(/\/(?:clientecontrato|contrato)\/(\d+)\//);
-      if (match && match[1]) return match[1];
+      if (match?.[1]) return match[1];
 
       // Fallback: se estiver na página de serviço de internet, tenta pegar o ID do contrato
       const contractLink = document.querySelector(
         'a[href*="/admin/contrato/"]'
       ) as HTMLAnchorElement;
       const matchC = contractLink?.href.match(/\/contrato\/(\d+)\//);
-      if (matchC && matchC[1]) return matchC[1];
+      if (matchC?.[1]) return matchC[1];
 
       return "";
     })();
@@ -67,7 +69,7 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
     (() => {
       const path = window.location.pathname;
       const match = path.match(/\/servicos\/internet\/(\d+)\//);
-      if (match && match[1]) return match[1];
+      if (match?.[1]) return match[1];
       if (contractId) {
         return findInternetServiceId(contractId);
       }
@@ -116,45 +118,15 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
   const isRunning = data.status === "running";
 
   return (
-    <div
-      className="sgp-comodato animate-fade"
-      style={{ display: "flex", flexDirection: "column", gap: "12px" }}
-    >
+    <div className="sgp-comodato sgp-flex-col-gap-12 animate-fade">
       {/* Cabeçalho do Módulo */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "4px 12px 12px 12px",
-          borderBottom: "1px solid rgba(255,255,255,0.05)",
-        }}
-      >
-        <span
-          style={{
-            fontSize: "0.72rem",
-            fontWeight: "bold",
-            color: "var(--sgp-accent, #62b6cb)",
-            opacity: 0.9,
-            textTransform: "uppercase",
-            letterSpacing: "1px",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px",
-          }}
-        >
-          🌐 Serviços Digitais
+      <div className="sgp-module-header">
+        <span className="sgp-module-title-lg">
+          <Icon name="🌐" size={14} /> Serviços Digitais
         </span>
         {!isRunning && (
           <button
-            className="sgp-btn sgp-btn-secondary"
-            style={{
-              padding: "3px 8px",
-              fontSize: "0.62rem",
-              width: "auto",
-              background: "rgba(255,255,255,0.05)",
-              opacity: 0.8,
-            }}
+            className="sgp-btn sgp-btn-secondary sgp-module-btn-mudar"
             onClick={async () => {
               setWorkMode("menu");
               await storage.setUiSettings({ currentMode: "menu" });
@@ -166,28 +138,11 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
       </div>
 
       {/* PAINEL DE CONTROLE DE ENTRADA DO CONTRATO */}
-      <div
-        className="sgp-card animate-fade"
-        style={{
-          padding: "12px",
-          display: "flex",
-          flexDirection: "column",
-          gap: "10px",
-        }}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-          <label
-            style={{
-              fontSize: "0.68rem",
-              fontWeight: "bold",
-              color: "rgba(255,255,255,0.7)",
-              textTransform: "uppercase",
-            }}
-          >
-            ID do Contrato
-          </label>
+      <div className="sgp-card sgp-module-card animate-fade">
+        <div className="sgp-module-form-field">
+          <label className="sgp-module-label-uppercase">ID do Contrato</label>
           {!isManualInput && detectedContractIds.length > 0 ? (
-            <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+            <div className="sgp-flex-row-gap-6">
               <select
                 disabled={isRunning}
                 value={selectedContractId}
@@ -198,16 +153,7 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
                     setSelectedContractId(e.target.value);
                   }
                 }}
-                style={{
-                  flex: 1,
-                  padding: "8px 10px",
-                  fontSize: "0.75rem",
-                  backgroundColor: "rgba(0,0,0,0.2)",
-                  border: "1px solid rgba(255,255,255,0.1)",
-                  borderRadius: "6px",
-                  color: "#fff",
-                  outline: "none",
-                }}
+                className="sgp-module-input"
               >
                 {detectedContractIds.map((id) => (
                   <option key={id} value={id}>
@@ -219,16 +165,16 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
               <span
                 style={{
                   fontSize: "0.8rem",
-                  color: "#a6e3a1",
+                  color: "var(--sgp-success)",
                   fontWeight: "bold",
                 }}
                 title="Contrato detectado automaticamente"
               >
-                ✓
+                <Icon name="✓" size={14} />
               </span>
             </div>
           ) : (
-            <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+            <div className="sgp-flex-row-gap-6">
               <input
                 type="text"
                 inputMode="numeric"
@@ -239,27 +185,11 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
                   setManualContractId(e.target.value.replace(/\D/g, ""))
                 }
                 placeholder="Ex: 138848"
-                style={{
-                  flex: 1,
-                  boxSizing: "border-box",
-                  padding: "8px 10px",
-                  fontSize: "0.75rem",
-                  backgroundColor: "rgba(0,0,0,0.2)",
-                  border: "1px solid rgba(255,255,255,0.1)",
-                  borderRadius: "6px",
-                  color: "#fff",
-                  outline: "none",
-                }}
+                className="sgp-module-input"
               />
               {detectedContractIds.length > 0 && (
                 <button
-                  className="sgp-btn sgp-btn-secondary"
-                  style={{
-                    padding: "6px 10px",
-                    fontSize: "0.62rem",
-                    width: "auto",
-                    background: "rgba(255,255,255,0.05)",
-                  }}
+                  className="sgp-btn sgp-btn-secondary sgp-module-btn-mudar"
                   onClick={() => setIsManualInput(false)}
                 >
                   Voltar
@@ -271,11 +201,12 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
             <span
               style={{
                 fontSize: "0.6rem",
-                color: "var(--sgp-accent, #62b6cb)",
+                color: "var(--sgp-accent)",
                 opacity: 0.8,
               }}
             >
-              ✓ Detectado automaticamente a partir da página ativa.
+              <Icon name="✓" size={14} /> Detectado automaticamente a partir da
+              página ativa.
             </span>
           )}
         </div>
@@ -283,35 +214,12 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
 
       {/* SELEÇÃO DOS SERVIÇOS */}
       {!isRunning && (
-        <div
-          className="sgp-card"
-          style={{
-            padding: "12px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <span
-              style={{
-                fontSize: "0.68rem",
-                fontWeight: "bold",
-                color: "rgba(255,255,255,0.7)",
-                textTransform: "uppercase",
-              }}
-            >
+        <div className="sgp-card sgp-module-card">
+          <div className="sgp-module-section-header">
+            <span className="sgp-module-section-title">
               Serviços Digitais a Lançar
             </span>
-            <span
-              style={{ fontSize: "0.62rem", color: "rgba(255,255,255,0.4)" }}
-            >
+            <span className="sgp-module-section-subtitle">
               {selectedServices.length} selecionado(s)
             </span>
           </div>
@@ -330,7 +238,7 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
               }}
               onClick={() => applyPreset("combo_600")}
             >
-              🚀 Combo 600 (3)
+              <Icon name="🚀" size={14} /> Combo 600 (3)
             </button>
             <button
               className="sgp-btn"
@@ -344,7 +252,7 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
               }}
               onClick={() => applyPreset("combo_920")}
             >
-              👑 Combo 920 (5)
+              <Icon name="👑" size={14} /> Combo 920 (5)
             </button>
             <button
               className="sgp-btn"
@@ -352,9 +260,9 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
                 flex: 0.8,
                 padding: "4px",
                 fontSize: "0.6rem",
-                background: "rgba(243,139,168,0.1)",
-                color: "#f38ba8",
-                border: "1px solid rgba(243,139,168,0.1)",
+                background: "var(--sgp-error-bg)",
+                color: "var(--sgp-error)",
+                border: "1px solid var(--sgp-error-bg)",
               }}
               onClick={() => applyPreset("none")}
             >
@@ -363,66 +271,30 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
           </div>
 
           {/* Grade de opções de Serviços */}
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "6px",
-              maxHeight: "160px",
-              overflowY: "auto",
-              paddingRight: "4px",
-            }}
-          >
+          <div className="sgp-module-service-grid">
             {AVAILABLE_SERVICES.map((service) => {
               const checked = selectedServices.includes(service.id);
               return (
                 <div
                   key={service.id}
                   onClick={() => handleToggleService(service.id)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: "8px 10px",
-                    borderRadius: "6px",
-                    backgroundColor: checked
-                      ? "rgba(98, 182, 203, 0.1)"
-                      : "rgba(255,255,255,0.02)",
-                    border: `1px solid ${checked ? "rgba(98, 182, 203, 0.3)" : "rgba(255,255,255,0.05)"}`,
-                    cursor: "pointer",
-                    transition: "all 0.2s ease",
-                  }}
+                  className={`sgp-module-service-option ${checked ? "checked" : "unchecked"}`}
                 >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                    }}
-                  >
+                  <div className="sgp-module-service-label">
                     <input
                       type="checkbox"
                       checked={checked}
-                      onChange={() => {}} // Tratado no div principal
-                      style={{ cursor: "pointer" }}
+                      onChange={() => {}}
+                      className="sgp-cursor-pointer"
                     />
                     <span
-                      style={{
-                        fontSize: "0.7rem",
-                        color: checked ? "#fff" : "rgba(255,255,255,0.8)",
-                      }}
+                      className={`sgp-module-service-text ${checked ? "checked" : "unchecked"}`}
                     >
                       {service.label}
                     </span>
                   </div>
                   <span
-                    style={{
-                      fontSize: "0.62rem",
-                      color: checked
-                        ? "var(--sgp-accent, #62b6cb)"
-                        : "rgba(255,255,255,0.4)",
-                      fontWeight: "bold",
-                    }}
+                    className={`sgp-module-service-price ${checked ? "checked" : "unchecked"}`}
                   >
                     {service.price}
                   </span>
@@ -435,45 +307,17 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
 
       {/* SEÇÃO DE ALTERAÇÃO DE PLANO */}
       {!isRunning && (
-        <div
-          className="sgp-card"
-          style={{
-            padding: "12px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <span
-              style={{
-                fontSize: "0.68rem",
-                fontWeight: "bold",
-                color: "rgba(255,255,255,0.7)",
-                textTransform: "uppercase",
-              }}
-            >
-              ⚙️ Alteração de Plano
+        <div className="sgp-card sgp-module-card">
+          <div className="sgp-module-section-header">
+            <span className="sgp-module-section-title">
+              <Icon name="⚙️" size={14} /> Alteração de Plano
             </span>
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-                cursor: "pointer",
-              }}
-            >
+            <label className="sgp-flex-row-gap-6 sgp-cursor-pointer">
               <input
                 type="checkbox"
                 checked={changePlan}
                 onChange={(e) => setChangePlan(e.target.checked)}
-                style={{ cursor: "pointer" }}
+                className="sgp-cursor-pointer"
               />
               <span
                 style={{
@@ -488,20 +332,10 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
           </div>
 
           {changePlan && (
-            <div
-              className="animate-fade"
-              style={{ display: "flex", flexDirection: "column", gap: "8px" }}
-            >
+            <div className="sgp-flex-col-gap-8 animate-fade">
               {/* Modelo de Contrato */}
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: "4px" }}
-              >
-                <label
-                  style={{
-                    fontSize: "0.62rem",
-                    color: "rgba(255,255,255,0.5)",
-                  }}
-                >
+              <div className="sgp-module-form-field">
+                <label className="sgp-module-label">
                   MODELO DE CONTRATO (SELECT2)
                 </label>
                 <input
@@ -510,17 +344,7 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
                   value={contractTemplate}
                   onChange={(e) => setContractTemplate(e.target.value)}
                   placeholder="Ex: CONTRATO RESIDENCIAL 600MEGA"
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: "6px 8px",
-                    fontSize: "0.75rem",
-                    backgroundColor: "rgba(0,0,0,0.2)",
-                    border: "1px solid rgba(255,255,255,0.1)",
-                    borderRadius: "6px",
-                    color: "#fff",
-                    outline: "none",
-                  }}
+                  className="sgp-module-input sgp-w-full"
                 />
                 <datalist id="contract-templates-list">
                   <option value="CONTRATO RESIDENCIAL 600MEGA" />
@@ -536,15 +360,8 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
               </div>
 
               {/* Plano de Internet */}
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: "4px" }}
-              >
-                <label
-                  style={{
-                    fontSize: "0.62rem",
-                    color: "rgba(255,255,255,0.5)",
-                  }}
-                >
+              <div className="sgp-module-form-field">
+                <label className="sgp-module-label">
                   PLANO DE INTERNET (SELECT2)
                 </label>
                 <input
@@ -553,17 +370,7 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
                   value={internetPlan}
                   onChange={(e) => setInternetPlan(e.target.value)}
                   placeholder="Ex: NOVO - COMBO RESIDENCIAL 600MEGA..."
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: "6px 8px",
-                    fontSize: "0.75rem",
-                    backgroundColor: "rgba(0,0,0,0.2)",
-                    border: "1px solid rgba(255,255,255,0.1)",
-                    borderRadius: "6px",
-                    color: "#fff",
-                    outline: "none",
-                  }}
+                  className="sgp-module-input sgp-w-full"
                 />
                 <datalist id="internet-plans-list">
                   <option value="NOVO - COMBO RESIDENCIAL 600MEGA FIDELIDADE + LIVRARIA DIGITAL" />
@@ -578,30 +385,9 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
 
       {/* LOG DE EXECUÇÃO EM TEMPO REAL */}
       {(isRunning || data.logs.length > 0) && (
-        <div
-          className="sgp-card"
-          style={{
-            padding: "12px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <span
-              style={{
-                fontSize: "0.68rem",
-                fontWeight: "bold",
-                color: "rgba(255,255,255,0.7)",
-                textTransform: "uppercase",
-              }}
-            >
+        <div className="sgp-card sgp-module-card">
+          <div className="sgp-module-section-header">
+            <span className="sgp-module-section-title">
               Progresso do Lançamento
             </span>
             {isRunning && (
@@ -612,36 +398,21 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
                   width: "8px",
                   height: "8px",
                   borderRadius: "50%",
-                  backgroundColor: "#a6e3a1",
+                  backgroundColor: "var(--sgp-success)",
                 }}
               ></span>
             )}
           </div>
 
-          <div
-            style={{
-              backgroundColor: "#0d1117",
-              borderRadius: "6px",
-              padding: "8px",
-              fontFamily: "Consolas, monospace",
-              fontSize: "0.62rem",
-              color: "#c9d1d9",
-              maxHeight: "120px",
-              overflowY: "auto",
-              display: "flex",
-              flexDirection: "column",
-              gap: "4px",
-              border: "1px solid rgba(255,255,255,0.05)",
-            }}
-          >
+          <div className="sgp-module-log-container">
             {data.logs.map((log, idx) => {
               const isSuccess = log.includes("✓");
               const isError = log.includes("Erro") || log.includes("❌");
               const color = isSuccess
-                ? "#a6e3a1"
+                ? "var(--sgp-success)"
                 : isError
-                  ? "#f38ba8"
-                  : "#c9d1d9";
+                  ? "var(--sgp-error)"
+                  : "var(--sgp-text)";
               return (
                 <div key={idx} style={{ color }}>
                   {log}
@@ -649,7 +420,7 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
               );
             })}
             {data.logs.length === 0 && (
-              <span style={{ color: "rgba(255,255,255,0.3)" }}>
+              <span className="sgp-module-log-placeholder">
                 Aguardando início...
               </span>
             )}
@@ -658,40 +429,17 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
       )}
 
       {/* AÇÕES DE EXECUÇÃO */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+      <div className="sgp-flex-col-gap-8">
         {isRunning ? (
           <button
-            className="sgp-btn"
-            style={{
-              padding: "10px",
-              fontSize: "0.72rem",
-              fontWeight: "bold",
-              background: "#f38ba8",
-              color: "#11111b",
-              borderRadius: "6px",
-              cursor: "pointer",
-              border: "none",
-              width: "100%",
-            }}
+            className="sgp-btn sgp-module-action-btn sgp-module-action-btn-error"
             onClick={pauseAutomation}
           >
             ⏸ Pausar Automação
           </button>
         ) : (
           <button
-            className="sgp-btn pulsing-btn-accent"
-            style={{
-              padding: "10px",
-              fontSize: "0.72rem",
-              fontWeight: "bold",
-              background: "linear-gradient(90deg, #62b6cb 0%, #358f9f 100%)",
-              color: "#000",
-              borderRadius: "6px",
-              cursor: "pointer",
-              border: "none",
-              width: "100%",
-              boxShadow: "0 4px 15px rgba(98, 182, 203, 0.3)",
-            }}
+            className="sgp-btn pulsing-btn-accent sgp-module-action-btn sgp-module-action-btn-accent"
             onClick={() =>
               startAutomation(
                 contractId,
@@ -703,7 +451,7 @@ export const ServicosModule: React.FC<ServicosModuleProps> = ({
               )
             }
           >
-            🚀 Lançar Serviços em Lote
+            <Icon name="🚀" size={16} /> Lançar Serviços em Lote
           </button>
         )}
 

@@ -44,9 +44,9 @@ export async function searchClienteDestino(
   // Contrato antigo (ID < 20500): cálculo (+119899) funciona em 100% dos casos
   if (
     clienteIdOrigem &&
-    !isNaN(origClientId) &&
+    !Number.isNaN(origClientId) &&
     contratoIdOrigem &&
-    !isNaN(origContractId) &&
+    !Number.isNaN(origContractId) &&
     origContractId < 20500
   ) {
     console.log(
@@ -74,7 +74,7 @@ export async function searchClienteDestino(
   }
 
   // Fallback: cálculo via offset
-  if (clienteIdOrigem && !isNaN(origClientId)) {
+  if (clienteIdOrigem && !Number.isNaN(origClientId)) {
     console.log(
       `[Comodato Search] Fallback para offset +119899: ${origClientId + 119899}`
     );

@@ -72,23 +72,30 @@ export async function checkExistingComodatos(
         error: "Página não encontrada ou erro no SGP .53",
       };
     }
-    const ths = Array.from(doc.querySelectorAll("th"));
     let idIdx = 0;
     let statusIdx = 6;
     let itensIdx = 9;
     let contratoIdx = 3;
 
-    if (ths.length > 0) {
-      const headers = ths.map(
-        (th) => th.textContent?.trim().toUpperCase() || ""
+    const headerCells = Array.from(
+      doc.querySelectorAll(
+        "th, thead td, thead th, .tablelist thead tr:first-child td, .tablelist thead tr:first-child th"
+      )
+    );
+    if (headerCells.length > 0) {
+      const headers = headerCells.map(
+        (h) => h.textContent?.trim().toUpperCase() || ""
       );
-      const fId = headers.findIndex((h) => h === "ID");
-      const fStatus = headers.findIndex((h) => h === "STATUS");
+      const fId = headers.indexOf("ID");
+      const fStatus = headers.indexOf("STATUS");
       const fItens = headers.findIndex(
         (h) => h === "ITENS" || h.includes("ITEM") || h === "PRODUTO"
       );
       const fContrato = headers.findIndex(
         (h) => h === "CONTRATO" || h.includes("CONTRATO")
+      );
+      const fOS = headers.findIndex(
+        (h) => h === "OS" || h.includes("ORDEM") || h.includes("SERVIÇO")
       );
 
       if (fId !== -1) idIdx = fId;
@@ -96,11 +103,15 @@ export async function checkExistingComodatos(
       if (fItens !== -1) itensIdx = fItens;
       if (fContrato !== -1) contratoIdx = fContrato;
       console.log(
-        `[SGP] Índices mapeados via TH - ID: ${idIdx}, Status: ${statusIdx}, Itens: ${itensIdx}, Contrato: ${contratoIdx}`
+        `[SGP] Índices mapeados via headers - ID: ${idIdx}, Status: ${statusIdx}, Itens: ${itensIdx}, Contrato: ${contratoIdx}${fOS !== -1 ? `, OS: ${fOS}` : ""}`
       );
     }
 
-    const rows = Array.from(doc.querySelectorAll("tr"));
+    const comodatoTable = doc.querySelector(
+      'table.tablelist, table.list, table[class*="list"], table[class*="comodato"]'
+    );
+    const tableBody = comodatoTable || doc.body;
+    const rows = Array.from(tableBody.querySelectorAll("tr"));
     const existingComodatos: string[] = [];
     const comodatosRaw: {
       id: string;
@@ -108,7 +119,9 @@ export async function checkExistingComodatos(
       itens: string;
       contrato: string;
     }[] = [];
-    console.log(`[SGP] Analisando ${rows.length} linhas da tabela no .53...`);
+    console.log(
+      `[SGP] Analisando ${rows.length} linhas da tabela no .53${comodatoTable ? " (tabela filtrada)" : " (documento inteiro — fallback)"}...`
+    );
 
     for (const row of rows) {
       const cells = Array.from(row.querySelectorAll("td"));
@@ -119,7 +132,7 @@ export async function checkExistingComodatos(
         const itens = cells[itensIdx]?.textContent?.trim() || "";
         const contrato = cells[contratoIdx]?.textContent?.trim() || "";
 
-        if (id && !isNaN(Number(id)) && id.length >= 4) {
+        if (id && !Number.isNaN(Number(id)) && id.length >= 4) {
           console.log(
             `[SGP] Comodato encontrado - ID: ${id}, Status: ${status}, Itens: ${itens}, Contrato: ${contrato}`
           );

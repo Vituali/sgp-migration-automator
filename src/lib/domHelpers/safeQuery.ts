@@ -11,9 +11,3 @@ export function $$<T extends HTMLElement = HTMLElement>(
 ): T[] {
   return Array.from(root.querySelectorAll(selector)) as T[];
 }
-
-export function byId<T extends HTMLElement = HTMLElement>(
-  id: string
-): T | null {
-  return document.getElementById(id) as T | null;
-}

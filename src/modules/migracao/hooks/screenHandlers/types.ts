@@ -1,9 +1,9 @@
 import type React from "react";
-import type { MigrationData } from "../../../../types/migration";
-import type { WorkMode } from "../../../../lib/storage";
 import type { SGPScreen } from "../../../../lib/detect";
+import type { WorkMode } from "../../../../lib/storage";
+import type { MigrationData } from "../../../../types/migration";
 
-export interface AutomationApi {
+interface AutomationApi {
   isSearchingOnu: boolean;
   handleCollectOnu: () => Promise<void>;
   handleGoToCancel: () => Promise<void>;

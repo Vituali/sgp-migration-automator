@@ -30,7 +30,7 @@ export const handleCheckOnline: ScreenHandler = async (ctx) => {
     const statusConn = document.getElementById("statusconn");
     const onlineH1 = statusConn?.querySelector("h1");
 
-    if (onlineH1 && onlineH1.innerText.toLowerCase().includes("online")) {
+    if (onlineH1?.innerText.toLowerCase().includes("online")) {
       console.log(
         "[Sidebar] Checkmate! Cliente ONLINE. Finalizando parte do .53."
       );

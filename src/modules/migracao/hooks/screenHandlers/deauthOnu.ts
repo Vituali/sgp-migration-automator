@@ -1,8 +1,8 @@
 import { $, $$ } from "../../../../lib/domHelpers";
 import { SELECTORS } from "../../../../lib/selectors";
+import { getFlag, setFlag } from "../../../../lib/sessionFlags";
 import { sgp } from "../../../../lib/sgp";
 import { toast } from "../../../../lib/toast";
-import { getFlag, setFlag } from "../../../../lib/sessionFlags";
 import type { ScreenHandler } from "./types";
 
 export const handleDeauthOnu: ScreenHandler = async (ctx) => {

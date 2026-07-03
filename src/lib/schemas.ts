@@ -128,7 +128,7 @@ export const ServicosDataSchema = z
 // 📦 UiSettings
 // =========================================================================
 const workModeEnum = z
-  .enum(["migration", "comodato", "servicos", "menu", "migration_sva"])
+  .enum(["migration", "comodato", "servicos", "menu"])
   .catch("menu");
 
 export const UiSettingsSchema = z

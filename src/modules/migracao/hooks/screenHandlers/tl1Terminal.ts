@@ -1,11 +1,11 @@
-import { $$, getTextDeep } from "../../../../lib/domHelpers";
-import { getFlag, setFlag } from "../../../../lib/sessionFlags";
-import { checkIfHasOpticsPower } from "../../automation";
-import { logger } from "../../../../lib/logger";
-import { toast } from "../../../../lib/toast";
 import { DESTINO } from "../../../../lib/constants";
+import { $$, getTextDeep } from "../../../../lib/domHelpers";
+import { logger } from "../../../../lib/logger";
+import { getFlag, setFlag } from "../../../../lib/sessionFlags";
 import { sgp } from "../../../../lib/sgp";
+import { toast } from "../../../../lib/toast";
 import type { StepId } from "../../../../types/migration";
+import { checkIfHasOpticsPower } from "../../automation";
 import type { ScreenHandler } from "./types";
 
 export const handleTl1Terminal: ScreenHandler = async (ctx) => {
@@ -28,7 +28,7 @@ export const handleTl1Terminal: ScreenHandler = async (ctx) => {
       $$<HTMLIFrameElement>("iframe").forEach((f) => {
         try {
           const doc = f.contentDocument || f.contentWindow?.document;
-          if (doc) deepText += " " + getTextDeep(doc.body);
+          if (doc) deepText += ` ${getTextDeep(doc.body)}`;
         } catch {
           logger.warn("iframe access error (cross-origin)");
         }
@@ -150,10 +150,9 @@ export const handleTl1Terminal: ScreenHandler = async (ctx) => {
             "[Sidebar] Aguardando potência ONU. Auto-refresh em 15s..."
           );
         }
-        if (getFlag("fttxTimerStarted")) {
-          const elapsed = Math.floor(
-            (Date.now() - getFlag("fttxTimerStarted")!) / 1000
-          );
+        const fttxStarted = getFlag("fttxTimerStarted");
+        if (fttxStarted) {
+          const elapsed = Math.floor((Date.now() - fttxStarted) / 1000);
           const remaining = Math.max(0, 15 - elapsed);
           setRefreshCountdown(remaining);
 

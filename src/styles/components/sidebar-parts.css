@@ -44,7 +44,7 @@
   background: var(--sgp-gradient-accent);
   color: #07070d;
   font-weight: var(--sgp-font-weight-bold);
-  box-shadow: 0 4px 14px rgba(112, 139, 253, 0.25);
+  box-shadow: 0 4px 14px var(--sgp-glow);
 }
 
 .sgp-menu-btn-large.secondary {
@@ -55,7 +55,7 @@
 
 .sgp-menu-btn-large:hover {
   transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(112, 139, 253, 0.35);
+  box-shadow: 0 8px 24px var(--sgp-glow);
   border-color: var(--sgp-border-accent);
 }
 
@@ -183,7 +183,7 @@
   font-size: 0.8rem;
   opacity: 0.9;
   margin-top: 4px;
-  color: #a6e3a1;
+  color: var(--sgp-success);
   font-weight: bold;
 }
 
@@ -198,7 +198,7 @@
    ══════════════════════════════════════════ */
 
 .sgp-work-pace-card {
-  border-top: 1px solid rgba(137, 180, 250, 0.2);
+  border-top: 1px solid var(--sgp-border-accent);
   margin-top: 12px;
 }
 
@@ -289,18 +289,18 @@
 }
 
 .sgp-pace-summary-box.sprint {
-  background: rgba(112, 139, 253, 0.12);
-  border-color: rgba(112, 139, 253, 0.25);
+  background: var(--sgp-accent-soft);
+  border-color: var(--sgp-border-accent);
 }
 
 .sgp-pace-summary-box.ok {
-  background: rgba(34, 197, 94, 0.08);
-  border-color: rgba(34, 197, 94, 0.2);
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(16, 185, 129, 0.2);
 }
 
 .sgp-pace-summary-box.slow {
-  background: rgba(244, 63, 94, 0.08);
-  border-color: rgba(244, 63, 94, 0.2);
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.2);
 }
 
 .sgp-pace-mini-label {
@@ -426,7 +426,7 @@
   color: var(--sgp-accent);
 }
 .sgp-milestone-row span.val.lunch-accent {
-  color: #fab387;
+  color: var(--sgp-accent-orange);
 }
 
 /* ══════════════════════════════════════════
@@ -492,7 +492,7 @@
 }
 
 .sgp-history-item:hover {
-  background: rgba(112, 139, 253, 0.04);
+  background: var(--sgp-accent-soft);
 }
 .sgp-history-item:last-child {
   border-bottom: none;
@@ -532,7 +532,7 @@
 .sgp-queue-section {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px dashed rgba(112, 139, 253, 0.25);
+  border-top: 1px dashed var(--sgp-border-accent);
 }
 
 .sgp-queue-header {
@@ -552,7 +552,7 @@
 
 .sgp-queue-counter {
   font-size: 0.7rem;
-  color: #22c55e;
+  color: var(--sgp-success);
   font-weight: var(--sgp-font-weight-semibold);
 }
 

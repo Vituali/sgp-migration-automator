@@ -1,12 +1,12 @@
 import type { MigrationData } from "../../types/migration";
-import { SELECTORS } from "../selectors";
-import { clickOrSimulate } from "./clickUtils";
-import { waitForElement } from "./waitFor";
-import { select2SetValue, select2SetByText } from "../select2";
-import { storage } from "../storage";
-import { toast } from "../toast";
 import { extractDocument } from "../cpfCnpj";
 import { $, $$ } from "../domHelpers";
+import { select2SetByText, select2SetValue } from "../select2";
+import { SELECTORS } from "../selectors";
+import { storage } from "../storage";
+import { toast } from "../toast";
+import { clickOrSimulate } from "./clickUtils";
+import { waitForElement } from "./waitFor";
 
 const cleanName = (raw: string): string => {
   if (!raw) return "";
@@ -96,7 +96,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
     if (parent) {
       const fullText = parent.textContent || "";
       const match = fullText.match(/Nome\/Razão\s*Social\s*:\s*([^|]+)/i);
-      if (match && match[1]) {
+      if (match?.[1]) {
         data.nomeCliente = cleanName(match[1]);
       }
     }
@@ -108,14 +108,14 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
       const boxText = boxHeader.textContent || "";
       if (!data.nomeCliente) {
         const match = boxText.match(/Nome\/Razão\s*Social\s*:\s*([^\n\r]+)/i);
-        if (match && match[1]) {
+        if (match?.[1]) {
           const cleaned = cleanName(match[1]);
           if (cleaned && cleaned.length > 3) data.nomeCliente = cleaned;
         }
       }
       if (!data.documentoCliente) {
         const docMatch = boxText.match(/CPF\/CNPJ\s*:\s*([^\n\r]+)/i);
-        if (docMatch && docMatch[1]) {
+        if (docMatch?.[1]) {
           const cleaned = docMatch[1].trim();
           if (cleaned.length > 5) data.documentoCliente = cleaned;
         }
@@ -208,7 +208,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
   }
 
   let ipInput = $<HTMLInputElement>("#id_servicoi-ip");
-  if (!ipInput || !ipInput.value) {
+  if (!ipInput?.value) {
     const serviceTab = $$<HTMLElement>("a.ui-tabs-anchor").find((el) =>
       el.textContent?.includes("Dados do Serviço")
     );
@@ -414,8 +414,8 @@ export async function cancelContract(autoSubmit = true) {
 
   if (btn) {
     if (document.body.innerText.toLowerCase().includes("fidelidade")) {
-      btn.style.outline = "3px solid #ffcc00";
-      btn.style.boxShadow = "0 0 10px #ffcc00";
+      btn.style.outline = "3px solid var(--sgp-warning)";
+      btn.style.boxShadow = "0 0 10px var(--sgp-warning)";
     }
 
     if (autoSubmit) {
@@ -479,7 +479,7 @@ export async function cancelContract(autoSubmit = true) {
 export async function changeLogin(data: MigrationData, autoSubmit = true) {
   const loginEl = $<HTMLInputElement>(SELECTORS.origemLogin.login);
   const novoLogin =
-    data.loginAlterado || (data.loginOriginal ? data.loginOriginal + "1" : "");
+    data.loginAlterado || (data.loginOriginal ? `${data.loginOriginal}1` : "");
 
   if (loginEl && novoLogin) {
     loginEl.value = novoLogin;

@@ -1,8 +1,8 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import Sidebar from "./Sidebar";
-import type { UiSettings } from "../lib/storage";
 import { ensureSessionToken } from "../lib/sessionFlags";
+import type { UiSettings } from "../lib/storage";
+import Sidebar from "./Sidebar";
 
 import sidebarCss from "./sidebar.css?inline";
 
@@ -27,9 +27,13 @@ async function init() {
     const token = ensureSessionToken();
     document.documentElement.dataset.sgpToken = token;
 
-    // Prefixar timestamps nos logs do content script para facilitar debug
-    // Evita prefixar se a primeira string já começa com um timestamp ISO (para não duplicar)
-    (function () {
+    // Suprime console.log em produção; em dev prefixa com timestamp
+    (() => {
+      if (!import.meta.env.DEV) {
+        console.log = () => {};
+        console.debug = () => {};
+        return;
+      }
       const origLog = console.log.bind(console);
       const origWarn = console.warn.bind(console);
       const origError = console.error.bind(console);

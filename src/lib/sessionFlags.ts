@@ -60,10 +60,6 @@ const defaults: SessionFlags = {
 
 const flags: SessionFlags = { ...defaults };
 
-export function resetFlags(): void {
-  Object.assign(flags, defaults);
-}
-
 export function setFlag<K extends keyof SessionFlags>(
   key: K,
   value: SessionFlags[K]
@@ -101,9 +97,3 @@ export function ensureSessionToken(): string {
 export function getSessionToken(): string | null {
   return sessionToken;
 }
-
-export function validateSessionToken(token: unknown): boolean {
-  return token === sessionToken;
-}
-
-export { flags };

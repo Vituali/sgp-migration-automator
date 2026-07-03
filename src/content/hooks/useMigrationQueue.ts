@@ -1,11 +1,11 @@
-import { useState, useEffect, useCallback } from "react";
-import { storage } from "../../lib/storage";
-import { sgp } from "../../lib/sgp";
-import { toast } from "../../lib/toast";
+import { useCallback, useEffect, useState } from "react";
 import {
   registerTabForQueueId,
   updateQueueStatusOnly,
 } from "../../lib/queueUtils";
+import { sgp } from "../../lib/sgp";
+import { storage } from "../../lib/storage";
+import { toast } from "../../lib/toast";
 import type { MigrationData } from "../../types/migration";
 
 interface UseMigrationQueueProps {
@@ -46,18 +46,19 @@ export function useMigrationQueue({
     }
     loadQueue();
 
-    const handleStorageChange = (
+    const handleStorageChange = async (
       changes: { [key: string]: chrome.storage.StorageChange },
       areaName: string
     ) => {
       if (areaName !== "local") return;
-      if (changes["sgp_migration_queue"]) {
-        const nextQueue = changes["sgp_migration_queue"].newValue as
+      if (changes.sgp_migration_queue) {
+        const nextQueue = changes.sgp_migration_queue.newValue as
           | {
               queue: string[];
               index: number;
               statuses?: Record<string, string>;
               tabAssignments?: Record<number, string>;
+              contractToTaskMap?: Record<string, string>;
             }
           | undefined;
         if (isMounted) {
@@ -79,7 +80,7 @@ export function useMigrationQueue({
         if (key.startsWith("sgp_migration_backup_")) {
           const contractId = key.replace("sgp_migration_backup_", "");
           const val = changes[key].newValue as MigrationData | undefined;
-          if (val && val.loginOriginal && isMounted) {
+          if (val?.loginOriginal && isMounted) {
             setQueueLogins((prev) => ({
               ...prev,
               [contractId]: val.loginOriginal || "",
@@ -113,7 +114,7 @@ export function useMigrationQueue({
         const backup = result[`sgp_migration_backup_${id}`] as
           | MigrationData
           | undefined;
-        if (backup && backup.loginOriginal) {
+        if (backup?.loginOriginal) {
           logins[id] = backup.loginOriginal;
         }
       });
@@ -219,6 +220,9 @@ export function useMigrationQueue({
   const handleClearQueue = useCallback(async () => {
     sessionStorage.clear();
     await storage.clearGlobalQueue();
+    // Limpa todos os backups acumulados — estavam vazando memória
+    // pois cada updateData() criava sgp_migration_backup_{id} sem nunca remover
+    await storage.clearAllBackups();
     // Limpa também os dados do cliente coletado para resetar o módulo completamente.
     // Sem isso, `collectedData` fica preenchido mesmo sem fila, travando a UI
     // e impedindo a adição de novos clientes ou nova busca.

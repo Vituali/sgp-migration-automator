@@ -1,4 +1,5 @@
-import React from "react";
+import type React from "react";
+import { Icon } from "../../../lib/Icon";
 
 interface ComodatoActionOverlayProps {
   screen: string;
@@ -16,50 +17,25 @@ export const ComodatoActionOverlay: React.FC<ComodatoActionOverlayProps> = ({
   if (screen !== "comodato_add") return null;
 
   return (
-    <div
-      className="sgp-card animate-fade"
-      style={{
-        padding: "16px 12px",
-        border: "1px solid var(--sgp-success)",
-        marginTop: 16,
-      }}
-    >
-      <h4
-        style={{
-          margin: "0 0 12px 0",
-          fontSize: "0.9rem",
-          color: "var(--sgp-success)",
-        }}
-      >
-        ⚡ AÇÃO DISPONÍVEL
+    <div className="sgp-card sgp-comodato-action-card animate-fade">
+      <h4>
+        <Icon name="⚡" size={16} /> AÇÃO DISPONÍVEL
       </h4>
-      <p style={{ fontSize: "0.8rem", opacity: 0.8, marginBottom: 12 }}>
+      <p className="sgp-comodato-action-desc">
         Preencher formulário para <b>{selectedLabel}</b>
       </p>
-      <div style={{ display: "flex", gap: "8px" }}>
+      <div className="sgp-flex-row-gap-8">
         <button
-          className="sgp-btn sgp-btn-success"
+          className="sgp-btn sgp-btn-success sgp-comodato-btn-full"
           onClick={onFill}
-          style={{
-            flex: 1,
-            padding: "12px",
-            fontSize: "0.95rem",
-            fontWeight: "bold",
-          }}
         >
-          🚀 Preencher
+          <Icon name="🚀" size={16} /> Preencher
         </button>
         <button
-          className="sgp-btn sgp-btn-primary"
+          className="sgp-btn sgp-btn-primary sgp-comodato-btn-full"
           onClick={onSave}
-          style={{
-            flex: 1,
-            padding: "12px",
-            fontSize: "0.95rem",
-            fontWeight: "bold",
-          }}
         >
-          💾 Salvar
+          <Icon name="💾" size={16} /> Salvar
         </button>
       </div>
     </div>

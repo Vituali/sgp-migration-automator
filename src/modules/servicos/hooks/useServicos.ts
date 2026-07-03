@@ -1,19 +1,19 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { DESTINO } from "../../../lib/constants";
+import { detectScreen } from "../../../lib/detect";
+import { select2SetByText } from "../../../lib/select2";
+import { getFlag, setFlag } from "../../../lib/sessionFlags";
+import { storage } from "../../../lib/storage";
+import { toast } from "../../../lib/toast";
 import type {
   BackgroundRequest,
   BackgroundResponse,
 } from "../../../types/messages";
-import { storage } from "../../../lib/storage";
-import { toast } from "../../../lib/toast";
-import { detectScreen } from "../../../lib/detect";
-import { setFlag, getFlag } from "../../../lib/sessionFlags";
+import type { ServicosData } from "../../../types/servicos";
 import {
   setSelect2Service,
   submitServiceForm,
 } from "../utils/servicosDomHelpers";
-import { select2SetByText } from "../../../lib/select2";
-import type { ServicosData } from "../../../types/servicos";
 
 const INITIAL_SERVICOS_DATA: ServicosData = {
   contractId: "",
@@ -323,7 +323,7 @@ export const useServicos = () => {
     internetPlan = "",
     internetServiceId = ""
   ) => {
-    if (!contractId || isNaN(Number(contractId))) {
+    if (!contractId || Number.isNaN(Number(contractId))) {
       toast.error("Por favor, insira um ID de contrato válido.");
       return;
     }

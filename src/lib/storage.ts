@@ -1,26 +1,21 @@
+import type { BackgroundRequest, BackgroundResponse } from "../types/messages";
 import type { MigrationData } from "../types/migration";
 import type { ServicosData } from "../types/servicos";
-import type { BackgroundRequest, BackgroundResponse } from "../types/messages";
 import {
+  GlobalQueueSchema,
   MigrationDataSchema,
+  MigrationHistoryItemSchema,
+  MigrationStatsSchema,
   ServicosDataSchema,
   UiSettingsSchema,
-  MigrationStatsSchema,
-  MigrationHistoryItemSchema,
   WorkSettingsSchema,
-  GlobalQueueSchema,
 } from "./schemas";
 
 const getTabKey = (tabId: number) => `sgp_migration_${tabId}`;
 const MIGRATION_COUNT = "sgp_migration_count";
 const UI_SETTINGS = "sgp_ui_settings";
 
-export type WorkMode =
-  | "migration"
-  | "comodato"
-  | "servicos"
-  | "menu"
-  | "migration_sva";
+export type WorkMode = "migration" | "comodato" | "servicos" | "menu";
 
 export interface UiSettings {
   isStepsVisible: boolean;
@@ -153,9 +148,7 @@ export const storage = {
 
   getMigrationStats: async (): Promise<MigrationStats> => {
     const result = await chrome.storage.local.get("sgp_migration_stats");
-    const parsed = MigrationStatsSchema.safeParse(
-      result["sgp_migration_stats"]
-    );
+    const parsed = MigrationStatsSchema.safeParse(result.sgp_migration_stats);
     if (!parsed.success) {
       console.warn("[Storage] MigrationStats corrompido:", parsed.error);
     }
@@ -172,7 +165,7 @@ export const storage = {
 
   getMigrationHistory: async (): Promise<MigrationHistoryItem[]> => {
     const result = await chrome.storage.local.get("sgp_migration_history");
-    const raw = result["sgp_migration_history"];
+    const raw = result.sgp_migration_history;
     if (!Array.isArray(raw)) return [];
     return raw
       .map((item: unknown) => {
@@ -226,7 +219,7 @@ export const storage = {
       const hLogin = (item.login || "").trim().toLowerCase();
       return (
         hLogin === normLogin ||
-        hLogin === normLogin + "1" ||
+        hLogin === `${normLogin}1` ||
         (normLogin.endsWith("1") && hLogin === normLogin.slice(0, -1))
       );
     });
@@ -238,41 +231,35 @@ export const storage = {
     }
 
     // 2. Verificar se está ativa em outra aba
-    const keys = await chrome.storage.local.get(null);
-    const selfTabId = currentTabId || (await getCurrentTabId());
+    // Delega ao background script que tem acesso a chrome.tabs e evita
+    // carregar chrome.storage.local.get(null) no content script
+    const result = await new Promise<BackgroundResponse>((resolve) => {
+      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
+        {
+          type: "CHECK_ACTIVE_MIGRATION",
+          login: normLogin,
+          excludeTabId: currentTabId,
+        },
+        (response) => resolve(response)
+      );
+    });
 
-    for (const key of Object.keys(keys)) {
-      if (key.startsWith("sgp_migration_")) {
-        const tabIdStr = key.replace("sgp_migration_", "");
-        const tabId = parseInt(tabIdStr, 10);
-
-        if (isNaN(tabId)) continue;
-        if (selfTabId && tabId === selfTabId) continue;
-
-        const otherData = keys[key] as MigrationData;
-        if (otherData && otherData.status !== "idle") {
-          const otherOrig = (otherData.loginOriginal || "")
-            .trim()
-            .toLowerCase();
-          const otherAlt = (otherData.loginAlterado || "").trim().toLowerCase();
-
-          if (
-            otherOrig === normLogin ||
-            otherAlt === normLogin ||
-            otherOrig + "1" === normLogin ||
-            otherOrig === normLogin + "1"
-          ) {
-            const result = { migrated: false, active: true, otherTabId: tabId };
-            checkCache = { login: normLogin, result, time: Date.now() };
-            return result;
-          }
-        }
-      }
+    if (result && "active" in result) {
+      checkCache = {
+        login: normLogin,
+        result: {
+          migrated: result.migrated || false,
+          active: result.active,
+          otherTabId: result.otherTabId,
+        },
+        time: Date.now(),
+      };
+      return checkCache.result;
     }
 
-    const result = { migrated: false, active: false };
-    checkCache = { login: normLogin, result, time: Date.now() };
-    return result;
+    const fallback = { migrated: false, active: false };
+    checkCache = { login: normLogin, result: fallback, time: Date.now() };
+    return fallback;
   },
 
   getUiSettings: async (): Promise<UiSettings> => {
@@ -296,7 +283,7 @@ export const storage = {
 
   getWorkSettings: async (): Promise<WorkSettings> => {
     const result = await chrome.storage.local.get("sgp_work_settings");
-    const parsed = WorkSettingsSchema.safeParse(result["sgp_work_settings"]);
+    const parsed = WorkSettingsSchema.safeParse(result.sgp_work_settings);
     if (!parsed.success) {
       console.warn("[Storage] WorkSettings corrompido:", parsed.error);
     }
@@ -322,7 +309,7 @@ export const storage = {
     contractToTaskMap?: Record<string, string>;
   } | null> => {
     const result = await chrome.storage.local.get("sgp_migration_queue");
-    const raw = result["sgp_migration_queue"];
+    const raw = result.sgp_migration_queue;
     if (!raw) return null;
     const parsed = GlobalQueueSchema.safeParse(raw);
     if (!parsed.success) {
@@ -358,6 +345,23 @@ export const storage = {
 
   clearGlobalQueue: async (): Promise<void> => {
     await chrome.storage.local.remove("sgp_migration_queue");
+  },
+
+  clearAllBackups: async (): Promise<void> => {
+    const all = await chrome.storage.local.get(null);
+    const backupKeys = Object.keys(all).filter((k) =>
+      k.startsWith("sgp_migration_backup_")
+    );
+    if (backupKeys.length > 0) {
+      await chrome.storage.local.remove(backupKeys);
+      console.log(
+        `[Storage] Limpos ${backupKeys.length} backups antigos (${backupKeys.join(", ")})`
+      );
+    }
+  },
+
+  removeBackup: async (contractId: string): Promise<void> => {
+    await chrome.storage.local.remove(`sgp_migration_backup_${contractId}`);
   },
 };
 

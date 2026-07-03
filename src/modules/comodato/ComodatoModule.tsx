@@ -16,17 +16,18 @@
  */
 
 import React from "react";
-import { storage } from "../../lib/storage";
+import { ContractSearch, SharedQueuePanel } from "../../content/components";
+import { Icon } from "../../lib/Icon";
+import { setQueueIndexToContract } from "../../lib/queueUtils";
 import { sgp } from "../../lib/sgp";
+import { storage } from "../../lib/storage";
 import { toast } from "../../lib/toast";
 import type { MigrationData } from "../../types/migration";
-import { ContractSearch, SharedQueuePanel } from "../../content/components";
-import { setQueueIndexToContract } from "../../lib/queueUtils";
-import { useComodato } from "./hooks/useComodato";
 import { CollectedClientCard } from "./components/CollectedClientCard";
-import { EquipmentSelector } from "./components/EquipmentSelector";
-import { ComodatoProcessActions } from "./components/ComodatoProcessActions";
 import { ComodatoActionOverlay } from "./components/ComodatoActionOverlay";
+import { ComodatoProcessActions } from "./components/ComodatoProcessActions";
+import { EquipmentSelector } from "./components/EquipmentSelector";
+import { useComodato } from "./hooks/useComodato";
 
 interface ComodatoModuleProps {
   data: MigrationData;
@@ -100,10 +101,67 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
   const isAlreadyConcluido =
     activeContractId && queueStatuses
       ? queueStatuses[activeContractId] === "concluido" ||
-        queueStatuses[activeContractId] === "já lançado"
+        queueStatuses[activeContractId] === "já lançado" ||
+        queueStatuses[activeContractId] === "concluido full"
       : false;
 
   const hasScheduledSkipRef = React.useRef<string | null>(null);
+  const pollTimerRef = React.useRef<ReturnType<typeof setInterval> | null>(
+    null
+  );
+
+  const executeSkip = React.useCallback(
+    async (nextContractId: string) => {
+      if (!activeContractId) return;
+      hasScheduledSkipRef.current = activeContractId;
+      toast.warning(
+        `Contrato ${activeContractId} concluído/lançado! Carregando próximo da fila: ${nextContractId}...`,
+        3000
+      );
+      if (activeContractId) await storage.removeBackup(activeContractId);
+      await storage.clearMigrationData();
+      const baseData = {
+        searchContractId: nextContractId,
+        status: "idle" as const,
+        timestamp: Date.now(),
+      };
+      await storage.setMigrationData(baseData as MigrationData);
+      sgp.autoSearchContract(nextContractId);
+    },
+    [activeContractId]
+  );
+
+  // Polling fallback: verifica o status da fila no storage a cada 3s
+  React.useEffect(() => {
+    if (!activeContractId || !queue || queue.length === 0) return;
+
+    const check = async () => {
+      if (hasScheduledSkipRef.current === activeContractId) return;
+      const globalQ = await storage.getGlobalQueue();
+      if (!globalQ?.statuses) return;
+      const status = globalQ.statuses[activeContractId];
+      if (
+        status === "concluido" ||
+        status === "já lançado" ||
+        status === "concluido full"
+      ) {
+        const nextGlobalId = queue[globalQ.index];
+        if (nextGlobalId && nextGlobalId !== activeContractId) {
+          executeSkip(nextGlobalId);
+        } else if (globalQ.index < queue.length - 1) {
+          handleNextInQueue();
+        }
+      }
+    };
+
+    pollTimerRef.current = setInterval(check, 3000);
+    return () => {
+      if (pollTimerRef.current) {
+        clearInterval(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    };
+  }, [activeContractId, queue, handleNextInQueue, executeSkip]);
 
   // Auto-pular comodato concluído ou já lançado se estiver na fila e habilitado
   React.useEffect(() => {
@@ -124,42 +182,21 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
     const currentGlobalContractId = queue[queueIndex];
 
     if (activeContractId !== currentGlobalContractId) {
-      // Caso 1: O index da fila já foi avançado (ex: por outra aba do .53 que terminou e fechou)
-      // Precisamos apenas sincronizar a aba atual do .35 para o novo contrato ativo na fila
+      // Caso 1: O index da fila já foi avançado
       if (currentGlobalContractId) {
-        hasScheduledSkipRef.current = activeContractId;
-        toast.warning(
-          `Contrato ${activeContractId} concluído/lançado! Carregando próximo da fila: ${currentGlobalContractId} em 2s...`,
-          3000
-        );
-        const timer = setTimeout(async () => {
-          await storage.clearMigrationData();
-          const baseData = {
-            searchContractId: currentGlobalContractId,
-            status: "idle" as const,
-            timestamp: Date.now(),
-          };
-          await storage.setMigrationData(baseData as MigrationData);
-          sgp.autoSearchContract(currentGlobalContractId);
-        }, 2000);
-        return () => clearTimeout(timer);
+        executeSkip(currentGlobalContractId);
       } else {
         toast.success("Fila finalizada! Todos os contratos processados. 🚀");
       }
     } else {
-      // Caso 2: O index ainda não foi avançado, mas o contrato atual da página já está concluído
-      // (ex: verificação de comodato silenciosa que acabou de detectar que já foi lançado)
-      // Precisamos avançar a fila global
+      // Caso 2: O index ainda não foi avançado, mas o contrato atual já está concluído
       if (queueIndex < queue.length - 1) {
         hasScheduledSkipRef.current = activeContractId;
         toast.warning(
-          `Contrato ${activeContractId} já lançado/concluído! Avançando fila global em 2s...`,
+          `Contrato ${activeContractId} já lançado/concluído! Avançando fila global...`,
           3000
         );
-        const timer = setTimeout(() => {
-          handleNextInQueue();
-        }, 2000);
-        return () => clearTimeout(timer);
+        handleNextInQueue();
       } else {
         toast.success("Fila finalizada! Todos os contratos processados. 🚀");
       }
@@ -171,75 +208,33 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
     activeContractId,
     uiSettings?.autoSkipCompletedComodato,
     handleNextInQueue,
+    executeSkip,
   ]);
 
   return (
     <div className="sgp-comodato animate-fade">
       {/* Cabeçalho do Módulo de Comodato */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "4px 12px 16px 12px",
-        }}
-      >
-        <span
-          style={{
-            fontSize: "0.7rem",
-            fontWeight: "bold",
-            color: "var(--sgp-accent)",
-            opacity: 0.8,
-            textTransform: "uppercase",
-            letterSpacing: "1px",
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-          }}
-        >
-          📦 Módulo: Comodato
+      <div className="sgp-module-header" style={{ paddingBottom: "16px" }}>
+        <span className="sgp-module-title-lg">
+          <Icon name="📦" size={14} /> Módulo: Comodato
           {comodatoCheckStatus === "checking" && (
-            <span
-              style={{
-                fontSize: "0.6rem",
-                color: "#ff9800",
-              }}
-            >
-              ● Verificando...
+            <span className="sgp-module-status-warning">
+              <Icon name="●" size={12} /> Verificando...
             </span>
           )}
           {comodatoCheckStatus === "not_launched" && (
-            <span
-              style={{
-                fontSize: "0.6rem",
-                color: "#4caf50",
-                opacity: 1,
-              }}
-            >
-              ✅ Verificado
+            <span className="sgp-module-status-success">
+              <Icon name="✅" size={14} /> Verificado
             </span>
           )}
           {comodatoCheckStatus === "launched" && (
-            <span
-              style={{
-                fontSize: "0.6rem",
-                color: "#f44336",
-                opacity: 1,
-              }}
-            >
-              ✔ Comodato já existe
+            <span className="sgp-module-status-error">
+              <Icon name="✔" size={14} /> Comodato já existe
             </span>
           )}
         </span>
         <button
-          className="sgp-btn sgp-btn-secondary"
-          style={{
-            padding: "4px 8px",
-            fontSize: "0.65rem",
-            width: "auto",
-            background: "rgba(255,255,255,0.05)",
-            opacity: 0.6,
-          }}
+          className="sgp-btn sgp-btn-secondary sgp-module-btn-mudar"
           onClick={async () => {
             setWorkMode("menu");
             await storage.setUiSettings({ currentMode: "menu" });
@@ -254,15 +249,12 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
         ? !hasCollected && (
             <div
               className="sgp-card sgp-card-waiting-start animate-fade"
-              style={{ borderColor: "var(--sgp-error, #f38ba8)" }}
+              style={{ borderColor: "var(--sgp-error)" }}
             >
-              <div
-                className="sgp-card-title sgp-card-waiting-title"
-                style={{ color: "var(--sgp-error, #f38ba8)" }}
-              >
-                ⚠️ MÓDULO DE COMODATO
+              <div className="sgp-card-title sgp-card-waiting-title sgp-text-error">
+                <Icon name="⚠️" size={16} /> MÓDULO DE COMODATO
               </div>
-              <p className="sgp-card-waiting-desc" style={{ marginBottom: 0 }}>
+              <p className="sgp-card-waiting-desc sgp-mb-0">
                 Você está no servidor de destino <b>SGP .53</b>. <br />
                 <br />
                 Para iniciar o fluxo de um novo comodato, por favor acesse o
@@ -277,7 +269,7 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
               {!queue || queue.length === 0 ? (
                 <>
                   <div className="sgp-card-title sgp-card-waiting-title">
-                    🛰️ AGUARDANDO INÍCIO
+                    <Icon name="🛰️" size={16} /> AGUARDANDO INÍCIO
                   </div>
                   <p className="sgp-card-waiting-desc">
                     Para começar, <b>pesquise o cliente</b> no SGP .35 e entre
@@ -287,25 +279,9 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
                   </p>
                 </>
               ) : (
-                <div
-                  style={{
-                    marginBottom: "16px",
-                    fontSize: "0.75rem",
-                    color: "var(--sgp-text-muted)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "4px",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontWeight: "bold",
-                      color: "var(--sgp-accent)",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.5px",
-                    }}
-                  >
-                    🤖 MODO FILA EM LOTE ATIVO
+                <div className="sgp-queue-mode-banner">
+                  <span className="sgp-queue-mode-title">
+                    <Icon name="🤖" size={16} /> MODO FILA EM LOTE ATIVO
                   </span>
                   <span>
                     Selecione um cliente na fila abaixo para iniciar. A busca
@@ -332,6 +308,7 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
                 handleNextInQueue={handleNextInQueue}
                 onPlayQueueItem={async (currentId) => {
                   await storage.setUiSettings({ isFullyAutomatic: false });
+                  if (currentId) await storage.removeBackup(currentId);
                   await storage.clearMigrationData();
                   const baseData = {
                     searchContractId: currentId,
@@ -383,8 +360,7 @@ export const ComodatoModule: React.FC<ComodatoModuleProps> = ({
       {/* Botão de Emergência / Resetar */}
       {hasCollected && !window.location.host.includes("53") && (
         <button
-          className="sgp-btn sgp-btn-secondary sgp-btn-emergency-reset"
-          style={{ marginTop: "16px", marginBottom: "16px" }}
+          className="sgp-btn sgp-btn-secondary sgp-btn-emergency-reset sgp-mt-16 sgp-mb-16"
           onClick={handleReset}
         >
           Reiniciar / Limpar tudo

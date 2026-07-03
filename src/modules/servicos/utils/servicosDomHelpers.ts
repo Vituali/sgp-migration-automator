@@ -20,7 +20,7 @@ const getDocument = (): Document => {
     }
   }) as HTMLIFrameElement;
 
-  if (iframe && iframe.contentDocument) {
+  if (iframe?.contentDocument) {
     return iframe.contentDocument;
   }
   return document;
@@ -38,7 +38,7 @@ export const findInternetServiceId = (contractId: string): string => {
       ) as HTMLAnchorElement;
       if (link) {
         const match = link.href.match(/\/servicos\/internet\/(\d+)\//);
-        if (match && match[1]) {
+        if (match?.[1]) {
           return match[1];
         }
       }
@@ -50,7 +50,7 @@ export const findInternetServiceId = (contractId: string): string => {
   ) as HTMLAnchorElement[];
   for (const link of allLinks) {
     const match = link.href.match(/\/servicos\/internet\/(\d+)\//);
-    if (match && match[1]) {
+    if (match?.[1]) {
       if (allLinks.length === 1) {
         return match[1];
       }
@@ -141,7 +141,7 @@ export const findAllContractIds = (): string[] => {
   ) as HTMLAnchorElement[];
   links.forEach((link) => {
     const match = link.href.match(/\/contrato\/(\d+)\//);
-    if (match && match[1]) {
+    if (match?.[1]) {
       ids.push(match[1]);
     }
   });

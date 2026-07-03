@@ -3,8 +3,8 @@ import {
   getServiceIssue,
   skipServiceContract,
 } from "../../../../lib/domHelpers";
-import { toast } from "../../../../lib/toast";
 import { getFlag, setFlag } from "../../../../lib/sessionFlags";
+import { toast } from "../../../../lib/toast";
 import type { ScreenHandler } from "./types";
 
 export const handleOrigemServicoList: ScreenHandler = async (ctx) => {

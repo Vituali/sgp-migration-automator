@@ -59,17 +59,17 @@
     #33ccff,
     #9933ff,
     #ff3366
-  ) !important;
-  background-size: 800px auto !important;
-  background-clip: text !important;
-  -webkit-background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  animation: scrollRGB 4s linear infinite !important;
-  font-weight: var(--sgp-font-weight-black) !important;
-  text-transform: uppercase !important;
-  display: inline-block !important;
-  filter: drop-shadow(0 0 8px rgba(112, 139, 253, 0.4)) !important;
-  background-repeat: repeat-x !important;
+  );
+  background-size: 800px auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: scrollRGB 4s linear infinite;
+  font-weight: var(--sgp-font-weight-black);
+  text-transform: uppercase;
+  display: inline-block;
+  filter: drop-shadow(0 0 8px var(--sgp-glow));
+  background-repeat: repeat-x;
 }
 
 /* ══════════════════════════════════════════
@@ -80,7 +80,7 @@
   position: fixed;
   top: 50%;
   transform: translateY(-50%);
-  background: rgba(10, 10, 18, 0.92);
+  background: rgba(8, 10, 14, 0.92);
   backdrop-filter: blur(var(--sgp-blur-md));
   -webkit-backdrop-filter: blur(var(--sgp-blur-md));
   border: 1px solid var(--sgp-border);
@@ -103,7 +103,7 @@
   color: #ffffff;
   padding-left: 14px;
   background: var(--sgp-accent);
-  box-shadow: -6px 0 25px rgba(112, 139, 253, 0.45);
+  box-shadow: -6px 0 25px var(--sgp-glow);
   border-color: rgba(255, 255, 255, 0.2);
 }
 
@@ -160,7 +160,7 @@
 }
 
 .sgp-settings-toggle-btn.active {
-  background: rgba(112, 139, 253, 0.15);
+  background: var(--sgp-accent-soft);
   color: var(--sgp-text-bold);
   border-color: var(--sgp-border-accent);
 }
@@ -184,11 +184,11 @@
 
 .sgp-header-badge-active {
   font-size: 9px;
-  background: rgba(34, 197, 94, 0.12);
-  color: #22c55e;
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--sgp-success);
   padding: 2px 8px;
   border-radius: 10px;
-  border: 1px solid rgba(34, 197, 94, 0.3);
+  border: 1px solid rgba(16, 185, 129, 0.3);
   font-weight: 800;
   letter-spacing: 0.4px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
@@ -201,17 +201,17 @@
 .sgp-dot-active {
   width: 5px;
   height: 5px;
-  background-color: #22c55e;
+  background-color: var(--sgp-success);
   border-radius: 50%;
 }
 
 .sgp-header-badge-finished {
   font-size: 9px;
-  background: rgba(112, 139, 253, 0.12);
+  background: var(--sgp-accent-soft);
   color: var(--sgp-accent);
   padding: 2px 8px;
   border-radius: 10px;
-  border: 1px solid rgba(112, 139, 253, 0.3);
+  border: 1px solid var(--sgp-border-accent);
   font-weight: 800;
   letter-spacing: 0.4px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);

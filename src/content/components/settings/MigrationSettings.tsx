@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "../../../lib/Icon";
 import { storage } from "../../../lib/storage";
 
 interface MigrationSettingsProps {
@@ -27,57 +28,28 @@ export const MigrationSettings: React.FC<MigrationSettingsProps> = ({
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="setting-group" style={{ marginBottom: "8px" }}>
+    <div className="setting-group sgp-mb-8">
       <div
         onClick={() => setExpanded((p) => !p)}
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          cursor: "pointer",
-          padding: "8px 10px",
-          background: "rgba(255, 255, 255, 0.02)",
-          border: "1px solid rgba(255, 255, 255, 0.05)",
-          borderRadius: "6px",
-          marginBottom: "6px",
-          userSelect: "none",
-          transition: "background 0.2s",
-        }}
-        className="sgp-glass-card-hover"
+        className="sgp-settings-collapsible-header"
       >
-        <span
-          className="setting-label"
-          style={{
-            fontSize: "0.7rem",
-            margin: 0,
-            color: "rgba(255, 255, 255, 0.8)",
-            fontWeight: "bold",
-          }}
-        >
-          🚀 Migração
+        <span className="sgp-settings-label-small">
+          <Icon name="🚀" size={14} /> Migração
         </span>
         <span
-          style={{
-            fontSize: "0.65rem",
-            color: "var(--sgp-text-muted)",
-            transform: expanded ? "rotate(180deg)" : "none",
-            transition: "transform 0.2s ease",
-          }}
+          className={`sgp-settings-collapsible-arrow${expanded ? " expanded" : ""}`}
         >
-          ▼
+          <Icon name="▼" size={10} />
         </span>
       </div>
       {expanded && (
-        <div
-          className="setting-control popup-settings-list animate-fade"
-          style={{ padding: "10px", marginTop: "4px", marginBottom: "8px" }}
-        >
+        <div className="setting-control popup-settings-list animate-fade sgp-settings-content">
           <div className="popup-settings-row">
             <div className="popup-settings-info-col">
-              <span className="popup-title-text" style={{ fontSize: "0.8rem" }}>
+              <span className="popup-title-text sgp-settings-title-sm">
                 Mostrar Prévia de Dados
               </span>
-              <span className="popup-desc-text" style={{ fontSize: "0.65rem" }}>
+              <span className="popup-desc-text sgp-settings-desc-sm">
                 Card com dados coletados na origem
               </span>
             </div>
@@ -96,15 +68,12 @@ export const MigrationSettings: React.FC<MigrationSettingsProps> = ({
             </label>
           </div>
 
-          <div
-            className="popup-settings-row popup-settings-row-divider"
-            style={{ paddingTop: "10px", marginTop: "4px" }}
-          >
+          <div className="popup-settings-row popup-settings-row-divider sgp-settings-divider-row">
             <div className="popup-settings-info-col">
-              <span className="popup-title-text" style={{ fontSize: "0.8rem" }}>
+              <span className="popup-title-text sgp-settings-title-sm">
                 Silenciar OLT Nokia Alto
               </span>
-              <span className="popup-desc-text" style={{ fontSize: "0.65rem" }}>
+              <span className="popup-desc-text sgp-settings-desc-sm">
                 Desativa alerta sonoro de OLT Nokia alta
               </span>
             </div>
@@ -123,15 +92,12 @@ export const MigrationSettings: React.FC<MigrationSettingsProps> = ({
             </label>
           </div>
 
-          <div
-            className="popup-settings-row popup-settings-row-divider"
-            style={{ paddingTop: "10px", marginTop: "4px" }}
-          >
+          <div className="popup-settings-row popup-settings-row-divider sgp-settings-divider-row">
             <div className="popup-settings-info-col">
-              <span className="popup-title-text" style={{ fontSize: "0.8rem" }}>
+              <span className="popup-title-text sgp-settings-title-sm">
                 Pular Reset ONU
               </span>
-              <span className="popup-desc-text" style={{ fontSize: "0.65rem" }}>
+              <span className="popup-desc-text sgp-settings-desc-sm">
                 Ignora o reset de ONU no comando TL1 Nokia
               </span>
             </div>
@@ -151,21 +117,12 @@ export const MigrationSettings: React.FC<MigrationSettingsProps> = ({
           </div>
 
           {isDeveloperMode && (
-            <div
-              className="popup-settings-row popup-settings-row-divider"
-              style={{ paddingTop: "10px", marginTop: "4px" }}
-            >
+            <div className="popup-settings-row popup-settings-row-divider sgp-settings-divider-row">
               <div className="popup-settings-info-col">
-                <span
-                  className="popup-title-text"
-                  style={{ fontSize: "0.8rem", color: "var(--sgp-accent)" }}
-                >
+                <span className="popup-title-text sgp-settings-title-sm sgp-text-accent">
                   Mostrar Meta Diária
                 </span>
-                <span
-                  className="popup-desc-text"
-                  style={{ fontSize: "0.65rem" }}
-                >
+                <span className="popup-desc-text sgp-settings-desc-sm">
                   Exibe ritmo e meta de trabalho diário
                 </span>
               </div>

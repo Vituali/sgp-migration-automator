@@ -1,5 +1,5 @@
-import type { MigrationData, StepId } from "../../../types/migration";
 import type { SGPScreen } from "../../../lib/detect";
+import type { MigrationData, StepId } from "../../../types/migration";
 
 export interface StepItem {
   id: StepId;
@@ -71,7 +71,7 @@ export function getCurrentStep(
 
   const isDestino = window.location.host.includes("53");
   if (
-    (isDestino && currentStep && currentStep.toString().includes("origem_")) ||
+    (isDestino && currentStep?.toString().includes("origem_")) ||
     currentStep === "cancel_contract" ||
     currentStep === "change_login" ||
     currentStep === "edit_onu" ||

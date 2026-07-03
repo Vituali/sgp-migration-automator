@@ -12,12 +12,11 @@ export const getTextDeep = (root: Node): string => {
   if (root.nodeType === Node.ELEMENT_NODE) {
     const el = root as HTMLElement;
     if (el.tagName === "SCRIPT" || el.tagName === "STYLE") return "";
-    text +=
-      " " + (el.innerText || "") + " " + ((el as HTMLInputElement).value || "");
-    if (el.shadowRoot) text += " " + getTextDeep(el.shadowRoot);
+    text += ` ${el.innerText || ""} ${(el as HTMLInputElement).value || ""}`;
+    if (el.shadowRoot) text += ` ${getTextDeep(el.shadowRoot)}`;
   }
   for (const child of Array.from(root.childNodes)) {
-    text += " " + getTextDeep(child);
+    text += ` ${getTextDeep(child)}`;
   }
   return text;
 };

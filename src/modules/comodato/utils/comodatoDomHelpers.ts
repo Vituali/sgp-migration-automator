@@ -44,7 +44,7 @@ export const getDocument = (): Document => {
     }
   }) as HTMLIFrameElement;
 
-  if (iframe && iframe.contentDocument) {
+  if (iframe?.contentDocument) {
     return iframe.contentDocument;
   }
   return document;
@@ -90,7 +90,7 @@ const finalizeComodatoForm = (
       collectedData?.contratoInfoOrigem?.id;
     let selectedContractAutomatically = false;
 
-    if (contratoIdOrigem && !isNaN(Number(contratoIdOrigem))) {
+    if (contratoIdOrigem && !Number.isNaN(Number(contratoIdOrigem))) {
       const origId = Number(contratoIdOrigem);
       const PreferredOffsets = [121881, 121896, 122479, 126857]; // Preferred offsets for fast matching
       const targetRanges = [
@@ -125,7 +125,7 @@ const finalizeComodatoForm = (
         if (!targetOpt) {
           for (const opt of opts) {
             const optVal = Number(opt.value);
-            if (isNaN(optVal)) continue;
+            if (Number.isNaN(optVal)) continue;
             const diff = optVal - origId;
             const inRange = targetRanges.some(
               ([min, max]) => diff >= min && diff <= max

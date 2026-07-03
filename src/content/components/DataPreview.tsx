@@ -1,4 +1,5 @@
-import React from "react";
+import { memo } from "react";
+import { Icon } from "../../lib/Icon";
 import type { MigrationData } from "../../types/migration";
 
 interface DataPreviewProps {
@@ -6,7 +7,7 @@ interface DataPreviewProps {
   onUpdate?: (updates: Partial<MigrationData>) => void;
 }
 
-const DataPreview: React.FC<DataPreviewProps> = ({ data, onUpdate }) => {
+const DataPreview = memo<DataPreviewProps>(({ data, onUpdate }) => {
   const fields = [
     { key: "loginOriginal", label: "Login", value: data.loginOriginal },
     { key: "ip", label: "Endereço IP", value: data.ip },
@@ -36,16 +37,8 @@ const DataPreview: React.FC<DataPreviewProps> = ({ data, onUpdate }) => {
         if (isMissing && !field.critical) return null;
 
         return (
-          <div
-            key={idx}
-            className="sgp-data-row"
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <div style={{ flex: 1 }}>
+          <div key={idx} className="sgp-data-row">
+            <div className="sgp-flex-1">
               <span className="sgp-data-label">{field.label}:</span>
               <span
                 className={`sgp-data-value ${isMissing ? "sgp-text-error" : ""}`}
@@ -54,26 +47,20 @@ const DataPreview: React.FC<DataPreviewProps> = ({ data, onUpdate }) => {
               </span>
             </div>
             <button
+              type="button"
               onClick={() =>
                 handleEdit(field.key, field.label, field.value || "")
               }
-              style={{
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-                fontSize: "0.8rem",
-                opacity: 0.6,
-                padding: "4px",
-              }}
+              className="sgp-border-none sgp-cursor-pointer sgp-text-sm sgp-opacity-60 sgp-p-2"
               title="Editar"
             >
-              ✏️
+              <Icon name="✏️" />
             </button>
           </div>
         );
       })}
     </div>
   );
-};
+});
 
 export default DataPreview;

@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useCallback, useState } from "react";
 import type { UiSettings } from "../../lib/storage";
 
 export type UseSidebarSettings = {

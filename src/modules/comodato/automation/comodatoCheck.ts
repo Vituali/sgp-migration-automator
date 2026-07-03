@@ -1,3 +1,5 @@
+import type { MigrationData } from "../../../types/migration";
+
 const KNOWN_OFFSETS = [121881, 121896, 122479, 126857] as const;
 
 export interface ComodatoRaw {
@@ -11,61 +13,118 @@ function parseContractId(raw: string): number {
   return Number((raw || "").replace(/\D/g, ""));
 }
 
+function extractSerialFromItens(itens: string): string {
+  const cleaned = (itens || "").toUpperCase().replace(/\s+/g, " ");
+  const knownPrefixes = ["ALCL", "NBEL", "FHTT"];
+  for (const prefix of knownPrefixes) {
+    const idx = cleaned.indexOf(prefix);
+    if (idx !== -1) {
+      const end = cleaned.indexOf(" ", idx);
+      return end === -1 ? cleaned.slice(idx) : cleaned.slice(idx, end);
+    }
+  }
+  return "";
+}
+
+const STATUS_PRIORITY: Record<string, number> = {
+  ATIVO: 0,
+  FINALIZADO: 1,
+  ABERTO: 2,
+  CADASTRADO: 3,
+};
+
+function statusPriority(status: string): number {
+  const key = (status || "").toUpperCase().trim();
+  return key in STATUS_PRIORITY ? STATUS_PRIORITY[key] : 99;
+}
+
 /**
- * Verifica se existe comodato lançado correspondente ao contrato de origem.
+ * Procura comodatos existentes que correspondam ao contrato de origem via:
+ * 1) Match exato do ID do contrato
+ * 2) Match via offset preferencial conhecido
  *
- * Apenas match preciso é considerado (ID exato ou offset preferencial conhecido)
- * para evitar falsos positivos quando o cliente tem múltiplos contratos com IDs próximos.
- *
- * Exemplo: cliente com contratos 100 e 102. Contrato 102 tem comodato no .53 (ID 122581).
- * Ao processar contrato 100, diff = 122481 cairia na faixa [122400-122550] gerando falso positivo.
- * Com match preciso, verificamos se 122581 = 100 + 122479 (122579) → não → sem match. Correto.
+ * Quando múltiplos comodatos correspondem ao mesmo contrato (ex: um "Ativo"
+ * e um "Aberto" para o mesmo contrato), retorna o de maior prioridade:
+ * ATIVO > FINALIZADO > ABERTO > CADASTRADO > outros
  */
 export function findComodatoByContractOffset(
   comodatos: ComodatoRaw[],
   origContractId: number,
   clientName?: string
-): boolean {
-  const activeComodatos = comodatos.filter((c) => {
-    const status = (c.status || "").toUpperCase();
-    return status.includes("ATIVO") || status === "";
-  });
+): ComodatoRaw | null {
+  const matched: ComodatoRaw[] = [];
 
-  if (activeComodatos.length === 0) {
-    console.log(
-      `[Comodato Check] Nenhum comodato ativo encontrado${clientName ? ` para ${clientName}` : ""}.`
-    );
-    return false;
-  }
-
-  for (const comodato of activeComodatos) {
+  for (const comodato of comodatos) {
     const destId = parseContractId(comodato.contrato);
     if (!destId) continue;
 
-    // 1) Match exato: o campo "Contrato" pode armazenar o ID .35 diretamente
     if (destId === origContractId) {
-      console.log(
-        `[Comodato Check] Match exato (ID direto) para contrato ${origContractId}: comodato ${comodato.id}`
-      );
-      return true;
+      matched.push(comodato);
+      continue;
     }
 
-    // 2) Match via offset preferencial conhecido
     for (const offset of KNOWN_OFFSETS) {
       if (destId === origContractId + offset) {
-        console.log(
-          `[Comodato Check] Match por offset +${offset} para contrato ${origContractId}: comodato ${comodato.id}`
-        );
-        return true;
+        matched.push(comodato);
+        break;
       }
     }
+  }
 
-    // 3) Log para debug
-    const diff = destId - origContractId;
+  if (matched.length === 0) {
     console.log(
-      `[Comodato Check] Comodato ID: ${comodato.id}, Contrato: ${destId}, Origem: ${origContractId}, Itens: ${comodato.itens}, Diff: ${diff} (ignorado - apenas match preciso)`
+      `[Comodato Check] Nenhum match para contrato ${origContractId}${clientName ? ` (${clientName})` : ""} entre ${comodatos.length} comodato(s).`
+    );
+    return null;
+  }
+
+  matched.sort((a, b) => statusPriority(a.status) - statusPriority(b.status));
+
+  console.log(
+    `[Comodato Check] ${matched.length} match(es) para contrato ${origContractId}. Retornando (status: ${matched[0].status}): comodato ${matched[0].id}, itens: ${matched[0].itens}`
+  );
+  if (matched.length > 1) {
+    console.log(
+      `[Comodato Check] Demais matches:`,
+      matched
+        .slice(1)
+        .map((c) => `ID ${c.id} (${c.status})`)
+        .join(", ")
     );
   }
 
-  return false;
+  return matched[0];
+}
+
+/**
+ * Compara os itens do comodato existente com o equipamento sugerido
+ * para verificar se há correspondência.
+ */
+export function doesComodatoMatchSuggestion(
+  comodato: ComodatoRaw,
+  suggestedEquipment: MigrationData["suggestedEquipment"]
+): { matches: boolean; details: string } {
+  const itens = (comodato.itens || "").toUpperCase();
+  if (!suggestedEquipment) {
+    return { matches: false, details: "Sem palpite para comparar" };
+  }
+
+  const label = (suggestedEquipment.label || "").toUpperCase();
+  const serial = extractSerialFromItens(comodato.itens);
+  const suggestionSerial = (suggestedEquipment.serial || "").toUpperCase();
+
+  const matchesItem =
+    itens.includes("ALUG") ||
+    itens.includes("COMODATO") ||
+    itens.includes(label.slice(0, 8));
+  const matchesSerial = !!(
+    suggestionSerial &&
+    serial &&
+    serial === suggestionSerial
+  );
+
+  return {
+    matches: matchesItem || matchesSerial,
+    details: `Itens: ${comodato.itens} | Status: ${comodato.status}`,
+  };
 }

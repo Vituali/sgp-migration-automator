@@ -1,0 +1,42 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "compaction": { "auto": true, "prune": true },
+  "formatter": true,
+  "lsp": true,
+  "command": {
+    "dev": {
+      "template": "Inicie o servidor de desenvolvimento com hot-reload (porta 5173)"
+    },
+    "build": {
+      "template": "Execute o build completo: format → lint → typecheck → vite build"
+    },
+    "build:fast": {
+      "template": "Build rápido sem format/lint: typecheck → vite build"
+    },
+    "lint": {
+      "template": "Execute biome ci em todo o projeto e corrija os erros"
+    },
+    "format": {
+      "template": "Formate o código com biome check --write (formata + lint + organiza imports)"
+    },
+    "format:check": {
+      "template": "Verifique a formatação sem modificar arquivos (biome check)"
+    },
+    "typecheck": {
+      "template": "Execute TypeScript type checking (tsc -b --noEmit)"
+    },
+    "knip": {
+      "template": "Verifique código morto com knip"
+    },
+    "zip": {
+      "template": "Empacote a pasta dist/ em NexusSGP.zip"
+    }
+  },
+  "instructions": [
+    ".opencode/skills/chrome-extension/SKILL.md",
+    ".opencode/skills/code-reviewer/SKILL.md",
+    ".opencode/skills/code-simplifier/SKILL.md",
+    ".opencode/skills/mattpocock-typescript/SKILL.md",
+    ".opencode/skills/vercel-react-best-practices/SKILL.md"
+  ]
+}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { storage, type UiSettings } from "../../lib/storage";
 import { toast } from "../../lib/toast";
 
@@ -24,8 +24,8 @@ export function useDeveloperMode() {
       areaName: string
     ) => {
       if (areaName !== "local") return;
-      if (changes["sgp_ui_settings"]) {
-        const nextUi = changes["sgp_ui_settings"].newValue as UiSettings & {
+      if (changes.sgp_ui_settings) {
+        const nextUi = changes.sgp_ui_settings.newValue as UiSettings & {
           isDeveloperMode?: boolean;
         };
         if (nextUi && isMounted) {

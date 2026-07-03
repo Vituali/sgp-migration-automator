@@ -19,6 +19,10 @@ export const playNotificationSound = (
     oscillator.connect(gainNode);
     gainNode.connect(context.destination);
 
+    const close = () => {
+      context.close().catch(() => {});
+    };
+
     // Configurações baseadas no tipo de alerta
     switch (type) {
       case "success":
@@ -35,6 +39,7 @@ export const playNotificationSound = (
         );
         oscillator.start();
         oscillator.stop(context.currentTime + 0.4);
+        oscillator.onended = close;
         break;
 
       case "error":
@@ -51,41 +56,47 @@ export const playNotificationSound = (
         );
         oscillator.start();
         oscillator.stop(context.currentTime + 0.6);
+        oscillator.onended = close;
         break;
-
-      case "alert":
-      default:
-        // Som de "notificação" limpo (dois bipes curtos)
+      default: {
         oscillator.type = "triangle";
         oscillator.frequency.setValueAtTime(660, context.currentTime);
         gainNode.gain.setValueAtTime(0.1, context.currentTime);
 
-        // Primeiro bipe
         oscillator.start();
         gainNode.gain.exponentialRampToValueAtTime(
           0.01,
           context.currentTime + 0.1
         );
 
-        // Segundo bipe (agendado via frequência)
-        setTimeout(() => {
-          const osc2 = context.createOscillator();
-          const gain2 = context.createGain();
-          osc2.connect(gain2);
-          gain2.connect(context.destination);
-          osc2.type = "triangle";
-          osc2.frequency.setValueAtTime(880, context.currentTime);
-          gain2.gain.setValueAtTime(0.1, context.currentTime);
-          gain2.gain.exponentialRampToValueAtTime(
-            0.01,
-            context.currentTime + 0.15
-          );
-          osc2.start();
-          osc2.stop(context.currentTime + 0.15);
+        const t2 = setTimeout(() => {
+          try {
+            const osc2 = context.createOscillator();
+            const gain2 = context.createGain();
+            osc2.connect(gain2);
+            gain2.connect(context.destination);
+            osc2.type = "triangle";
+            osc2.frequency.setValueAtTime(880, context.currentTime);
+            gain2.gain.setValueAtTime(0.1, context.currentTime);
+            gain2.gain.exponentialRampToValueAtTime(
+              0.01,
+              context.currentTime + 0.15
+            );
+            osc2.start();
+            osc2.stop(context.currentTime + 0.15);
+            osc2.onended = close;
+          } catch {
+            close();
+          }
         }, 150);
 
         oscillator.stop(context.currentTime + 0.1);
+        oscillator.onended = () => {
+          clearTimeout(t2);
+          close();
+        };
         break;
+      }
     }
   } catch (e) {
     console.warn("[Notifications] Erro ao reproduzir som:", e);

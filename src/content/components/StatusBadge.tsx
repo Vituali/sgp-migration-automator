@@ -1,22 +1,23 @@
-import React from "react";
+import { memo } from "react";
+import { Icon } from "../../lib/Icon";
 
 interface StatusBadgeProps {
   status: "pending" | "running" | "done" | "error" | "manual";
 }
 
-const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
+const StatusBadge = memo<StatusBadgeProps>(({ status }) => {
   const getIcon = () => {
     switch (status) {
       case "done":
-        return "✅";
+        return <Icon name="✅" />;
       case "error":
-        return "❌";
+        return <Icon name="❌" />;
       case "running":
-        return "⏳";
+        return <Icon name="⏳" />;
       case "manual":
-        return "👤";
+        return <Icon name="👤" />;
       default:
-        return "⚪";
+        return <Icon name="⚪" />;
     }
   };
 
@@ -41,6 +42,6 @@ const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
       <span className="sgp-badge-label">{getLabel()}</span>
     </div>
   );
-};
+});
 
 export default StatusBadge;

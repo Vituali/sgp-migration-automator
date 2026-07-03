@@ -1,11 +1,11 @@
 import type { MigrationData } from "../../types/migration";
+import { $, $$ } from "../domHelpers";
+import { select2SetByText, select2SetValue } from "../select2";
 import { SELECTORS } from "../selectors";
+import { getFlag, getSessionToken, setFlag } from "../sessionFlags";
+import { toast } from "../toast";
 import { clickOrSimulate } from "./clickUtils";
 import { waitForText } from "./waitFor";
-import { select2SetValue, select2SetByText } from "../select2";
-import { toast } from "../toast";
-import { setFlag, getFlag, getSessionToken } from "../sessionFlags";
-import { $, $$ } from "../domHelpers";
 
 export async function waitAjax(timeoutMs = 10000) {
   return new Promise<void>((resolve) => {
@@ -190,7 +190,7 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
       const hidden = $<HTMLInputElement>(SELECTORS.destinoAuth.serviceHidden);
 
       if (autocomplete && data.loginOriginal) {
-        if (!hidden || !hidden.value || hidden.value === "0") {
+        if (!hidden?.value || hidden.value === "0") {
           autocomplete.focus();
           autocomplete.value = data.loginOriginal;
           const events = ["focus", "input", "keydown", "keypress", "keyup"];
@@ -230,7 +230,7 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
           const finalValue =
             el instanceof HTMLInputElement &&
             el.type === "number" &&
-            (value.toLowerCase() === "auto" || isNaN(Number(value)))
+            (value.toLowerCase() === "auto" || Number.isNaN(Number(value)))
               ? "0"
               : value;
 

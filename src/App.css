@@ -7,10 +7,10 @@ body {
   margin: 0;
   padding: 0;
   width: var(--sgp-popup-width);
-  background-color: #06060c;
+  background-color: #080a0e;
   background-image: radial-gradient(
     circle at 50% 0%,
-    rgba(112, 139, 253, 0.15) 0%,
+    var(--sgp-glow-soft) 0%,
     transparent 85%
   );
   color: var(--sgp-text);
@@ -63,4 +63,75 @@ body {
 
 .version-footer:active {
   transform: scale(0.97);
+}
+
+/* ── Popup Empty Placeholder ── */
+.popup-empty-placeholder {
+  font-size: 11px;
+  color: var(--sgp-text-muted);
+  font-style: italic;
+  padding: 8px;
+}
+
+/* ── Popup Range Slider ── */
+.popup-range-slider {
+  width: 100%;
+  margin: 4px 0;
+}
+
+/* ── Popup Settings Column ── */
+.popup-settings-col {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+}
+
+.popup-settings-col-divider {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sgp-border);
+}
+
+/* ── Popup Label Bold ── */
+.popup-label-bold {
+  font-size: 12px;
+  font-weight: bold;
+}
+
+/* ── Popup Value Accent ── */
+.popup-value-accent {
+  color: var(--sgp-accent);
+  font-weight: bold;
+  font-size: 12px;
+}
+
+/* ── Popup Sidebar Width Value ── */
+.popup-width-value {
+  color: var(--sgp-accent);
+  font-weight: bold;
+  font-size: 12px;
+}
+
+/* ── Popup Range Labels ── */
+.popup-range-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--sgp-text-muted);
+}
+
+/* ── Popup Reset Button ── */
+.popup-reset-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
 }

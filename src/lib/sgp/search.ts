@@ -1,9 +1,9 @@
-import { select2SetValue } from "../select2";
-import { ORIGEM } from "../constants";
 import type {
   BackgroundRequest,
   BackgroundResponse,
 } from "../../types/messages";
+import { ORIGEM } from "../constants";
+import { select2SetValue } from "../select2";
 
 export function autoSearchLogin(login: string) {
   sessionStorage.setItem("sgp_search_in_progress", "true");
@@ -217,7 +217,7 @@ export async function findClientViaAutocomplete(
       }
 
       const id = match.id || match.value;
-      if (id && !isNaN(Number(id))) {
+      if (id && !Number.isNaN(Number(id))) {
         console.log(`[SGP] Cliente selecionado: ${match.label} (ID: ${id})`);
         return String(id);
       }

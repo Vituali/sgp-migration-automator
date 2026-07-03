@@ -1,7 +1,7 @@
 import { $$, isOfflineElement } from "../../../../lib/domHelpers";
-import { sgp } from "../../../../lib/sgp";
 import { playNotificationSound } from "../../../../lib/notifications";
 import { getFlag, setFlag } from "../../../../lib/sessionFlags";
+import { sgp } from "../../../../lib/sgp";
 import type { ScreenHandler, ScreenHandlerContext } from "./types";
 
 export const handleCollectFttx: ScreenHandler = async (ctx) => {

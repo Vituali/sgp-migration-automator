@@ -3,11 +3,7 @@
    ══════════════════════════════════════════ */
 
 .sgp-card {
-  background: linear-gradient(
-    135deg,
-    rgba(22, 22, 37, 0.45) 0%,
-    rgba(10, 10, 18, 0.35) 100%
-  );
+  background: var(--sgp-surface);
   backdrop-filter: blur(var(--sgp-blur-md));
   -webkit-backdrop-filter: blur(var(--sgp-blur-md));
   border-radius: var(--sgp-radius-md);
@@ -20,9 +16,7 @@
 
 .sgp-card:hover {
   border-color: var(--sgp-border-accent);
-  box-shadow:
-    var(--sgp-shadow-md),
-    0 0 16px rgba(112, 139, 253, 0.1);
+  box-shadow: var(--sgp-shadow-md), var(--sgp-shadow-glow);
   transform: translateY(-2px);
 }
 
@@ -40,7 +34,7 @@
 
 .sgp-card-highlight {
   border: 1.5px solid var(--sgp-accent);
-  box-shadow: 0 0 15px rgba(112, 139, 253, 0.15);
+  box-shadow: var(--sgp-shadow-glow);
 }
 
 .sgp-card-action-in-progress {
@@ -51,7 +45,7 @@
 /* ── Waiting Start ── */
 .sgp-card-waiting-start {
   border-left: 4px solid var(--sgp-accent);
-  background: rgba(112, 139, 253, 0.05);
+  background: var(--sgp-accent-soft);
 }
 
 .sgp-card-waiting-title {
@@ -73,7 +67,7 @@
 
 .sgp-card-ip-alert {
   border: 1.5px solid var(--sgp-warning);
-  background: rgba(234, 179, 8, 0.04);
+  background: rgba(245, 158, 11, 0.04);
   margin-bottom: 8px;
   padding: 12px;
 }
