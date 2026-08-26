@@ -13,9 +13,7 @@ import { handleProvisionOnu } from "./provisionOnu";
 import { handleTl1Terminal } from "./tl1Terminal";
 import type { ScreenHandlerContext } from "./types";
 
-const handlers: Partial<
-  Record<SGPScreen, (ctx: ScreenHandlerContext) => Promise<void>>
-> = {
+const handlers: Partial<Record<SGPScreen, (ctx: ScreenHandlerContext) => Promise<void>>> = {
   origem_servico_list: handleOrigemServicoList,
   origem_cliente: handleOrigemCliente,
   destino_cliente_list: handleDestinoClientList,
@@ -29,17 +27,9 @@ const handlers: Partial<
   origem_onu_edit: handleEditOnu,
 };
 
-const universalHandlers: Array<(ctx: ScreenHandlerContext) => Promise<void>> = [
-  handleAutoStart,
-  handleCollectFttx,
-  handleDeauthOnu,
-  handleActivateClient,
-  handleCheckOnline,
-];
+const universalHandlers: Array<(ctx: ScreenHandlerContext) => Promise<void>> = [handleAutoStart, handleCollectFttx, handleDeauthOnu, handleActivateClient, handleCheckOnline];
 
-export async function dispatchScreenHandlers(
-  ctx: ScreenHandlerContext
-): Promise<void> {
+export async function dispatchScreenHandlers(ctx: ScreenHandlerContext): Promise<void> {
   const { screen } = ctx;
 
   const specific = handlers[screen];

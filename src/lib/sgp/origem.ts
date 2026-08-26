@@ -13,39 +13,12 @@ const cleanName = (raw: string): string => {
   let name = raw;
   name = name.replace(/Cliente\s*(ID)?[:]?\s*\d+\s*[:]?\s*/i, "");
   name = name.replace(/\r?\n|\r/g, " ").replace(/\s+/g, " ");
-  name = name.replace(
-    /Nome\/Razão\s*Social|Serviço\s*[:|-]?|Servico\s*[:|-]?/i,
-    ""
-  );
-  name = name.split(
-    /CPF\/CNPJ|Documento:|Contratos|Endereço|Contatos|Ativos:|Inviabilizados|Cancelados|Opções|IDContrato|IDCliente/i
-  )[0];
+  name = name.replace(/Nome\/Razão\s*Social|Serviço\s*[:|-]?|Servico\s*[:|-]?/i, "");
+  name = name.split(/CPF\/CNPJ|Documento:|Contratos|Endereço|Contatos|Ativos:|Inviabilizados|Cancelados|Opções|IDContrato|IDCliente/i)[0];
   name = name.replace(/^[\s:-]+/, "");
 
-  const systemWords = [
-    "inviabilizados",
-    "ativos",
-    "serviço",
-    "servico",
-    "contratos",
-    "opções",
-    "internet",
-    "venda",
-    "vendas",
-    "tipo",
-    "idcontrato",
-    "idcliente",
-    "nome",
-    "razãosocial",
-    "telefone",
-    "email",
-    "observação",
-    "login",
-  ];
-  if (
-    systemWords.some((word) => name.toLowerCase().trim() === word) ||
-    name.length < 2
-  ) {
+  const systemWords = ["inviabilizados", "ativos", "serviço", "servico", "contratos", "opções", "internet", "venda", "vendas", "tipo", "idcontrato", "idcliente", "nome", "razãosocial", "telefone", "email", "observação", "login"];
+  if (systemWords.some((word) => name.toLowerCase().trim() === word) || name.length < 2) {
     return "";
   }
   return name.trim();
@@ -54,12 +27,18 @@ const cleanName = (raw: string): string => {
 export async function collectServiceData(): Promise<Partial<MigrationData>> {
   const data: Partial<MigrationData> = {
     loginOriginal: $(SELECTORS.origem.login)?.innerText.trim() || "",
-    servicoIdOrigem:
-      window.location.pathname.match(/\/internet\/(\d+)\//)?.[1] || "",
-    contratoIdOrigem:
-      $<HTMLAnchorElement>('a[href*="/admin/contrato/"]')?.href.match(
-        /\/contrato\/(\d+)\//
-      )?.[1] || "",
+    servicoIdOrigem: window.location.pathname.match(/\/internet\/(\d+)\//)?.[1] || "",
+    contratoIdOrigem: (() => {
+      const urlMatch = window.location.pathname.match(/\/(?:contrato|internet)\/(\d+)/);
+      if (urlMatch?.[1]) return urlMatch[1];
+
+      const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href*="/contrato/"], a[href*="/servicos/internet/"]'));
+      for (const link of links) {
+        const match = link.href.match(/\/(?:contrato|internet)\/(\d+)/);
+        if (match?.[1]) return match[1];
+      }
+      return "";
+    })(),
     nomeCliente: "",
   };
 
@@ -85,11 +64,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
   const allLabels = boxEl ? $$("td, label", boxEl) : $$("td, label");
   const nameLabel = allLabels.find((el) => {
     const text = el.textContent || "";
-    return (
-      text.includes("Nome/Razão Social") &&
-      !text.includes("IDContrato") &&
-      !text.includes("IDCliente")
-    );
+    return text.includes("Nome/Razão Social") && !text.includes("IDContrato") && !text.includes("IDCliente");
   });
   if (nameLabel) {
     const parent = nameLabel.closest("tr") || nameLabel.parentElement;
@@ -124,14 +99,9 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
   }
 
   if (window.location.pathname.includes("/vendas/")) {
-    const salesRow = $$("tr").find(
-      (r) =>
-        r.textContent?.includes("Opções") && r.textContent?.includes("Ativo")
-    );
+    const salesRow = $$("tr").find((r) => r.textContent?.includes("Opções") && r.textContent?.includes("Ativo"));
     if (salesRow) {
-      const loginLink = salesRow.querySelector(
-        'a[href*="/servicos/internet/"]'
-      ) as HTMLAnchorElement;
+      const loginLink = salesRow.querySelector('a[href*="/servicos/internet/"]') as HTMLAnchorElement;
       if (loginLink) {
         data.loginOriginal = loginLink.textContent?.trim() || "";
       }
@@ -140,20 +110,15 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
       if (cells.length > 5) {
         if (!data.loginOriginal) {
           const possibleLogin = cells[4]?.textContent?.trim();
-          if (possibleLogin && possibleLogin.length > 3)
-            data.loginOriginal = possibleLogin;
+          if (possibleLogin && possibleLogin.length > 3) data.loginOriginal = possibleLogin;
         }
-        if (!data.contratoIdOrigem)
-          data.contratoIdOrigem = cells[3].textContent?.trim() || "";
+        if (!data.contratoIdOrigem) data.contratoIdOrigem = cells[3].textContent?.trim() || "";
       }
     }
   }
   const documentoLabel = allLabels.find((el) => {
     const text = el.textContent || "";
-    return (
-      (text.includes("CPF/CNPJ") || text.includes("Documento:")) &&
-      !text.includes("IDContrato")
-    );
+    return (text.includes("CPF/CNPJ") || text.includes("Documento:")) && !text.includes("IDContrato");
   });
   if (documentoLabel) {
     const parent = documentoLabel.closest("tr") || documentoLabel.parentElement;
@@ -179,9 +144,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
   const addrCell = allCells.find((el) => el.textContent?.includes("Addr:"));
   if (addrCell) {
     const parent = addrCell.closest("tr") || addrCell.parentElement;
-    const val = parent
-      ?.querySelector("td:last-child, span.blue_bold, b:last-child")
-      ?.textContent?.trim();
+    const val = parent?.querySelector("td:last-child, span.blue_bold, b:last-child")?.textContent?.trim();
     if (val && val.length > 5) data.serial = val;
   }
 
@@ -209,9 +172,7 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
 
   let ipInput = $<HTMLInputElement>("#id_servicoi-ip");
   if (!ipInput?.value) {
-    const serviceTab = $$<HTMLElement>("a.ui-tabs-anchor").find((el) =>
-      el.textContent?.includes("Dados do Serviço")
-    );
+    const serviceTab = $$<HTMLElement>("a.ui-tabs-anchor").find((el) => el.textContent?.includes("Dados do Serviço"));
     if (serviceTab) {
       serviceTab.click();
       await new Promise((r) => setTimeout(r, 300));
@@ -270,33 +231,17 @@ export function parseFttxDetails(): Partial<MigrationData> {
 export async function collectOnuData(): Promise<Partial<MigrationData>> {
   const ident = $<HTMLInputElement>(SELECTORS.origemOnu.ident)?.value || "";
   const res: Partial<MigrationData> = {
-    onuIdOrigem:
-      window.location.pathname.match(/\/onu\/(\d+)\/edit/)?.[1] || "",
-    templateNome:
-      $<HTMLSelectElement>(SELECTORS.origemOnu.template)?.selectedOptions[0]
-        ?.text || "",
+    onuIdOrigem: window.location.pathname.match(/\/onu\/(\d+)\/edit/)?.[1] || "",
+    templateNome: $<HTMLSelectElement>(SELECTORS.origemOnu.template)?.selectedOptions[0]?.text || "",
     ident: ident,
     onuLogin: $<HTMLInputElement>(SELECTORS.origemOnu.onuLogin)?.value || "",
-    onuPassword:
-      $<HTMLInputElement>(SELECTORS.origemOnu.onuPassword)?.value || "",
+    onuPassword: $<HTMLInputElement>(SELECTORS.origemOnu.onuPassword)?.value || "",
     wifiSsid: $<HTMLInputElement>(SELECTORS.origemOnu.wifiSsid)?.value || "",
-    wifiPassword:
-      $<HTMLInputElement>(SELECTORS.origemOnu.wifiPassword)?.value || "",
+    wifiPassword: $<HTMLInputElement>(SELECTORS.origemOnu.wifiPassword)?.value || "",
     wifiSsid5: $<HTMLInputElement>(SELECTORS.origemOnu.wifiSsid5)?.value || "",
-    wifiPassword5:
-      $<HTMLInputElement>(SELECTORS.origemOnu.wifiPassword5)?.value || "",
-    wifiChannel:
-      (
-        $<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel)?.value || ""
-      ).toLowerCase() === "auto"
-        ? ""
-        : $<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel)?.value || "",
-    wifiChannel5:
-      (
-        $<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel5)?.value || ""
-      ).toLowerCase() === "auto"
-        ? ""
-        : $<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel5)?.value || "",
+    wifiPassword5: $<HTMLInputElement>(SELECTORS.origemOnu.wifiPassword5)?.value || "",
+    wifiChannel: ($<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel)?.value || "").toLowerCase() === "auto" ? "" : $<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel)?.value || "",
+    wifiChannel5: ($<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel5)?.value || "").toLowerCase() === "auto" ? "" : $<HTMLInputElement>(SELECTORS.origemOnu.wifiChannel5)?.value || "",
   };
 
   if (ident && ident.length > 5 && ident !== "---------") {
@@ -310,27 +255,16 @@ export async function goToEditOnu() {
   let btn = $<HTMLAnchorElement>(SELECTORS.origem.btnEditOnu);
 
   if (!btn) {
-    const tab = $$<HTMLElement>("a.ui-tabs-anchor").find(
-      (el) =>
-        el.textContent?.includes("FTTx Detalhes") ||
-        el.innerText.includes("FTTx Detalhes")
-    );
+    const tab = $$<HTMLElement>("a.ui-tabs-anchor").find((el) => el.textContent?.includes("FTTx Detalhes") || el.innerText.includes("FTTx Detalhes"));
     if (tab) {
       tab.click();
-      btn = (await waitForElement(
-        SELECTORS.origem.btnEditOnu,
-        3000
-      )) as HTMLAnchorElement;
+      btn = (await waitForElement(SELECTORS.origem.btnEditOnu, 3000)) as HTMLAnchorElement;
     }
   }
 
   if (btn) {
     btn.target = "_self";
-    await clickOrSimulate(
-      btn,
-      "Ir para Edição de ONU",
-      SELECTORS.origem.btnEditOnu
-    );
+    await clickOrSimulate(btn, "Ir para Edição de ONU", SELECTORS.origem.btnEditOnu);
   } else {
     console.warn("Botão de Editar ONU não encontrado!");
   }
@@ -342,9 +276,7 @@ export async function deauthOnu() {
   let btn = $(SELECTORS.origemOnu.btnDeauth);
 
   if (!btn) {
-    const tab = $$<HTMLElement>("a.ui-tabs-anchor").find((el) =>
-      el.textContent?.includes("FTTx Detalhes")
-    );
+    const tab = $$<HTMLElement>("a.ui-tabs-anchor").find((el) => el.textContent?.includes("FTTx Detalhes"));
     if (tab) {
       tab.click();
       for (let i = 0; i < 10; i++) {
@@ -358,24 +290,17 @@ export async function deauthOnu() {
   if (btn) {
     const currentData = await storage.getMigrationData();
     const serial = (currentData?.serial || "").toUpperCase();
-    const isSensitiveModel =
-      serial.startsWith("FHTT") || serial.startsWith("NBEL");
+    const isSensitiveModel = serial.startsWith("FHTT") || serial.startsWith("NBEL");
 
     const delay = isSensitiveModel ? 3000 : 1000;
-    console.log(
-      `[SGP] Modelo detectado: ${isSensitiveModel ? "Sensível (FHTT/NBEL)" : "Normal"}. Delay de segurança: ${delay}ms`
-    );
+    console.log(`[SGP] Modelo detectado: ${isSensitiveModel ? "Sensível (FHTT/NBEL)" : "Normal"}. Delay de segurança: ${delay}ms`);
 
     await new Promise((r) => setTimeout(r, delay));
     console.log("[SGP] Clicando em Descadastrar ONU...");
 
     if (btn.tagName === "A") (btn as HTMLAnchorElement).target = "_self";
 
-    return clickOrSimulate(
-      btn,
-      "Descadastrar ONU",
-      SELECTORS.origemOnu.btnDeauth
-    );
+    return clickOrSimulate(btn, "Descadastrar ONU", SELECTORS.origemOnu.btnDeauth);
   } else {
     console.error("Botão de Descadastrar não encontrado!");
   }
@@ -404,11 +329,7 @@ export async function cancelContract(autoSubmit = true) {
     $('input[name="_save"]') ||
     $('input[type="submit"]') ||
     $$('button, input[type="submit"], input[type="button"]').find((el) => {
-      const text = (
-        el.textContent ||
-        (el as HTMLInputElement).value ||
-        ""
-      ).toLowerCase();
+      const text = (el.textContent || (el as HTMLInputElement).value || "").toLowerCase();
       return text.includes("salvar") || text.includes("cadastrar");
     })) as HTMLInputElement;
 
@@ -432,44 +353,27 @@ export async function cancelContract(autoSubmit = true) {
 
         window.confirm = (message?: string): boolean => {
           const msg = (message || "").toLowerCase();
-          const isFidelidadePopup =
-            msg.includes("fidelidade") ||
-            msg.includes("plano de conta") ||
-            msg.includes("multa") ||
-            msg.includes("rescis") ||
-            msg.includes("cancelamento sem t");
+          const isFidelidadePopup = msg.includes("fidelidade") || msg.includes("plano de conta") || msg.includes("multa") || msg.includes("rescis") || msg.includes("cancelamento sem t");
 
           clearTimeout(interceptTimeout);
           window.confirm = originalConfirm;
 
           if (isFidelidadePopup) {
-            console.log(
-              "[SGP] Popup de fidelidade detectado e confirmado automaticamente:",
-              message
-            );
-            toast.info(
-              "Fidelidade ativa ignorada: cancelamento sem título de multa.",
-              5000
-            );
+            console.log("[SGP] Popup de fidelidade detectado e confirmado automaticamente:", message);
+            toast.info("Fidelidade ativa ignorada: cancelamento sem título de multa.", 5000);
             return true;
           }
 
           return originalConfirm.call(window, message);
         };
 
-        await clickOrSimulate(
-          btn,
-          "Salvar Cancelamento",
-          SELECTORS.origemCancel.btnSave
-        );
+        await clickOrSimulate(btn, "Salvar Cancelamento", SELECTORS.origemCancel.btnSave);
       } finally {
         window.confirm = originalConfirm;
         if (interceptTimeout) clearTimeout(interceptTimeout);
       }
     } else {
-      console.log(
-        "[SGP] Modo manual: Formulário de cancelamento preenchido, aguardando clique do usuário."
-      );
+      console.log("[SGP] Modo manual: Formulário de cancelamento preenchido, aguardando clique do usuário.");
     }
   } else {
     console.error("[SGP] Botão de salvar não encontrado no cancelamento.");
@@ -478,8 +382,7 @@ export async function cancelContract(autoSubmit = true) {
 
 export async function changeLogin(data: MigrationData, autoSubmit = true) {
   const loginEl = $<HTMLInputElement>(SELECTORS.origemLogin.login);
-  const novoLogin =
-    data.loginAlterado || (data.loginOriginal ? `${data.loginOriginal}1` : "");
+  const novoLogin = data.loginAlterado || (data.loginOriginal ? `${data.loginOriginal}1` : "");
 
   if (loginEl && novoLogin) {
     loginEl.value = novoLogin;
@@ -490,11 +393,7 @@ export async function changeLogin(data: MigrationData, autoSubmit = true) {
     const btn = $(SELECTORS.origemLogin.btnSave);
     if (btn) {
       if (autoSubmit) {
-        await clickOrSimulate(
-          btn,
-          "Salvar Novo Login",
-          SELECTORS.origemLogin.btnSave
-        );
+        await clickOrSimulate(btn, "Salvar Novo Login", SELECTORS.origemLogin.btnSave);
         const settings = await storage.getUiSettings();
         if (!settings.isSimulationMode) {
           setTimeout(() => {
@@ -506,9 +405,7 @@ export async function changeLogin(data: MigrationData, autoSubmit = true) {
           }, 2000);
         }
       } else {
-        console.log(
-          "[SGP] Modo manual: Formulário de alteração de login preenchido, aguardando clique do usuário."
-        );
+        console.log("[SGP] Modo manual: Formulário de alteração de login preenchido, aguardando clique do usuário.");
       }
     }
   }

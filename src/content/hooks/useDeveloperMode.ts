@@ -11,18 +11,12 @@ export function useDeveloperMode() {
     async function loadSettings() {
       const saved = await storage.getUiSettings();
       if (isMounted) {
-        setIsDeveloperMode(
-          !!(saved as UiSettings & { isDeveloperMode?: boolean })
-            .isDeveloperMode
-        );
+        setIsDeveloperMode(!!(saved as UiSettings & { isDeveloperMode?: boolean }).isDeveloperMode);
       }
     }
     loadSettings();
 
-    const handleStorageChange = (
-      changes: { [key: string]: chrome.storage.StorageChange },
-      areaName: string
-    ) => {
+    const handleStorageChange = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
       if (areaName !== "local") return;
       if (changes.sgp_ui_settings) {
         const nextUi = changes.sgp_ui_settings.newValue as UiSettings & {
@@ -47,11 +41,7 @@ export function useDeveloperMode() {
       const nextDevMode = !isDeveloperMode;
       setIsDeveloperMode(nextDevMode);
       await storage.setUiSettings({ isDeveloperMode: nextDevMode });
-      toast.info(
-        nextDevMode
-          ? "Modo Desenvolvedor Ativado! (Auto ON)"
-          : "Modo Desenvolvedor Desativado."
-      );
+      toast.info(nextDevMode ? "Modo Desenvolvedor Ativado! (Auto ON)" : "Modo Desenvolvedor Desativado.");
       setClickCount(0);
     } else {
       setClickCount(nextCount);

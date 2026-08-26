@@ -14,10 +14,4 @@ export type BackgroundRequest =
       excludeTabId?: number | null;
     };
 
-export type BackgroundResponse =
-  | { status: "PONG" }
-  | { tabId: number | null }
-  | { status: "OPENED" | "CLOSED" }
-  | { success: boolean; data?: unknown; error?: string }
-  | { count: number; finished: number; totalTabs: number }
-  | { migrated: boolean; active: boolean; otherTabId?: number };
+export type BackgroundResponse = { status: "PONG" } | { tabId: number | null } | { status: "OPENED" | "CLOSED" } | { success: boolean; data?: unknown; error?: string } | { count: number; finished: number; totalTabs: number } | { migrated: boolean; active: boolean; otherTabId?: number };

@@ -1,14 +1,7 @@
 type Level = "debug" | "info" | "warn" | "error";
 
 function log(level: Level, ...args: unknown[]) {
-  const fn =
-    level === "error"
-      ? console.error
-      : level === "warn"
-        ? console.warn
-        : level === "debug"
-          ? console.debug
-          : console.log;
+  const fn = level === "error" ? console.error : level === "warn" ? console.warn : level === "debug" ? console.debug : console.log;
   fn(`[${level.toUpperCase()}]`, ...args);
 }
 

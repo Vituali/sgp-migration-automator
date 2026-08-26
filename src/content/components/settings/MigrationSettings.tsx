@@ -14,31 +14,16 @@ interface MigrationSettingsProps {
   isDeveloperMode: boolean;
 }
 
-export const MigrationSettings: React.FC<MigrationSettingsProps> = ({
-  showDataPreview,
-  setShowDataPreview,
-  disableOltAltoAlert,
-  setDisableOltAltoAlert,
-  skipResetOnu,
-  setSkipResetOnu,
-  showWorkPace,
-  setShowWorkPace,
-  isDeveloperMode,
-}) => {
+export const MigrationSettings: React.FC<MigrationSettingsProps> = ({ showDataPreview, setShowDataPreview, disableOltAltoAlert, setDisableOltAltoAlert, skipResetOnu, setSkipResetOnu, showWorkPace, setShowWorkPace, isDeveloperMode }) => {
   const [expanded, setExpanded] = useState(false);
 
   return (
     <div className="setting-group sgp-mb-8">
-      <div
-        onClick={() => setExpanded((p) => !p)}
-        className="sgp-settings-collapsible-header"
-      >
+      <div onClick={() => setExpanded((p) => !p)} className="sgp-settings-collapsible-header">
         <span className="sgp-settings-label-small">
           <Icon name="🚀" size={14} /> Migração
         </span>
-        <span
-          className={`sgp-settings-collapsible-arrow${expanded ? " expanded" : ""}`}
-        >
+        <span className={`sgp-settings-collapsible-arrow${expanded ? " expanded" : ""}`}>
           <Icon name="▼" size={10} />
         </span>
       </div>
@@ -46,12 +31,8 @@ export const MigrationSettings: React.FC<MigrationSettingsProps> = ({
         <div className="setting-control popup-settings-list animate-fade sgp-settings-content">
           <div className="popup-settings-row">
             <div className="popup-settings-info-col">
-              <span className="popup-title-text sgp-settings-title-sm">
-                Mostrar Prévia de Dados
-              </span>
-              <span className="popup-desc-text sgp-settings-desc-sm">
-                Card com dados coletados na origem
-              </span>
+              <span className="popup-title-text sgp-settings-title-sm">Mostrar Prévia de Dados</span>
+              <span className="popup-desc-text sgp-settings-desc-sm">Card com dados coletados na origem</span>
             </div>
             <label className="switch">
               <input
@@ -70,12 +51,8 @@ export const MigrationSettings: React.FC<MigrationSettingsProps> = ({
 
           <div className="popup-settings-row popup-settings-row-divider sgp-settings-divider-row">
             <div className="popup-settings-info-col">
-              <span className="popup-title-text sgp-settings-title-sm">
-                Silenciar OLT Nokia Alto
-              </span>
-              <span className="popup-desc-text sgp-settings-desc-sm">
-                Desativa alerta sonoro de OLT Nokia alta
-              </span>
+              <span className="popup-title-text sgp-settings-title-sm">Silenciar OLT Nokia Alto</span>
+              <span className="popup-desc-text sgp-settings-desc-sm">Desativa alerta sonoro de OLT Nokia alta</span>
             </div>
             <label className="switch">
               <input
@@ -94,12 +71,8 @@ export const MigrationSettings: React.FC<MigrationSettingsProps> = ({
 
           <div className="popup-settings-row popup-settings-row-divider sgp-settings-divider-row">
             <div className="popup-settings-info-col">
-              <span className="popup-title-text sgp-settings-title-sm">
-                Pular Reset ONU
-              </span>
-              <span className="popup-desc-text sgp-settings-desc-sm">
-                Ignora o reset de ONU no comando TL1 Nokia
-              </span>
+              <span className="popup-title-text sgp-settings-title-sm">Pular Reset ONU</span>
+              <span className="popup-desc-text sgp-settings-desc-sm">Ignora o reset de ONU no comando TL1 Nokia</span>
             </div>
             <label className="switch">
               <input
@@ -119,12 +92,8 @@ export const MigrationSettings: React.FC<MigrationSettingsProps> = ({
           {isDeveloperMode && (
             <div className="popup-settings-row popup-settings-row-divider sgp-settings-divider-row">
               <div className="popup-settings-info-col">
-                <span className="popup-title-text sgp-settings-title-sm sgp-text-accent">
-                  Mostrar Meta Diária
-                </span>
-                <span className="popup-desc-text sgp-settings-desc-sm">
-                  Exibe ritmo e meta de trabalho diário
-                </span>
+                <span className="popup-title-text sgp-settings-title-sm sgp-text-accent">Mostrar Meta Diária</span>
+                <span className="popup-desc-text sgp-settings-desc-sm">Exibe ritmo e meta de trabalho diário</span>
               </div>
               <label className="switch">
                 <input

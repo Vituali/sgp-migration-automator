@@ -24,14 +24,12 @@ const iconsDir = resolve(root, "node_modules/lucide-react/dist/esm/icons");
 function extractUsedIconNames(filePath) {
   const content = readFileSync(filePath, "utf-8");
   const mapStart = content.indexOf("emojiToIcon");
-  if (mapStart === -1)
-    throw new Error("Could not find emojiToIcon map in Icon.tsx");
+  if (mapStart === -1) throw new Error("Could not find emojiToIcon map in Icon.tsx");
 
   const afterMap = content.slice(mapStart);
   const braceStart = afterMap.indexOf("{");
   const braceEnd = afterMap.lastIndexOf("}");
-  if (braceStart === -1 || braceEnd === -1)
-    throw new Error("Could not parse emojiToIcon braces");
+  if (braceStart === -1 || braceEnd === -1) throw new Error("Could not parse emojiToIcon braces");
 
   const mapBody = afterMap.slice(braceStart + 1, braceEnd);
   const names = new Set();

@@ -1,7 +1,4 @@
-export async function waitForElement(
-  selector: string,
-  timeout = 5000
-): Promise<HTMLElement | null> {
+export async function waitForElement(selector: string, timeout = 5000): Promise<HTMLElement | null> {
   const start = Date.now();
   while (Date.now() - start < timeout) {
     const el = document.querySelector(selector);
@@ -11,12 +8,7 @@ export async function waitForElement(
   return null;
 }
 
-export async function waitForText(
-  selector: string,
-  text: string,
-  timeout = 5000,
-  strict = false
-): Promise<HTMLElement | null> {
+export async function waitForText(selector: string, text: string, timeout = 5000, strict = false): Promise<HTMLElement | null> {
   const start = Date.now();
   const checkText = text.toLowerCase();
   const escapedText = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

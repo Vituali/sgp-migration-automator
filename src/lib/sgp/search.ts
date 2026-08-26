@@ -1,16 +1,11 @@
-import type {
-  BackgroundRequest,
-  BackgroundResponse,
-} from "../../types/messages";
+import type { BackgroundRequest, BackgroundResponse } from "../../types/messages";
 import { ORIGEM } from "../constants";
 import { select2SetValue } from "../select2";
 
 export function autoSearchLogin(login: string) {
   sessionStorage.setItem("sgp_search_in_progress", "true");
   const input = document.querySelector("#id_clientebusca") as HTMLInputElement;
-  const select = document.querySelector(
-    "#id_clientebuscatipo"
-  ) as HTMLSelectElement;
+  const select = document.querySelector("#id_clientebuscatipo") as HTMLSelectElement;
   if (input && select) {
     input.value = login;
     select.value = "login";
@@ -23,21 +18,15 @@ export function autoSearchLogin(login: string) {
 export function autoSearchContract(contractId: string, retry = 0) {
   sessionStorage.setItem("sgp_search_in_progress", "true");
   const input = document.querySelector("#id_clientebusca") as HTMLInputElement;
-  const select = document.querySelector(
-    "#id_clientebuscatipo"
-  ) as HTMLSelectElement;
+  const select = document.querySelector("#id_clientebuscatipo") as HTMLSelectElement;
 
   if (!input && retry < 8 && window.location.host.includes("35")) {
     if (!window.location.pathname.includes("/admin/servicos/internet/")) {
-      console.log(
-        `[SGP] Não estamos na página de serviços. Redirecionando para buscar contrato: ${contractId}`
-      );
-      window.location.href = `/admin/servicos/internet/?ext_search_login=${contractId}`;
+      console.log(`[SGP] Não estamos na página de serviços. Redirecionando para buscar contrato: ${contractId}`);
+      window.location.href = `${ORIGEM}/admin/servicos/internet/?ext_search_login=${contractId}`;
       return;
     }
-    console.log(
-      `[SGP] Buscador não encontrado. Tentando novamente em 400ms... (${retry + 1}/8)`
-    );
+    console.log(`[SGP] Buscador não encontrado. Tentando novamente em 400ms... (${retry + 1}/8)`);
     setTimeout(() => autoSearchContract(contractId, retry + 1), 400);
     return;
   }
@@ -67,30 +56,30 @@ export function autoSearchContract(contractId: string, retry = 0) {
 
         const autocompleteItems = document.querySelectorAll(".ui-menu-item");
         if (autocompleteItems.length > 0) {
-          console.log(
-            `[SGP] Autocomplete detectado na tentativa ${i + 1}. Selecionando...`
-          );
-          const firstItem =
-            autocompleteItems[0].querySelector("div") || autocompleteItems[0];
-          (firstItem as HTMLElement).click();
-          foundAutocomplete = true;
-          break;
+          const matchingItem = Array.from(autocompleteItems).find((el) => {
+            const text = (el.textContent || "").toLowerCase();
+            return text.includes(contractId.toLowerCase());
+          });
+
+          const targetItem = matchingItem || (i > 5 ? autocompleteItems[0] : null);
+
+          if (targetItem) {
+            console.log(`[SGP] Autocomplete para ${contractId} detectado na tentativa ${i + 1}. Selecionando...`);
+            const clickable = targetItem.querySelector("div") || targetItem;
+            (clickable as HTMLElement).click();
+            foundAutocomplete = true;
+            break;
+          }
         }
       }
 
       if (!foundAutocomplete) {
-        console.log(
-          "[SGP] Autocomplete não apareceu após 3s. Tentando botão de busca..."
-        );
-        const btn = input.parentElement?.querySelector(
-          "a, button, .btn-busca-cliente, .search-button"
-        ) as HTMLElement;
+        console.log("[SGP] Autocomplete não apareceu após 3s. Tentando botão de busca...");
+        const btn = input.parentElement?.querySelector("a, button, .btn-busca-cliente, .search-button") as HTMLElement;
         if (btn) {
           btn.click();
         } else {
-          const globalBtn = document.querySelector(
-            '.btn-busca-cliente, .search-button, button[type="submit"], #btn_busca_cliente'
-          );
+          const globalBtn = document.querySelector('.btn-busca-cliente, .search-button, button[type="submit"], #btn_busca_cliente');
           if (globalBtn) {
             (globalBtn as HTMLElement).click();
           } else {
@@ -108,39 +97,23 @@ export function autoSearchContract(contractId: string, retry = 0) {
       }
     }, 150);
   } else {
-    window.location.href = `${ORIGEM}/admin/servicos/internet/list/?id=${contractId}&botao_consulta=Consultar&ext_auto_enter=true`;
+    window.location.href = `${ORIGEM}/admin/servicos/internet/?ext_search_login=${contractId}`;
   }
 }
 
-export async function findClientViaAutocomplete(
-  term: string,
-  baseUrl: string,
-  clientName?: string,
-  clientDoc?: string
-): Promise<string | null> {
+export async function findClientViaAutocomplete(term: string, baseUrl: string, clientName?: string, clientDoc?: string): Promise<string | null> {
   try {
-    console.log(
-      `[SGP] Buscando "${term}" via autocomplete em ${baseUrl}... (Doc: ${clientDoc})`
-    );
+    console.log(`[SGP] Buscando "${term}" via autocomplete em ${baseUrl}... (Doc: ${clientDoc})`);
     const url = `${baseUrl}/public/autocomplete/ClienteAutocomplete?term=${encodeURIComponent(term)}`;
 
-    const result = await new Promise<BackgroundResponse | undefined>(
-      (resolve) => {
-        chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
-          { type: "FETCH_AUTOCOMPLETE", url },
-          (response) => {
-            resolve(response);
-          }
-        );
-      }
-    );
+    const result = await new Promise<BackgroundResponse | undefined>((resolve) => {
+      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({ type: "FETCH_AUTOCOMPLETE", url }, (response) => {
+        resolve(response);
+      });
+    });
 
     if (!result || !("success" in result) || !result.success) {
-      console.warn(
-        `[SGP] Falha no fetch via background: ${
-          result && "error" in result ? result.error : "unknown error"
-        }`
-      );
+      console.warn(`[SGP] Falha no fetch via background: ${result && "error" in result ? result.error : "unknown error"}`);
       return null;
     }
 
@@ -151,9 +124,7 @@ export async function findClientViaAutocomplete(
       const regexLogin = new RegExp(`Login:\\s*${escapedTerm}($|\\s|-)`, "i");
       const regexWord = new RegExp(`\\b${escapedTerm}\\b`, "i");
 
-      let match =
-        data.find((item) => regexLogin.test(item.label || "")) ||
-        data.find((item) => regexWord.test(item.label || ""));
+      let match = data.find((item) => regexLogin.test(item.label || "")) || data.find((item) => regexWord.test(item.label || ""));
 
       if (!match && isNumericSearch && term.length >= 11) {
         match = data.find((item) => {
@@ -161,9 +132,7 @@ export async function findClientViaAutocomplete(
           return labelNumbers.includes(term);
         });
         if (match) {
-          console.log(
-            `[SGP] Cliente encontrado via Documento term: ${match.label}`
-          );
+          console.log(`[SGP] Cliente encontrado via Documento term: ${match.label}`);
           return String(match.id || match.value);
         }
       }
@@ -175,9 +144,7 @@ export async function findClientViaAutocomplete(
           return labelClean.includes(docClean);
         });
         if (match) {
-          console.log(
-            `[SGP] Cliente encontrado via Documento (clientDoc): ${match.label}`
-          );
+          console.log(`[SGP] Cliente encontrado via Documento (clientDoc): ${match.label}`);
           return String(match.id || match.value);
         }
       }
@@ -192,27 +159,19 @@ export async function findClientViaAutocomplete(
             .toLowerCase()
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "");
-          return (
-            labelNorm.includes(normalizedTarget) ||
-            normalizedTarget.includes(labelNorm.split(" - ")[0].trim())
-          );
+          return labelNorm.includes(normalizedTarget) || normalizedTarget.includes(labelNorm.split(" - ")[0].trim());
         });
       }
 
       if (!match && isNumericSearch && data.length === 1) {
         const singleLabel = (data[0].label || "").toLowerCase();
-        if (
-          clientName &&
-          singleLabel.includes(clientName.split(" ")[0].toLowerCase())
-        ) {
+        if (clientName && singleLabel.includes(clientName.split(" ")[0].toLowerCase())) {
           match = data[0];
         }
       }
 
       if (!match) {
-        console.warn(
-          `[SGP] Nenhum match para "${term}" nos ${data.length} resultados.`
-        );
+        console.warn(`[SGP] Nenhum match para "${term}" nos ${data.length} resultados.`);
         return null;
       }
 

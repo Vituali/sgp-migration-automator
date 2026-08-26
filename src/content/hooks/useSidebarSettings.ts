@@ -46,19 +46,14 @@ export function useSidebarSettings() {
   const [disableAutoStartTimer, setDisableAutoStartTimer] = useState(false);
   const [autoNextInQueue, setAutoNextInQueue] = useState(false);
   const [autoConfirm, setAutoConfirm] = useState(false);
-  const [autoSkipOfflineAndMigrated, setAutoSkipOfflineAndMigrated] =
-    useState(true);
-  const [autoSkipCompletedComodato, setAutoSkipCompletedComodato] =
-    useState(true);
-  const [autoSkipIfComodatoLaunched, setAutoSkipIfComodatoLaunched] =
-    useState(true);
+  const [autoSkipOfflineAndMigrated, setAutoSkipOfflineAndMigrated] = useState(true);
+  const [autoSkipCompletedComodato, setAutoSkipCompletedComodato] = useState(true);
+  const [autoSkipIfComodatoLaunched, setAutoSkipIfComodatoLaunched] = useState(true);
   const [skipResetOnu, setSkipResetOnu] = useState(true);
   const [isStepsVisible, setIsStepsVisible] = useState(false);
   const [isStatusVisible, setIsStatusVisible] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState<
-    "compact" | "default" | "expanded"
-  >("default");
+  const [sidebarWidth, setSidebarWidth] = useState<"compact" | "default" | "expanded">("default");
 
   const applyUiSettings = useCallback((ui: UiSettings) => {
     setIsFullyAutomatic(!!ui.isFullyAutomatic);

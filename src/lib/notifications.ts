@@ -2,14 +2,9 @@
  * Utilitário para notificações sonoras profissionais usando a Web Audio API
  * Evita dependência de arquivos externos e problemas de carregamento
  */
-export const playNotificationSound = (
-  type: "success" | "alert" | "error" = "alert"
-) => {
+export const playNotificationSound = (type: "success" | "alert" | "error" = "alert") => {
   try {
-    const AudioContextClass =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext;
+    const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass) return;
 
     const context = new AudioContextClass();
@@ -28,15 +23,9 @@ export const playNotificationSound = (
       case "success":
         oscillator.type = "sine";
         oscillator.frequency.setValueAtTime(880, context.currentTime);
-        oscillator.frequency.exponentialRampToValueAtTime(
-          1320,
-          context.currentTime + 0.2
-        );
+        oscillator.frequency.exponentialRampToValueAtTime(1320, context.currentTime + 0.2);
         gainNode.gain.setValueAtTime(0.1, context.currentTime);
-        gainNode.gain.exponentialRampToValueAtTime(
-          0.01,
-          context.currentTime + 0.4
-        );
+        gainNode.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.4);
         oscillator.start();
         oscillator.stop(context.currentTime + 0.4);
         oscillator.onended = close;
@@ -45,15 +34,9 @@ export const playNotificationSound = (
       case "error":
         oscillator.type = "sawtooth";
         oscillator.frequency.setValueAtTime(220, context.currentTime);
-        oscillator.frequency.exponentialRampToValueAtTime(
-          110,
-          context.currentTime + 0.5
-        );
+        oscillator.frequency.exponentialRampToValueAtTime(110, context.currentTime + 0.5);
         gainNode.gain.setValueAtTime(0.15, context.currentTime);
-        gainNode.gain.exponentialRampToValueAtTime(
-          0.01,
-          context.currentTime + 0.6
-        );
+        gainNode.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.6);
         oscillator.start();
         oscillator.stop(context.currentTime + 0.6);
         oscillator.onended = close;
@@ -64,10 +47,7 @@ export const playNotificationSound = (
         gainNode.gain.setValueAtTime(0.1, context.currentTime);
 
         oscillator.start();
-        gainNode.gain.exponentialRampToValueAtTime(
-          0.01,
-          context.currentTime + 0.1
-        );
+        gainNode.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.1);
 
         const t2 = setTimeout(() => {
           try {
@@ -78,10 +58,7 @@ export const playNotificationSound = (
             osc2.type = "triangle";
             osc2.frequency.setValueAtTime(880, context.currentTime);
             gain2.gain.setValueAtTime(0.1, context.currentTime);
-            gain2.gain.exponentialRampToValueAtTime(
-              0.01,
-              context.currentTime + 0.15
-            );
+            gain2.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.15);
             osc2.start();
             osc2.stop(context.currentTime + 0.15);
             osc2.onended = close;

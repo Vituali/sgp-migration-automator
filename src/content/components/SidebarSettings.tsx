@@ -2,14 +2,7 @@ import { memo } from "react";
 import { Icon } from "../../lib/Icon";
 
 import type { UseSidebarSettings } from "../hooks/useSidebarSettings";
-import {
-  AutomationSettings,
-  ComodatoSettings,
-  DeveloperSettings,
-  GeneralSettings,
-  MigrationSettings,
-  ServicosSettings,
-} from "./settings";
+import { AutomationSettings, ComodatoSettings, DeveloperSettings, GeneralSettings, MigrationSettings, ServicosSettings } from "./settings";
 
 interface SidebarSettingsProps {
   showSettings: boolean;
@@ -64,20 +57,12 @@ export const SidebarSettings = memo<SidebarSettingsProps>(
           <span className="sgp-settings-header-label sgp-text-accent">
             <Icon name="⚙️" /> CONFIGURAÇÕES DA SIDEBAR
           </span>
-          <button
-            onClick={() => setShowSettings(false)}
-            className="sgp-settings-close-btn"
-          >
+          <button onClick={() => setShowSettings(false)} className="sgp-settings-close-btn">
             Fechar
           </button>
         </div>
 
-        <GeneralSettings
-          isSimulationMode={isSimulationMode}
-          toggleSimulation={toggleSimulation}
-          sidebarWidth={sidebarWidth}
-          setSidebarWidth={setSidebarWidth}
-        />
+        <GeneralSettings isSimulationMode={isSimulationMode} toggleSimulation={toggleSimulation} sidebarWidth={sidebarWidth} setSidebarWidth={setSidebarWidth} />
 
         <MigrationSettings
           showDataPreview={showDataPreview}
@@ -106,21 +91,11 @@ export const SidebarSettings = memo<SidebarSettingsProps>(
           />
         )}
 
-        <ComodatoSettings
-          autoSkipCompletedComodato={autoSkipCompletedComodato}
-          setAutoSkipCompletedComodato={setAutoSkipCompletedComodato}
-          autoSkipIfComodatoLaunched={autoSkipIfComodatoLaunched}
-          setAutoSkipIfComodatoLaunched={setAutoSkipIfComodatoLaunched}
-        />
+        <ComodatoSettings autoSkipCompletedComodato={autoSkipCompletedComodato} setAutoSkipCompletedComodato={setAutoSkipCompletedComodato} autoSkipIfComodatoLaunched={autoSkipIfComodatoLaunched} setAutoSkipIfComodatoLaunched={setAutoSkipIfComodatoLaunched} />
 
         <ServicosSettings />
 
-        {isDeveloperMode && (
-          <DeveloperSettings
-            showHistory={showHistory}
-            setShowHistory={setShowHistory}
-          />
-        )}
+        {isDeveloperMode && <DeveloperSettings showHistory={showHistory} setShowHistory={setShowHistory} />}
       </div>
     );
   }

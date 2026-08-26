@@ -1,20 +1,11 @@
 import type React from "react";
 import { memo, useCallback, useEffect, useState } from "react";
 import type { UseSidebarSettings } from "../../content/hooks/useSidebarSettings";
-import { DESTINO } from "../../lib/constants";
-import { cleanDocument, extractDocument } from "../../lib/cpfCnpj";
 import { sgp } from "../../lib/sgp";
-import {
-  type MigrationHistoryItem,
-  type MigrationStats,
-  storage,
-} from "../../lib/storage";
+import { type MigrationHistoryItem, type MigrationStats, storage } from "../../lib/storage";
 import { toast } from "../../lib/toast";
-import type {
-  BackgroundRequest,
-  BackgroundResponse,
-} from "../../types/messages";
-import type { MigrationData } from "../../types/migration";
+import type { BackgroundRequest, BackgroundResponse } from "../../types/messages";
+import { INITIAL_MIGRATION_DATA, type MigrationData } from "../../types/migration";
 import { useMigration } from "./hooks/useMigration";
 import { MigrationModule } from "./MigrationModule";
 
@@ -39,8 +30,6 @@ interface MigrationContainerProps {
   showQueueStatus: boolean;
   setShowQueueStatus: (val: boolean) => void;
   setShowQueueModal: (val: boolean) => void;
-  queueInput: string;
-  setQueueInput: (val: string) => void;
   queueLogins?: Record<string, string>;
   updateQueueStatus: (id: string, status: string) => Promise<void>;
   getMyQueueId: () => Promise<string | null>;
@@ -62,23 +51,7 @@ export const MigrationContainer = memo<MigrationContainerProps>(
     isProcessingRef,
     isProcessingVal,
     handleReset,
-    settings: {
-      isFullyAutomatic,
-      isSimulationMode,
-      disableOltAltoAlert,
-      showDataPreview,
-      showWorkPace,
-      disableAutoStartTimer,
-      autoNextInQueue,
-      autoConfirm,
-      autoSkipOfflineAndMigrated,
-      skipResetOnu,
-      isStepsVisible,
-      setIsStepsVisible,
-      isStatusVisible,
-      showHistory,
-      setShowHistory,
-    },
+    settings: { isFullyAutomatic, isSimulationMode, disableOltAltoAlert, showDataPreview, showWorkPace, disableAutoStartTimer, autoNextInQueue, autoConfirm, autoSkipOfflineAndMigrated, skipResetOnu, isStepsVisible, setIsStepsVisible, isStatusVisible, showHistory, setShowHistory },
     queue,
     queueIndex,
     queueStatuses,
@@ -86,8 +59,6 @@ export const MigrationContainer = memo<MigrationContainerProps>(
     showQueueStatus,
     setShowQueueStatus,
     setShowQueueModal,
-    queueInput,
-    setQueueInput,
     queueLogins,
     updateQueueStatus,
     getMyQueueId,
@@ -196,152 +167,13 @@ export const MigrationContainer = memo<MigrationContainerProps>(
           }, 1500);
         }
       },
-      [
-        data,
-        stats,
-        history,
-        initialData,
-        getMyQueueId,
-        updateQueueStatus,
-        setData,
-        isProcessingRef,
-        handleIncrement,
-      ]
+      [data, stats, history, initialData, getMyQueueId, updateQueueStatus, setData, isProcessingRef, handleIncrement]
     );
-
-    const handleFinishAndGoToComodato = useCallback(async () => {
-      const durationMs = Date.now() - data.timestamp;
-      const durationSec = Math.floor(durationMs / 1000);
-
-      if (durationSec > 10 && durationSec < 600) {
-        const newStats = {
-          totalSeconds: stats.totalSeconds + durationSec,
-          count: stats.count + 1,
-        };
-        setStats(newStats);
-        await storage.setMigrationStats(newStats);
-      }
-
-      const currentLogin = data.loginOriginal || data.loginAlterado || "N/A";
-      if (history.length === 0 || history[0].login !== currentLogin) {
-        const newItem = {
-          login: currentLogin,
-          nome: data.nomeCliente || "Cliente s/ nome",
-          timestamp: Date.now(),
-        };
-        await storage.addMigrationHistoryItem(newItem);
-        setHistory((prev) => [newItem, ...prev].slice(0, 10));
-      }
-
-      if (data.searchContractId) {
-        await storage.removeBackup(data.searchContractId);
-      }
-      await handleIncrement();
-      toast.success("Migração concluída! Carregando Comodato...", 3000);
-
-      const myQueueId = await getMyQueueId();
-      if (myQueueId) await updateQueueStatus(myQueueId, "concluido full");
-
-      await storage.setUiSettings({ currentMode: "comodato" });
-      setWorkMode("comodato");
-
-      const baseUrlDestino = DESTINO;
-      let clientIdDestino: string | null = null;
-
-      const clienteLink = document.querySelector(
-        'a[href*="/admin/cliente/"]'
-      ) as HTMLAnchorElement;
-      if (clienteLink) {
-        const match = clienteLink.href.match(/\/cliente\/(\d+)/);
-        if (match?.[1]) clientIdDestino = match[1];
-      }
-
-      if (!clientIdDestino && data.clienteIdOrigem && data.contratoIdOrigem) {
-        const origClientId = Number(data.clienteIdOrigem);
-        const origContractId = Number(data.contratoIdOrigem);
-        if (
-          !Number.isNaN(origClientId) &&
-          !Number.isNaN(origContractId) &&
-          origContractId < 20500
-        ) {
-          clientIdDestino = String(origClientId + 119899);
-        }
-      }
-
-      if (!clientIdDestino) {
-        let search = "";
-        const rawDoc = (data.documentoCliente || "").trim();
-        const rawLogin = (
-          data.loginOriginal ||
-          data.loginAlterado ||
-          ""
-        ).trim();
-        const loginClean = rawLogin.split(/\s+/)[0].replace(/[:]/g, "");
-
-        if (loginClean) search = loginClean;
-        else {
-          const doc = extractDocument(rawDoc);
-          search =
-            doc ||
-            (rawDoc && rawDoc.length > 5 && !rawDoc.includes(" ")
-              ? cleanDocument(rawDoc)
-              : "");
-        }
-
-        if (search) {
-          try {
-            clientIdDestino = await sgp.findClientViaAutocomplete(
-              search,
-              baseUrlDestino,
-              data.nomeCliente,
-              data.documentoCliente
-            );
-          } catch (e) {
-            console.error("Erro ao buscar cliente por autocomplete:", e);
-          }
-        }
-      }
-
-      if (!clientIdDestino && data.clienteIdOrigem) {
-        const origClientId = Number(data.clienteIdOrigem);
-        if (!Number.isNaN(origClientId))
-          clientIdDestino = String(origClientId + 119899);
-      }
-
-      const comodatoData = {
-        ...data,
-        status: "idle" as const,
-        completedSteps: [],
-      };
-      await storage.setMigrationData(comodatoData);
-      setData(comodatoData);
-      isProcessingRef.current = false;
-
-      if (clientIdDestino) {
-        window.location.href = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${clientIdDestino}`;
-      } else {
-        window.location.href = `${baseUrlDestino}/admin/cliente/list/`;
-      }
-    }, [
-      data,
-      stats,
-      history,
-      getMyQueueId,
-      updateQueueStatus,
-      setData,
-      isProcessingRef,
-      handleIncrement,
-      setWorkMode,
-    ]);
 
     useEffect(() => {
       let isMounted = true;
       async function init() {
-        const [savedCount, savedStats, savedHistory] = await Promise.all([
-          storage.getMigrationCount(),
-          storage.getMigrationStats(),
-          storage.getMigrationHistory(),
-        ]);
+        const [savedCount, savedStats, savedHistory] = await Promise.all([storage.getMigrationCount(), storage.getMigrationStats(), storage.getMigrationHistory()]);
         if (!isMounted) return;
         setCount(savedCount);
         setStats(savedStats);
@@ -350,13 +182,9 @@ export const MigrationContainer = memo<MigrationContainerProps>(
       }
       init();
 
-      const handleStorageChange = (
-        changes: { [key: string]: chrome.storage.StorageChange },
-        areaName: string
-      ) => {
+      const handleStorageChange = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
         if (areaName !== "local" || !isMounted) return;
-        if (changes.sgp_migration_count)
-          setCount((changes.sgp_migration_count.newValue as number) || 0);
+        if (changes.sgp_migration_count) setCount((changes.sgp_migration_count.newValue as number) || 0);
         if (changes.sgp_migration_stats)
           setStats(
             (changes.sgp_migration_stats.newValue as MigrationStats) || {
@@ -364,26 +192,15 @@ export const MigrationContainer = memo<MigrationContainerProps>(
               count: 0,
             }
           );
-        if (changes.sgp_migration_history)
-          setHistory(
-            (changes.sgp_migration_history
-              .newValue as MigrationHistoryItem[]) || []
-          );
+        if (changes.sgp_migration_history) setHistory((changes.sgp_migration_history.newValue as MigrationHistoryItem[]) || []);
       };
       chrome.storage.onChanged.addListener(handleStorageChange);
 
-      const handleRuntimeMessage = (
-        message: { type: string },
-        _sender: chrome.runtime.MessageSender,
-        sendResponse: (response?: { status: string }) => void
-      ) => {
+      const handleRuntimeMessage = (message: { type: string }, _sender: chrome.runtime.MessageSender, sendResponse: (response?: { status: string }) => void) => {
         if (message.type === "GET_AUTOMATION_STATUS") {
           const steps = data.completedSteps || [];
           const isFinished = steps.includes("check_online");
-          const isActive =
-            data.status !== "idle" &&
-            (data.loginOriginal || data.loginAlterado) &&
-            !isFinished;
+          const isActive = data.status !== "idle" && (data.loginOriginal || data.loginAlterado) && !isFinished;
           sendResponse({
             status: isFinished ? "finished" : isActive ? "running" : "idle",
           });
@@ -396,12 +213,45 @@ export const MigrationContainer = memo<MigrationContainerProps>(
         chrome.storage.onChanged.removeListener(handleStorageChange);
         chrome.runtime.onMessage.removeListener(handleRuntimeMessage);
       };
-    }, [
-      data.status,
-      data.loginOriginal,
-      data.loginAlterado,
-      data.completedSteps,
-    ]);
+    }, [data.status, data.loginOriginal, data.loginAlterado, data.completedSteps]);
+
+    useEffect(() => {
+      const onMessage = async (msg: { type: string; contractId?: string }, _sender: chrome.runtime.MessageSender) => {
+        if (msg.type === "SGP_START_NEXT_CONTRACT" && msg.contractId) {
+          const contractId: string = msg.contractId;
+          await storage.setMigrationData({
+            ...INITIAL_MIGRATION_DATA,
+            searchContractId: contractId,
+            status: "idle",
+            timestamp: Date.now(),
+            hasSearchedSuggestion: false,
+          });
+          setTimeout(() => {
+            sgp.autoSearchContract(contractId);
+          }, 500);
+        }
+      };
+      chrome.runtime.onMessage.addListener(onMessage);
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const extSearch = urlParams.get("ext_search_login");
+      if (extSearch) {
+        const cleanSearch = extSearch.trim();
+        if (cleanSearch) {
+          setTimeout(() => {
+            if (!Number.isNaN(Number(cleanSearch))) {
+              sgp.autoSearchContract(cleanSearch);
+            } else {
+              sgp.autoSearchLogin(cleanSearch);
+            }
+          }, 1000);
+        }
+      }
+
+      return () => {
+        chrome.runtime.onMessage.removeListener(onMessage);
+      };
+    }, []);
 
     return (
       <MigrationModule
@@ -430,7 +280,6 @@ export const MigrationContainer = memo<MigrationContainerProps>(
         showDataPreview={showDataPreview}
         isProcessing={isProcessingVal}
         isProcessingRef={isProcessingRef}
-        hasSignal={migration.hasSignal}
         isNavigatingToTl1={migration.isNavigatingToTl1}
         setIsNavigatingToTl1={migration.setIsNavigatingToTl1}
         refreshCountdown={migration.refreshCountdown}
@@ -442,8 +291,6 @@ export const MigrationContainer = memo<MigrationContainerProps>(
         isStepsVisible={isStepsVisible}
         setIsStepsVisible={setIsStepsVisible}
         setShowQueueModal={setShowQueueModal}
-        queueInput={queueInput}
-        setQueueInput={setQueueInput}
         skipResetOnu={skipResetOnu}
         handleDecrement={handleDecrement}
         handleIncrement={handleIncrement}
@@ -465,7 +312,6 @@ export const MigrationContainer = memo<MigrationContainerProps>(
         handleProvision={migration.handleProvision}
         handleActivate={migration.handleActivate}
         handleFinishAndReset={handleFinishAndReset}
-        handleFinishAndGoToComodato={handleFinishAndGoToComodato}
       />
     );
   }

@@ -1,10 +1,7 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import { Icon } from "../../lib/Icon";
 import { storage, type WorkSettings } from "../../lib/storage";
-import type {
-  BackgroundRequest,
-  BackgroundResponse,
-} from "../../types/messages";
+import type { BackgroundRequest, BackgroundResponse } from "../../types/messages";
 
 interface WorkPaceProps {
   currentCount: number;
@@ -60,8 +57,7 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
     const oTargetPace = settings.dailyGoal / (workMs / (1000 * 60 * 60));
 
     // Tempo corrido bruto
-    const elapsedBrutoMs =
-      Math.min(now.getTime(), end.getTime()) - start.getTime();
+    const elapsedBrutoMs = Math.min(now.getTime(), end.getTime()) - start.getTime();
 
     // Cálculo Automático de Almoço Decorrido
     let lunchConsumedMs = 0;
@@ -78,15 +74,10 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
     let workedMsSoFar = elapsedBrutoMs - lunchConsumedMs;
     workedMsSoFar = Math.max(0, workedMsSoFar);
 
-    const targetAtLunchStart = Math.floor(
-      ((lStart.getTime() - start.getTime()) / (1000 * 60 * 60)) * oTargetPace
-    );
-    const isCloseToLunch =
-      now < lStart && lStart.getTime() - now.getTime() < 30 * 60 * 1000;
+    const targetAtLunchStart = Math.floor(((lStart.getTime() - start.getTime()) / (1000 * 60 * 60)) * oTargetPace);
+    const isCloseToLunch = now < lStart && lStart.getTime() - now.getTime() < 30 * 60 * 1000;
 
-    let shouldHaveNow = Math.floor(
-      (workedMsSoFar / (1000 * 60 * 60)) * oTargetPace
-    );
+    let shouldHaveNow = Math.floor((workedMsSoFar / (1000 * 60 * 60)) * oTargetPace);
 
     // Se está perto do almoço, trava a meta no alvo do almoço para o "Sprint"
     if (isCloseToLunch) {
@@ -98,23 +89,12 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
     remainingActiveMs = Math.max(0, remainingActiveMs);
 
     const remHours = Math.floor(remainingActiveMs / (1000 * 60 * 60));
-    const remMins = Math.floor(
-      (remainingActiveMs % (1000 * 60 * 60)) / (1000 * 60)
-    );
+    const remMins = Math.floor((remainingActiveMs % (1000 * 60 * 60)) / (1000 * 60));
 
-    const remainingMigrationCount = Math.max(
-      0,
-      settings.dailyGoal - currentCount
-    );
-    const neededPace =
-      remainingActiveMs / (1000 * 60 * 60) > 0
-        ? remainingMigrationCount / (remainingActiveMs / (1000 * 60 * 60))
-        : 0;
+    const remainingMigrationCount = Math.max(0, settings.dailyGoal - currentCount);
+    const neededPace = remainingActiveMs / (1000 * 60 * 60) > 0 ? remainingMigrationCount / (remainingActiveMs / (1000 * 60 * 60)) : 0;
 
-    const actualPace =
-      workedMsSoFar / (1000 * 60 * 60) > 0
-        ? currentCount / (workedMsSoFar / (1000 * 60 * 60))
-        : 0;
+    const actualPace = workedMsSoFar / (1000 * 60 * 60) > 0 ? currentCount / (workedMsSoFar / (1000 * 60 * 60)) : 0;
 
     const goalPct = Math.min(100, (currentCount / settings.dailyGoal) * 100);
     const dayProgressPct = Math.min(100, (workedMsSoFar / workMs) * 100);
@@ -150,18 +130,15 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
 
     // Monitor de Abas: Atualiza a cada 10 segundos
     const tabMonitorInterval = setInterval(() => {
-      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
-        { type: "COUNT_ACTIVE_TABS" },
-        (response) => {
-          if (response && "count" in response) {
-            setMetrics((prev) => ({
-              ...prev,
-              activeTabs: response.count,
-              totalTabs: response.totalTabs,
-            }));
-          }
+      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({ type: "COUNT_ACTIVE_TABS" }, (response) => {
+        if (response && "count" in response) {
+          setMetrics((prev) => ({
+            ...prev,
+            activeTabs: response.count,
+            totalTabs: response.totalTabs,
+          }));
         }
-      );
+      });
     }, 10000);
 
     return () => {
@@ -185,18 +162,11 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
   return (
     <div className="sgp-card sgp-work-pace-card animate-fade">
       <div className="sgp-card-title sgp-flex-row">
-        <span
-          onClick={() => setShowMilestones(!showMilestones)}
-          className="sgp-cursor-pointer"
-        >
-          <Icon name="📊" /> {showMilestones ? "Tabela" : "Meta Diária"}{" "}
-          {showMilestones ? <Icon name="◀" /> : <Icon name="▶" />}
+        <span onClick={() => setShowMilestones(!showMilestones)} className="sgp-cursor-pointer">
+          <Icon name="📊" /> {showMilestones ? "Tabela" : "Meta Diária"} {showMilestones ? <Icon name="◀" /> : <Icon name="▶" />}
         </span>
         <div className="sgp-flex-row-gap-8">
-          <button
-            onClick={() => setIsEditing(!isEditing)}
-            className="sgp-pace-edit-btn"
-          >
+          <button onClick={() => setIsEditing(!isEditing)} className="sgp-pace-edit-btn">
             {isEditing ? <Icon name="✖" /> : <Icon name="⚙️" />}
           </button>
         </div>
@@ -206,9 +176,7 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
         <div className="sgp-work-pace-content">
           {!showMilestones ? (
             <>
-              <div
-                className={`sgp-pace-summary-box ${metrics.isCloseToLunch ? "sprint" : currentCount >= metrics.shouldHaveNow ? "ok" : "slow"}`}
-              >
+              <div className={`sgp-pace-summary-box ${metrics.isCloseToLunch ? "sprint" : currentCount >= metrics.shouldHaveNow ? "ok" : "slow"}`}>
                 <div className="sgp-flex-row-baseline">
                   <span className="sgp-pace-mini-label">
                     {metrics.isCloseToLunch ? (
@@ -219,9 +187,7 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
                       "Métricas Agora:"
                     )}
                   </span>
-                  <span
-                    className={`sgp-pace-status-indicator ${metrics.isCloseToLunch ? "sprint" : currentCount >= metrics.shouldHaveNow ? "ok" : "slow"}`}
-                  >
+                  <span className={`sgp-pace-status-indicator ${metrics.isCloseToLunch ? "sprint" : currentCount >= metrics.shouldHaveNow ? "ok" : "slow"}`}>
                     {metrics.isCloseToLunch ? (
                       "MISSÃO"
                     ) : currentCount >= metrics.shouldHaveNow ? (
@@ -243,9 +209,7 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
 
                   <div className="sgp-pace-saldo-box">
                     <div className="label">SALDO</div>
-                    <div
-                      className={`val ${currentCount - metrics.shouldHaveNow >= 0 ? "positive" : "negative"}`}
-                    >
+                    <div className={`val ${currentCount - metrics.shouldHaveNow >= 0 ? "positive" : "negative"}`}>
                       {currentCount - metrics.shouldHaveNow >= 0 ? "+" : ""}
                       {currentCount - metrics.shouldHaveNow}
                     </div>
@@ -266,10 +230,7 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
                   <span>{Math.round(metrics.percentage)}%</span>
                 </div>
                 <div className="sgp-pace-progress-bar">
-                  <div
-                    className="sgp-pace-progress-fill"
-                    style={{ width: `${metrics.percentage}%` }}
-                  ></div>
+                  <div className="sgp-pace-progress-fill" style={{ width: `${metrics.percentage}%` }}></div>
                 </div>
               </div>
 
@@ -281,10 +242,7 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
                   <span>{Math.round(metrics.timePercentage)}%</span>
                 </div>
                 <div className="sgp-pace-progress-bar thin-dim">
-                  <div
-                    className="sgp-pace-progress-fill teal"
-                    style={{ width: `${metrics.timePercentage}%` }}
-                  ></div>
+                  <div className="sgp-pace-progress-fill teal" style={{ width: `${metrics.timePercentage}%` }}></div>
                 </div>
               </div>
 
@@ -293,48 +251,33 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
                   <>
                     <div className="sgp-pace-stat animate-fade">
                       <span className="sgp-pace-label">Faltam</span>
-                      <span className="sgp-pace-value">
-                        {metrics.remaining}
-                      </span>
+                      <span className="sgp-pace-value">{metrics.remaining}</span>
                     </div>
                     <div className="sgp-pace-stat animate-fade">
                       <span className="sgp-pace-label">Tempo Ativo</span>
-                      <span className="sgp-pace-value sgp-pace-value.small">
-                        {metrics.timeRemainingStr}
-                      </span>
+                      <span className="sgp-pace-value sgp-pace-value.small">{metrics.timeRemainingStr}</span>
                     </div>
                   </>
                 ) : metricsDisplayMode === 1 ? (
                   <>
                     <div className="sgp-pace-stat animate-fade">
                       <span className="sgp-pace-label">Ritmo Atu.</span>
-                      <span className="sgp-pace-value">
-                        {metrics.currentActualPace.toFixed(1)}/h
-                      </span>
+                      <span className="sgp-pace-value">{metrics.currentActualPace.toFixed(1)}/h</span>
                     </div>
                     <div className="sgp-pace-stat animate-fade">
                       <span className="sgp-pace-label">Ritmo Meta</span>
-                      <span className="sgp-pace-value">
-                        {metrics.originalTargetPace.toFixed(1)}/h
-                      </span>
+                      <span className="sgp-pace-value">{metrics.originalTargetPace.toFixed(1)}/h</span>
                     </div>
                   </>
                 ) : (
                   <>
                     <div className="sgp-pace-stat animate-fade">
                       <span className="sgp-pace-label">Em Paralelo</span>
-                      <span className="sgp-pace-value">
-                        {metrics.activeTabs}
-                      </span>
+                      <span className="sgp-pace-value">{metrics.activeTabs}</span>
                     </div>
-                    <div
-                      className="sgp-pace-stat animate-fade"
-                      title="Abas .53 abertas no momento"
-                    >
+                    <div className="sgp-pace-stat animate-fade" title="Abas .53 abertas no momento">
                       <span className="sgp-pace-label">Abas .53</span>
-                      <span className="sgp-pace-value">
-                        {metrics.totalTabs}
-                      </span>
+                      <span className="sgp-pace-value">{metrics.totalTabs}</span>
                     </div>
                   </>
                 )}
@@ -370,13 +313,9 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
                   if (sEnd > end) sEnd.setTime(end.getTime());
 
                   // Overlap com lunch
-                  const overlapStart = Math.max(
-                    sStart.getTime(),
-                    lStart.getTime()
-                  );
+                  const overlapStart = Math.max(sStart.getTime(), lStart.getTime());
                   const overlapEnd = Math.min(sEnd.getTime(), lEnd.getTime());
-                  const lunchMs =
-                    overlapEnd > overlapStart ? overlapEnd - overlapStart : 0;
+                  const lunchMs = overlapEnd > overlapStart ? overlapEnd - overlapStart : 0;
                   const workMs = sEnd.getTime() - sStart.getTime() - lunchMs;
 
                   accumulatedWorkHours += workMs / (1000 * 60 * 60);
@@ -385,9 +324,7 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
 
                   rows.push({
                     label: `${sStart.getHours().toString().padStart(2, "0")}:${sStart.getMinutes().toString().padStart(2, "0")} - ${sEnd.getHours().toString().padStart(2, "0")}:${sEnd.getMinutes().toString().padStart(2, "0")}`,
-                    target: isLunchFull
-                      ? "ALMOÇO"
-                      : Math.min(settings.dailyGoal, target),
+                    target: isLunchFull ? "ALMOÇO" : Math.min(settings.dailyGoal, target),
                     isLunch: lunchMs > 0,
                     isLunchFull,
                   });
@@ -396,14 +333,9 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
                 }
 
                 return rows.map((row, i) => (
-                  <div
-                    key={i}
-                    className={`sgp-milestone-row ${row.isLunch ? "lunch" : ""} ${row.isLunch && row.isLunchFull ? "lunch-full" : ""}`}
-                  >
+                  <div key={i} className={`sgp-milestone-row ${row.isLunch ? "lunch" : ""} ${row.isLunch && row.isLunchFull ? "lunch-full" : ""}`}>
                     <span className="label">{row.label}</span>
-                    <span
-                      className={`val ${row.isLunchFull ? "lunch-accent" : ""}`}
-                    >
+                    <span className={`val ${row.isLunchFull ? "lunch-accent" : ""}`}>
                       {row.isLunchFull ? (
                         <>
                           <span>ALMOÇO </span>
@@ -430,71 +362,29 @@ const WorkPace = memo<WorkPaceProps>(({ currentCount }) => {
         <form onSubmit={handleSave} className="sgp-pace-form">
           <div className="sgp-pace-field">
             <label>Entrada:</label>
-            <input
-              type="time"
-              value={settings.startTime}
-              onChange={(e) =>
-                setSettings({ ...settings, startTime: e.target.value })
-              }
-            />
+            <input type="time" value={settings.startTime} onChange={(e) => setSettings({ ...settings, startTime: e.target.value })} />
           </div>
           <div className="sgp-pace-field">
             <label>Saída:</label>
-            <input
-              type="time"
-              value={settings.endTime}
-              onChange={(e) =>
-                setSettings({ ...settings, endTime: e.target.value })
-              }
-            />
+            <input type="time" value={settings.endTime} onChange={(e) => setSettings({ ...settings, endTime: e.target.value })} />
           </div>
           <div className="sgp-pace-field lunch-range">
             <label>Almoço:</label>
             <div className="sgp-btn-row">
-              <input
-                type="time"
-                value={settings.lunchStart}
-                onChange={(e) =>
-                  setSettings({ ...settings, lunchStart: e.target.value })
-                }
-                className="sgp-pace-input-short"
-              />
+              <input type="time" value={settings.lunchStart} onChange={(e) => setSettings({ ...settings, lunchStart: e.target.value })} className="sgp-pace-input-short" />
               <span>-</span>
-              <input
-                type="time"
-                value={settings.lunchEnd}
-                onChange={(e) =>
-                  setSettings({ ...settings, lunchEnd: e.target.value })
-                }
-                className="sgp-pace-input-short"
-              />
+              <input type="time" value={settings.lunchEnd} onChange={(e) => setSettings({ ...settings, lunchEnd: e.target.value })} className="sgp-pace-input-short" />
             </div>
           </div>
           <div className="sgp-pace-field">
             <label>Meta Diária:</label>
-            <input
-              type="number"
-              value={settings.dailyGoal}
-              onChange={(e) =>
-                setSettings({ ...settings, dailyGoal: Number(e.target.value) })
-              }
-            />
+            <input type="number" value={settings.dailyGoal} onChange={(e) => setSettings({ ...settings, dailyGoal: Number(e.target.value) })} />
           </div>
           <div className="sgp-pace-field">
             <label>Almoço Feito:</label>
-            <input
-              type="checkbox"
-              checked={settings.isLunchTaken}
-              onChange={(e) =>
-                setSettings({ ...settings, isLunchTaken: e.target.checked })
-              }
-              className="sgp-pace-checkbox"
-            />
+            <input type="checkbox" checked={settings.isLunchTaken} onChange={(e) => setSettings({ ...settings, isLunchTaken: e.target.checked })} className="sgp-pace-checkbox" />
           </div>
-          <button
-            type="submit"
-            className="sgp-btn sgp-btn-primary sgp-pace-submit-btn"
-          >
+          <button type="submit" className="sgp-btn sgp-btn-primary sgp-pace-submit-btn">
             Salvar
           </button>
         </form>

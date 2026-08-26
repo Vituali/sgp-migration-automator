@@ -1,55 +1,27 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DESTINO, ORIGEM } from "../../../lib/constants";
-import {
-  registerTabForQueueId,
-  updateQueueStatusAndAdvance,
-} from "../../../lib/queueUtils";
+import { registerTabForQueueId, updateQueueStatusAndAdvance } from "../../../lib/queueUtils";
 import { sgp } from "../../../lib/sgp";
 import { storage } from "../../../lib/storage";
 import { toast } from "../../../lib/toast";
-import type {
-  BackgroundRequest,
-  BackgroundResponse,
-} from "../../../types/messages";
-import {
-  INITIAL_MIGRATION_DATA,
-  type MigrationData,
-} from "../../../types/migration";
-import { getClientIdFromPage } from "../automation/comodatoDomUtils";
-import {
-  extractSearchTerm,
-  searchClienteDestino,
-} from "../automation/comodatoSearch";
-import {
-  fillComodatoForm,
-  getDocument,
-  saveComodatoForm,
-  waitForElement,
-} from "../utils/comodatoDomHelpers";
+import type { BackgroundRequest, BackgroundResponse } from "../../../types/messages";
+import { INITIAL_MIGRATION_DATA, type MigrationData } from "../../../types/migration";
+import { clearComodatoSessionKeys, extractDateFromText, getClientIdFromPage, pickBestCandidate } from "../automation/comodatoDomUtils";
+import { extractSearchTerm, searchClienteDestino } from "../automation/comodatoSearch";
+import { fillComodatoForm, getDocument, saveComodatoForm, waitForElement } from "../utils/comodatoDomHelpers";
 import { useComodatoAutoCheck } from "./useComodatoAutoCheck";
 import { useComodatoAutomation } from "./useComodatoAutomation";
 import { useComodatoFindSuggestion } from "./useComodatoFindSuggestion";
 import { useComodatoSettings } from "./useComodatoSettings";
 
-export const useComodato = (
-  dataState: MigrationData | null,
-  screen: string,
-  updateQueueStatus?: (id: string, status: string) => Promise<void>
-) => {
+export const useComodato = (dataState: MigrationData | null, screen: string, updateQueueStatus?: (id: string, status: string) => Promise<void>) => {
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [collectedData, setCollectedData] = useState<MigrationData | null>(
-    dataState
-  );
+  const [collectedData, setCollectedData] = useState<MigrationData | null>(dataState);
   const [lastActiveKey, setLastActiveKey] = useState("");
 
   const { uiSettings } = useComodatoSettings(setSelectedOption);
 
-  const {
-    suggestedEquipment,
-    setSuggestedEquipment,
-    isSearchingSuggestion,
-    handleFindSuggestion,
-  } = useComodatoFindSuggestion(collectedData, setCollectedData);
+  const { suggestedEquipment, setSuggestedEquipment, isSearchingSuggestion, handleFindSuggestion } = useComodatoFindSuggestion(collectedData, setCollectedData);
 
   const resolveQueueId = useCallback(async (): Promise<string | null> => {
     if (collectedData?.searchContractId) {
@@ -71,35 +43,29 @@ export const useComodato = (
       return String(globalQ.tabAssignments[tabId]);
     }
 
-    console.log(
-      "[resolveQueueId] Nenhum ID encontrado. collectedData:",
-      collectedData?.searchContractId,
-      "session:",
-      sessionStorage.getItem("comodato_active_contract_id")
-    );
+    // Último recurso: fila existente — usa o contrato apontado pelo index.
+    // Evita "finalizar" com queueId nulo, limpar os dados e travar a
+    // aba na tela inicial sem avançar a fila.
+    if (globalQ?.queue?.length && globalQ.index >= 0 && globalQ.index < globalQ.queue.length) {
+      const fallbackId = String(globalQ.queue[globalQ.index]);
+      console.warn(`[resolveQueueId] Nenhum ID identificado; usando contrato do index da fila: ${fallbackId}`);
+      return fallbackId;
+    }
+
+    console.log("[resolveQueueId] Nenhum ID encontrado. collectedData:", collectedData?.searchContractId, "session:", sessionStorage.getItem("comodato_active_contract_id"));
     return null;
   }, [collectedData]);
 
   const handleFinishComodato = useCallback(
     async (statusOverride?: string) => {
       const queueId = await resolveQueueId();
-      console.log(
-        "[handleFinishComodato] queueId:",
-        queueId,
-        "statusOverride:",
-        statusOverride,
-        "host:",
-        window.location.host
-      );
+      console.log("[handleFinishComodato] queueId:", queueId, "statusOverride:", statusOverride, "host:", window.location.host);
 
       const globalQ = await storage.getGlobalQueue();
 
       const existingStatus = globalQ?.statuses?.[queueId || ""];
-      const isAlreadyFinal =
-        existingStatus === "concluido" || existingStatus === "concluido full";
-      const finalStatus = isAlreadyFinal
-        ? existingStatus
-        : statusOverride || "concluido";
+      const isAlreadyFinal = existingStatus === "concluido" || existingStatus === "concluido full";
+      const finalStatus = isAlreadyFinal ? existingStatus : statusOverride || "concluido";
 
       if (queueId && updateQueueStatus) {
         updateQueueStatus(queueId, finalStatus);
@@ -108,10 +74,7 @@ export const useComodato = (
       let nextContractId: string | null = null;
 
       if (globalQ && queueId) {
-        nextContractId = await updateQueueStatusAndAdvance(
-          queueId,
-          finalStatus
-        );
+        nextContractId = await updateQueueStatusAndAdvance(queueId, finalStatus);
         if (!isAlreadyFinal) {
           toast.success(`Fila atualizada: Contrato ${queueId} processado!`);
         }
@@ -119,13 +82,7 @@ export const useComodato = (
         toast.info("Comodato finalizado.");
       }
 
-      sessionStorage.removeItem("comodato_saved_contract_id");
-      sessionStorage.removeItem("comodato_active_contract_id");
-      if (queueId) {
-        sessionStorage.removeItem(`comodato_already_checked_${queueId}`);
-        sessionStorage.removeItem(`comodato_vendas_clicked_${queueId}`);
-        sessionStorage.removeItem(`comodato_auto_finished_${queueId}`);
-      }
+      clearComodatoSessionKeys(queueId);
       const clientId = getClientIdFromPage();
       if (clientId) {
         sessionStorage.removeItem(`comodato_collect_attempted_${clientId}`);
@@ -134,11 +91,20 @@ export const useComodato = (
       const isOrigem = window.location.host.includes("35");
       if (!isOrigem) {
         if (nextContractId) {
+          if (queueId) await storage.removeBackup(queueId);
+          await storage.setMigrationData({
+            ...INITIAL_MIGRATION_DATA,
+            searchContractId: nextContractId,
+            status: "idle" as const,
+            timestamp: Date.now(),
+          });
           chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({
             type: "CLOSE_TAB",
             nextContractId,
           });
         } else {
+          if (queueId) await storage.removeBackup(queueId);
+          await storage.clearMigrationData();
           toast.info("Fila finalizada! Fechando página...");
           setTimeout(() => {
             chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({
@@ -146,8 +112,6 @@ export const useComodato = (
             });
           }, 1000);
         }
-        if (queueId) await storage.removeBackup(queueId);
-        await storage.clearMigrationData();
       } else {
         if (nextContractId) {
           sessionStorage.setItem("sgp_search_in_progress", "true");
@@ -157,9 +121,7 @@ export const useComodato = (
             status: "idle" as const,
             timestamp: Date.now(),
           });
-          toast.info(
-            `Fila avançada! Redirecionando para o próximo contrato: ${nextContractId}...`
-          );
+          toast.info(`Fila avançada! Redirecionando para o próximo contrato: ${nextContractId}...`);
           setTimeout(() => {
             if (nextContractId) sgp.autoSearchContract(nextContractId);
           }, 1500);
@@ -173,12 +135,7 @@ export const useComodato = (
     [resolveQueueId, updateQueueStatus]
   );
 
-  const {
-    comodatoCheckStatus,
-    shouldBlockRedirectForCheck,
-    hasAttemptedCollect,
-    setHasAttemptedCollect,
-  } = useComodatoAutoCheck(collectedData, uiSettings, handleFinishComodato);
+  const { comodatoCheckStatus, shouldBlockRedirectForCheck } = useComodatoAutoCheck(collectedData, uiSettings, handleFinishComodato);
 
   const handleFillComodato = useCallback(() => {
     if (collectedData) {
@@ -186,12 +143,7 @@ export const useComodato = (
     }
   }, [selectedOption, collectedData, uiSettings]);
 
-  const { isAutomating } = useComodatoAutomation(
-    collectedData,
-    uiSettings,
-    screen,
-    handleFillComodato
-  );
+  const { isAutomating } = useComodatoAutomation(collectedData, uiSettings, screen, handleFillComodato);
 
   // Data sync from props
   useEffect(() => {
@@ -205,13 +157,9 @@ export const useComodato = (
 
       const isDestino = window.location.host.includes("53");
       if (isDestino) {
-        const contractId =
-          dataState.searchContractId || dataState.contratoIdOrigem;
+        const contractId = dataState.searchContractId || dataState.contratoIdOrigem;
         if (contractId) {
-          sessionStorage.setItem(
-            "comodato_active_contract_id",
-            String(contractId)
-          );
+          sessionStorage.setItem("comodato_active_contract_id", String(contractId));
         }
       }
     } else {
@@ -234,12 +182,7 @@ export const useComodato = (
       const docText = (document.body.innerText || "").toUpperCase();
 
       if (serial.startsWith("ALCL")) {
-        const isWifi6 =
-          serial.startsWith("ALCLFE") ||
-          docText.includes("WIFI 6") ||
-          docText.includes("WI-FI 6") ||
-          docText.includes("1425") ||
-          docText.includes("G-1425");
+        const isWifi6 = serial.startsWith("ALCLFE") || docText.includes("WIFI 6") || docText.includes("WI-FI 6") || docText.includes("1425") || docText.includes("G-1425");
         detectedId = isWifi6 ? "alcl_6" : "alcl_5";
       } else if (serial.startsWith("NBEL")) {
         detectedId = "nbel";
@@ -269,22 +212,24 @@ export const useComodato = (
       return;
     }
 
-    if (
-      window.location.pathname.includes("/contratos/") ||
-      window.location.pathname.includes("/edit/")
-    ) {
-      const urlClientId = getClientIdFromPage();
+    const isServicePage = window.location.pathname.includes("/admin/servicos/internet/");
+    const isClientOrContractPage = window.location.pathname.includes("/contratos/") || window.location.pathname.includes("/edit/") || window.location.pathname.includes("/cliente/");
 
-      if (
-        !collectedData.clienteIdOrigem ||
-        collectedData.clienteIdOrigem !== urlClientId
-      ) {
+    if (isServicePage || isClientOrContractPage) {
+      // Apenas o contrato coletado da página é confiável aqui. O
+      // searchContractId pode apontar para o PRÓXIMO cliente da fila
+      // durante a transição (estado idle), e navegar nesta janela
+      // roubaria a navegação do autoSearchContract, travando a aba na
+      // tela de vendas do cliente anterior.
+      const activeContractId = collectedData.contratoIdOrigem;
+      if (!activeContractId) return;
+
+      // Página atual pertence a outro cliente (transição de fila ou
+      // navegação manual): não auto-navegar.
+      const urlClientId = getClientIdFromPage();
+      if (urlClientId && collectedData.clienteIdOrigem && urlClientId !== collectedData.clienteIdOrigem) {
         return;
       }
-
-      const activeContractId =
-        collectedData.contratoIdOrigem || collectedData.searchContractId;
-      if (!activeContractId) return;
 
       const sessionKey = `comodato_vendas_clicked_${activeContractId}`;
       if (!sessionStorage.getItem(sessionKey)) {
@@ -292,18 +237,26 @@ export const useComodato = (
         const interval = setInterval(() => {
           const btnVendas = document.getElementById("vendasdo");
           attempts++;
+
+          let clientId = collectedData.clienteIdOrigem || urlClientId;
+          if (!clientId) {
+            const clientLink = document.querySelector('a[href*="/cliente/"]') as HTMLAnchorElement;
+            const match = clientLink?.href?.match(/\/cliente\/(\d+)/);
+            if (match?.[1]) clientId = match[1];
+          }
+
           if (btnVendas) {
             clearInterval(interval);
             sessionStorage.setItem(sessionKey, "true");
             btnVendas.click();
-            if (urlClientId) {
-              window.location.href = `${ORIGEM}/admin/estoque/cliente/${urlClientId}/vendas/`;
+            if (clientId) {
+              window.location.href = `${ORIGEM}/admin/estoque/cliente/${clientId}/vendas/`;
             }
-          } else if (attempts > 30) {
+          } else if (attempts > 15) {
             clearInterval(interval);
-            if (urlClientId) {
+            if (clientId) {
               sessionStorage.setItem(sessionKey, "true");
-              window.location.href = `${ORIGEM}/admin/estoque/cliente/${urlClientId}/vendas/`;
+              window.location.href = `${ORIGEM}/admin/estoque/cliente/${clientId}/vendas/`;
             }
           }
         }, 200);
@@ -313,167 +266,157 @@ export const useComodato = (
   }, [collectedData, shouldBlockRedirectForCheck]);
 
   // Vendas table scanner (auto-detect fiberhome router)
+  // Não sobrescreve um palpite do histórico que já tem serial (evita
+  // ping-pong/flicker entre TP-Link e Huawei). Com múltiplas linhas ATIVAS
+  // (2 contratos ou combo misto), desempata pela data mais recente; sem
+  // data, usa a primeira linha da leitura.
   useEffect(() => {
     const isOrigem = window.location.host.includes("35");
     if (!isOrigem || !collectedData) return;
 
-    if (window.location.pathname.includes("/vendas/")) {
-      const serial = (
-        collectedData.serial ||
-        collectedData.suggestedEquipment?.serial ||
-        ""
-      ).toUpperCase();
+    if (!window.location.pathname.includes("/vendas/")) return;
 
-      const isAlclOrNbel =
-        serial.startsWith("ALCL") || serial.startsWith("NBEL");
+    const serial = (collectedData.serial || collectedData.suggestedEquipment?.serial || "").toUpperCase();
 
-      if (isAlclOrNbel) return;
+    const isAlclOrNbel = serial.startsWith("ALCL") || serial.startsWith("NBEL");
+    if (isAlclOrNbel) return;
 
-      let stopScanning = false;
+    // Palpite definido pelo histórico (com serial) é a fonte canônica
+    if (collectedData.suggestedEquipment?.serial) return;
 
-      const scanTable = async () => {
-        if (stopScanning) return;
-        const doc = getDocument();
-        const comodatoTable = doc.querySelector(
-          '.tablelistcomodato, table[id*="comodato"], table[class*="comodato"]'
-        );
-        if (comodatoTable) {
-          const rows = Array.from(comodatoTable.querySelectorAll("tbody tr"));
-          for (const row of rows) {
-            if (stopScanning) break;
-            const rowText = (row.textContent || "").toUpperCase();
-            if (rowText.includes("ATIVO")) {
-              let detectedRoteador = "";
-              let labelRoteador = "";
+    let stopScanning = false;
 
-              if (rowText.includes("HUAWEI") || rowText.includes("WS7001")) {
-                detectedRoteador = "fiberhome_huawei";
-                labelRoteador = "FIBERHOME + Huawei";
-              } else if (
-                rowText.includes("TP-LINK") ||
-                rowText.includes("TPLINK")
-              ) {
-                detectedRoteador = "fiberhome_tplink";
-                labelRoteador = "FIBERHOME + TP-Link";
-              }
+    const scanTable = async () => {
+      if (stopScanning) return;
+      const doc = getDocument();
+      const comodatoTable = doc.querySelector('.tablelistcomodato, table[id*="comodato"], table[class*="comodato"]');
+      if (!comodatoTable) return;
 
-              if (
-                detectedRoteador &&
-                collectedData.suggestedEquipment?.id !== detectedRoteador
-              ) {
-                const serial = collectedData.suggestedEquipment?.serial || "";
-                const suggested = {
-                  id: detectedRoteador,
-                  label: labelRoteador,
-                  serial,
-                };
+      const rows = Array.from(comodatoTable.querySelectorAll("tbody tr"));
+      const candidates: {
+        id: string;
+        label: string;
+        date: number | null;
+      }[] = [];
 
-                const currentData = await storage.getMigrationData();
-                const updated = {
-                  ...currentData,
-                  suggestedEquipment: suggested,
-                } as MigrationData;
-                await storage.setMigrationData(updated);
-                setCollectedData(updated);
-                setSuggestedEquipment(suggested);
-                stopScanning = true;
-                break;
-              }
-            }
-          }
+      for (const row of rows) {
+        if (stopScanning) break;
+        const rowText = (row.textContent || "").toUpperCase();
+        if (!rowText.includes("ATIVO")) continue;
+
+        if (rowText.includes("HUAWEI") || rowText.includes("WS7001")) {
+          candidates.push({
+            id: "fiberhome_huawei",
+            label: "FIBERHOME + Huawei",
+            date: extractDateFromText(rowText),
+          });
+        } else if (rowText.includes("TP-LINK") || rowText.includes("TPLINK")) {
+          candidates.push({
+            id: "fiberhome_tplink",
+            label: "FIBERHOME + TP-Link",
+            date: extractDateFromText(rowText),
+          });
         }
-      };
+      }
 
-      scanTable();
-      const interval = setInterval(() => {
-        if (stopScanning) {
-          clearInterval(interval);
-          return;
-        }
-        scanTable();
-      }, 1000);
-      return () => clearInterval(interval);
-    }
-  }, [collectedData, setSuggestedEquipment]);
+      if (candidates.length === 0) return;
 
-  // Auto-collect service data
-  useEffect(() => {
-    const isOrigem = window.location.host.includes("35");
-    if (!isOrigem || !collectedData) return;
+      const best = pickBestCandidate(candidates);
 
-    const isSearchInProgress =
-      sessionStorage.getItem("sgp_search_in_progress") === "true";
-    if (isSearchInProgress) return;
-
-    if (
-      window.location.pathname.includes("/contratos/") ||
-      window.location.pathname.includes("/edit/")
-    ) {
-      const activeContractId =
-        collectedData.contratoIdOrigem || collectedData.searchContractId;
-
-      const urlClientId = getClientIdFromPage();
-
-      if (urlClientId && collectedData.clienteIdOrigem !== urlClientId) {
-        const updated: MigrationData = {
-          ...collectedData,
-          clienteIdOrigem: urlClientId,
+      if (collectedData.suggestedEquipment?.id !== best.id) {
+        const suggested = {
+          id: best.id,
+          label: best.label,
+          serial,
         };
-        storage.setMigrationData(updated);
+
+        const currentData = await storage.getMigrationData();
+        const updated = {
+          ...currentData,
+          suggestedEquipment: suggested,
+        } as MigrationData;
+        await storage.setMigrationData(updated);
         setCollectedData(updated);
+        setSuggestedEquipment(suggested);
+        stopScanning = true;
+      }
+    };
+
+    scanTable();
+    const interval = setInterval(() => {
+      if (stopScanning) {
+        clearInterval(interval);
         return;
       }
+      scanTable();
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [collectedData, setSuggestedEquipment]);
 
-      const collectAttemptKey = `comodato_collect_attempted_${urlClientId || "global"}`;
-      if (
-        !collectedData.loginOriginal ||
-        !collectedData.nomeCliente ||
-        !collectedData.contratoIdOrigem
-      ) {
-        if (sessionStorage.getItem(collectAttemptKey) || hasAttemptedCollect) {
-          return;
-        }
+  // Auto-collect service data on .35
+  const lastCollectedUrlRef = useRef<string>("");
 
-        sessionStorage.setItem(collectAttemptKey, "true");
-        setHasAttemptedCollect(true);
-        sgp
-          .collectServiceData()
-          .then(async (collected) => {
-            if (
-              collected &&
-              (collected.loginOriginal || collected.nomeCliente)
-            ) {
-              const updated: MigrationData = {
-                ...collectedData,
-                ...collected,
-                contratoIdOrigem:
-                  collected.contratoIdOrigem ||
-                  activeContractId ||
-                  collectedData.contratoIdOrigem,
-              };
-              await storage.setMigrationData(updated);
-              setCollectedData(updated);
-            }
-          })
-          .catch((err) =>
-            console.error("Erro na auto-coleta de comodato:", err)
-          );
-      }
+  useEffect(() => {
+    const isOrigem = window.location.host.includes("35");
+    if (!isOrigem) return;
+
+    const hasActiveContract = !!(collectedData?.searchContractId || collectedData?.contratoIdOrigem);
+    if (!hasActiveContract) return;
+
+    const isSearchInProgress = sessionStorage.getItem("sgp_search_in_progress") === "true";
+    if (isSearchInProgress) return;
+
+    const isServicePage = window.location.pathname.includes("/admin/servicos/internet/");
+    const isClientOrContractPage = window.location.pathname.includes("/contratos/") || window.location.pathname.includes("/edit/") || window.location.pathname.includes("/cliente/");
+
+    if (isServicePage || isClientOrContractPage) {
+      const currentUrl = window.location.href;
+      const isMissingData = !collectedData?.nomeCliente || !collectedData?.contratoIdOrigem;
+
+      if (lastCollectedUrlRef.current === currentUrl && !isMissingData) return;
+
+      lastCollectedUrlRef.current = currentUrl;
+
+      sgp
+        .collectServiceData()
+        .then(async (collected) => {
+          if (collected && (collected.loginOriginal || collected.nomeCliente || collected.contratoIdOrigem)) {
+            const isNewClient = collected.nomeCliente && collectedData?.nomeCliente && collected.nomeCliente.trim().toLowerCase() !== collectedData.nomeCliente.trim().toLowerCase();
+
+            const targetContractId = collectedData?.searchContractId || collected.contratoIdOrigem || "";
+
+            const newNome = collected.nomeCliente || collectedData?.nomeCliente || "";
+
+            console.log(`[useComodato] Coletados dados da página: ${newNome} (Contrato: ${targetContractId})`);
+
+            const baseState = isNewClient ? INITIAL_MIGRATION_DATA : collectedData || INITIAL_MIGRATION_DATA;
+
+            const updated: MigrationData = {
+              ...baseState,
+              ...collected,
+              contratoIdOrigem: targetContractId,
+              searchContractId: targetContractId,
+              nomeCliente: newNome,
+            };
+
+            await storage.setMigrationData(updated);
+            setCollectedData(updated);
+          }
+        })
+        .catch((err) => console.error("Erro na auto-coleta de comodato:", err));
     }
-  }, [collectedData, hasAttemptedCollect, setHasAttemptedCollect]);
+  }, [collectedData]);
 
   // Register tab for queue on .53
   useEffect(() => {
     const isDestino = window.location.host.includes("53");
     if (!isDestino || !collectedData) return;
 
-    const contractId =
-      collectedData.searchContractId || collectedData.contratoIdOrigem;
+    const contractId = collectedData.searchContractId || collectedData.contratoIdOrigem;
     if (!contractId) return;
 
     registerTabForQueueId(String(contractId), "Comodato");
   }, [collectedData]);
-
 
   const handleSelectOption = async (id: string) => {
     setSelectedOption(id);
@@ -506,26 +449,14 @@ export const useComodato = (
       };
     }
 
-    if (
-      !collected.nomeCliente ||
-      collected.nomeCliente.toLowerCase().includes("inviabilizados")
-    ) {
-      const selectors = [
-        ".box-title",
-        "h1.page-header",
-        "#id_cliente_descr",
-        ".nome_cliente b",
-      ];
+    if (!collected.nomeCliente || collected.nomeCliente.toLowerCase().includes("inviabilizados")) {
+      const selectors = [".box-title", "h1.page-header", "#id_cliente_descr", ".nome_cliente b"];
       for (const sel of selectors) {
         const el = document.querySelector(sel) as HTMLElement;
         if (el) {
           let val = el.innerText.trim();
           val = val.split("-").pop()?.trim() || val;
-          if (
-            val &&
-            val.length > 3 &&
-            !val.toLowerCase().includes("inviabilizados")
-          ) {
+          if (val && val.length > 3 && !val.toLowerCase().includes("inviabilizados")) {
             collected.nomeCliente = val;
             break;
           }
@@ -541,21 +472,14 @@ export const useComodato = (
     await storage.setMigrationData(comodatoData);
 
     if (!collected.documentoCliente && !collected.loginOriginal) {
-      toast.error(
-        "Não foi possível identificar o documento ou login do cliente."
-      );
+      toast.error("Não foi possível identificar o documento ou login do cliente.");
       return;
     }
 
-    const search = extractSearchTerm(
-      collected.documentoCliente,
-      collected.loginOriginal
-    );
+    const search = extractSearchTerm(collected.documentoCliente, collected.loginOriginal);
 
     if (!search) {
-      toast.error(
-        "Não foi possível identificar documento ou login para busca."
-      );
+      toast.error("Não foi possível identificar documento ou login para busca.");
       return;
     }
 
@@ -573,12 +497,9 @@ export const useComodato = (
       const urlDestino = `${baseUrlDestino}/admin/djadmin/?extra=estoque/comodato/add&cliente_id=${targetClientId}`;
       // Limpa o cache do auto-check para que a re-verificação periódica
       // consiga detectar o comodato assim que for ativado no .53
-      const activeContractId =
-        comodatoData.contratoIdOrigem || comodatoData.searchContractId;
+      const activeContractId = comodatoData.contratoIdOrigem || comodatoData.searchContractId;
       if (activeContractId) {
-        sessionStorage.removeItem(
-          `comodato_already_checked_${activeContractId}`
-        );
+        sessionStorage.removeItem(`comodato_already_checked_${activeContractId}`);
       }
       chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({
         type: "OPEN_TAB",
@@ -602,9 +523,7 @@ export const useComodato = (
   const handleLancamentoSaida = async () => {
     const tabVendas = document.getElementById("vendasdo") as HTMLAnchorElement;
     if (!tabVendas) {
-      toast.error(
-        'Aba "Comodato / Venda" não encontrada. Entre em um contrato.'
-      );
+      toast.error('Aba "Comodato / Venda" não encontrada. Entre em um contrato.');
       return;
     }
     tabVendas.click();
@@ -617,10 +536,7 @@ export const useComodato = (
     }
 
     try {
-      const lancarSaidaLink = (await waitForElement(
-        'a[href*="/lancamento/estoque/"]',
-        5000
-      )) as HTMLAnchorElement;
+      const lancarSaidaLink = (await waitForElement('a[href*="/lancamento/estoque/"]', 5000)) as HTMLAnchorElement;
       if (lancarSaidaLink?.href) {
         toast.success("Redirecionando para Lançar Saída...");
         window.location.href = lancarSaidaLink.href;
@@ -633,8 +549,7 @@ export const useComodato = (
   };
 
   const handleSaveComodato = useCallback(() => {
-    const activeContractId =
-      collectedData?.contratoIdOrigem || collectedData?.searchContractId;
+    const activeContractId = collectedData?.contratoIdOrigem || collectedData?.searchContractId;
     saveComodatoForm(activeContractId);
   }, [collectedData]);
 

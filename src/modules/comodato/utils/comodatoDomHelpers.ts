@@ -2,10 +2,7 @@ import { toast } from "../../../lib/toast";
 
 import type { MigrationData } from "../../../types/migration";
 
-export const waitForElement = (
-  selector: string,
-  timeout = 5000
-): Promise<HTMLElement> => {
+export const waitForElement = (selector: string, timeout = 5000): Promise<HTMLElement> => {
   return new Promise((resolve, reject) => {
     const el = document.querySelector(selector) as HTMLElement;
     if (el) return resolve(el);
@@ -31,14 +28,7 @@ export const getDocument = (): Document => {
       const src = f.getAttribute("src") || "";
       const id = f.id || "";
       const name = f.name || "";
-      return (
-        src.startsWith("/") ||
-        src.includes(window.location.host) ||
-        id.includes("content") ||
-        name.includes("content") ||
-        id.includes("django") ||
-        name.includes("django")
-      );
+      return src.startsWith("/") || src.includes(window.location.host) || id.includes("content") || name.includes("content") || id.includes("django") || name.includes("django");
     } catch {
       return false;
     }
@@ -52,15 +42,11 @@ export const getDocument = (): Document => {
 
 export const saveComodatoForm = (contractId?: string) => {
   const doc = getDocument();
-  const btnSalvar = doc.querySelector(
-    '.submit-row input[name="_save"]'
-  ) as HTMLInputElement;
+  const btnSalvar = doc.querySelector('.submit-row input[name="_save"]') as HTMLInputElement;
   if (btnSalvar) {
     if (contractId) {
       sessionStorage.setItem("comodato_saved_contract_id", String(contractId));
-      console.log(
-        `[Comodato] Marcando contrato ${contractId} como salvo no sessionStorage.`
-      );
+      console.log(`[Comodato] Marcando contrato ${contractId} como salvo no sessionStorage.`);
     }
     btnSalvar.dispatchEvent(
       new MouseEvent("click", {
@@ -75,19 +61,12 @@ export const saveComodatoForm = (contractId?: string) => {
   }
 };
 
-const finalizeComodatoForm = (
-  collectedData: MigrationData,
-  uiSettings: { isFullyAutomatic: boolean } | null,
-  hasErrors: boolean
-) => {
+const finalizeComodatoForm = (collectedData: MigrationData, uiSettings: { isFullyAutomatic: boolean } | null, hasErrors: boolean) => {
   const doc = getDocument();
   if (!hasErrors) {
     toast.success("Campos preenchidos! Escolha o contrato e clique em Salvar.");
 
-    const contratoIdOrigem =
-      collectedData?.searchContractId ||
-      collectedData?.contratoIdOrigem ||
-      collectedData?.contratoInfoOrigem?.id;
+    const contratoIdOrigem = collectedData?.searchContractId || collectedData?.contratoIdOrigem || collectedData?.contratoInfoOrigem?.id;
     let selectedContractAutomatically = false;
 
     if (contratoIdOrigem && !Number.isNaN(Number(contratoIdOrigem))) {
@@ -98,15 +77,11 @@ const finalizeComodatoForm = (
         [122400, 122550],
         [126800, 126950],
       ];
-      const contratoSelect = doc.getElementById(
-        "id_contrato"
-      ) as HTMLSelectElement;
+      const contratoSelect = doc.getElementById("id_contrato") as HTMLSelectElement;
 
       if (contratoSelect) {
         contratoSelect.removeAttribute("aria-hidden"); // Previne erro de acessibilidade Select2
-        const opts = Array.from(contratoSelect.options).filter(
-          (o) => o.value !== ""
-        );
+        const opts = Array.from(contratoSelect.options).filter((o) => o.value !== "");
         let targetOpt = null;
 
         // 1. Tenta encontrar usando os preferred offsets conhecidos
@@ -114,9 +89,7 @@ const finalizeComodatoForm = (
           const calculatedId = origId + offset;
           targetOpt = opts.find((o) => o.value === String(calculatedId));
           if (targetOpt) {
-            console.log(
-              `[Comodato] Contrato correspondente encontrado via offset preferencial +${offset}: ${calculatedId}`
-            );
+            console.log(`[Comodato] Contrato correspondente encontrado via offset preferencial +${offset}: ${calculatedId}`);
             break;
           }
         }
@@ -127,14 +100,10 @@ const finalizeComodatoForm = (
             const optVal = Number(opt.value);
             if (Number.isNaN(optVal)) continue;
             const diff = optVal - origId;
-            const inRange = targetRanges.some(
-              ([min, max]) => diff >= min && diff <= max
-            );
+            const inRange = targetRanges.some(([min, max]) => diff >= min && diff <= max);
             if (inRange) {
               targetOpt = opt;
-              console.log(
-                `[Comodato] Contrato correspondente encontrado via faixa de offset (diff: +${diff}): ${opt.value}`
-              );
+              console.log(`[Comodato] Contrato correspondente encontrado via faixa de offset (diff: +${diff}): ${opt.value}`);
               break;
             }
           }
@@ -143,9 +112,7 @@ const finalizeComodatoForm = (
         // Fallback: Se não encontrou por offset exato, mas há apenas 1 contrato disponível para o cliente, seleciona ele!
         if (!targetOpt && opts.length === 1) {
           targetOpt = opts[0];
-          console.log(
-            `[Comodato] Selecionando o único contrato do cliente na lista: ${targetOpt.value}`
-          );
+          console.log(`[Comodato] Selecionando o único contrato do cliente na lista: ${targetOpt.value}`);
         }
 
         if (targetOpt) {
@@ -158,28 +125,18 @@ const finalizeComodatoForm = (
             container.textContent = targetOpt.text;
             container.title = targetOpt.text;
           }
-          toast.success(
-            `Contrato selecionado automaticamente: ${targetOpt.text}`
-          );
+          toast.success(`Contrato selecionado automaticamente: ${targetOpt.text}`);
           selectedContractAutomatically = true;
         } else {
-          console.warn(
-            `[Comodato] Contrato correspondente para origem ${contratoIdOrigem} não encontrado no dropdown.`
-          );
-          toast.error(
-            `BLOQUEIO DE SEGURANÇA: Contrato de origem ${contratoIdOrigem} não foi localizado no destino!`,
-            15000
-          );
+          console.warn(`[Comodato] Contrato correspondente para origem ${contratoIdOrigem} não encontrado no dropdown.`);
+          toast.error(`BLOQUEIO DE SEGURANÇA: Contrato de origem ${contratoIdOrigem} não foi localizado no destino!`, 15000);
           if (uiSettings) {
             uiSettings.isFullyAutomatic = false;
           }
           return;
         }
       } else {
-        toast.error(
-          `BLOQUEIO DE SEGURANÇA: Seletor de contrato não encontrado!`,
-          15000
-        );
+        toast.error(`BLOQUEIO DE SEGURANÇA: Seletor de contrato não encontrado!`, 15000);
         if (uiSettings) {
           uiSettings.isFullyAutomatic = false;
         }
@@ -191,53 +148,35 @@ const finalizeComodatoForm = (
     if (uiSettings?.isFullyAutomatic) {
       // Delay maior para garantir que todas as linhas (se houver mais de uma) foram processadas
       setTimeout(() => {
-        const contratoSelect = doc.getElementById(
-          "id_contrato"
-        ) as HTMLSelectElement;
+        const contratoSelect = doc.getElementById("id_contrato") as HTMLSelectElement;
         if (contratoSelect) {
           contratoSelect.removeAttribute("aria-hidden"); // Previne erro de acessibilidade Select2
-          const opts = Array.from(contratoSelect.options).filter(
-            (o) => o.value !== ""
-          );
+          const opts = Array.from(contratoSelect.options).filter((o) => o.value !== "");
 
           if (selectedContractAutomatically || contratoSelect.value) {
             console.log("[Comodato] Contrato já selecionado. Salvando...");
             setTimeout(() => {
-              const activeContractId =
-                collectedData?.searchContractId ||
-                collectedData?.contratoIdOrigem ||
-                collectedData?.contratoInfoOrigem?.id;
+              const activeContractId = collectedData?.searchContractId || collectedData?.contratoIdOrigem || collectedData?.contratoInfoOrigem?.id;
               saveComodatoForm(activeContractId);
             }, 1000);
           } else if (opts.length === 1) {
-            console.log(
-              "[Comodato] Apenas 1 contrato encontrado. Selecionando e Salvando..."
-            );
+            console.log("[Comodato] Apenas 1 contrato encontrado. Selecionando e Salvando...");
             contratoSelect.value = opts[0].value;
-            contratoSelect.dispatchEvent(
-              new Event("change", { bubbles: true })
-            );
+            contratoSelect.dispatchEvent(new Event("change", { bubbles: true }));
 
             // Sincroniza visual do Select2 se existir
-            const container = doc.getElementById(
-              "select2-id_contrato-container"
-            );
+            const container = doc.getElementById("select2-id_contrato-container");
             if (container) {
               container.textContent = opts[0].text;
               container.title = opts[0].text;
             }
 
             setTimeout(() => {
-              const activeContractId =
-                collectedData?.searchContractId ||
-                collectedData?.contratoIdOrigem ||
-                collectedData?.contratoInfoOrigem?.id;
+              const activeContractId = collectedData?.searchContractId || collectedData?.contratoIdOrigem || collectedData?.contratoInfoOrigem?.id;
               saveComodatoForm(activeContractId);
             }, 1000);
           } else if (opts.length > 1) {
-            toast.info(
-              "Selecione o contrato manualmente (múltiplos encontrados)."
-            );
+            toast.info("Selecione o contrato manualmente (múltiplos encontrados).");
           }
         }
       }, 1000);
@@ -245,11 +184,7 @@ const finalizeComodatoForm = (
   }
 };
 
-export const fillComodatoForm = (
-  selectedOption: string | null,
-  collectedData: MigrationData,
-  uiSettings: { isFullyAutomatic: boolean } | null
-) => {
+export const fillComodatoForm = (selectedOption: string | null, collectedData: MigrationData, uiSettings: { isFullyAutomatic: boolean } | null) => {
   // Abordagem puramente DOM para evitar bloqueios de CSP (Content Security Policy)
   // e isolamento de mundos do Chrome Extension. Em vez de injetar script,
   // atualizamos o <select> nativo e forçamos a atualização visual do Select2 manualmente.
@@ -262,9 +197,7 @@ export const fillComodatoForm = (
     select.removeAttribute("aria-hidden"); // Previne erro de acessibilidade Select2
 
     const options = Array.from(select.options);
-    const targetOption = options.find((o) =>
-      o.text.toUpperCase().includes(searchText.toUpperCase())
-    );
+    const targetOption = options.find((o) => o.text.toUpperCase().includes(searchText.toUpperCase()));
 
     if (targetOption) {
       select.value = targetOption.value;
@@ -290,28 +223,15 @@ export const fillComodatoForm = (
 
   const fillItem = (index: number, produtoText: string) => {
     let ok = true;
-    if (
-      !setSelect2Value(
-        `id_comodatoitens_set-${index}-local_estoque`,
-        "ESCRITORIO"
-      )
-    ) {
-      toast.error(
-        `Local de estoque "ESCRITORIO" não encontrado para o item ${index + 1}.`
-      );
+    if (!setSelect2Value(`id_comodatoitens_set-${index}-local_estoque`, "ESCRITORIO")) {
+      toast.error(`Local de estoque "ESCRITORIO" não encontrado para o item ${index + 1}.`);
       ok = false;
     }
-    if (
-      !setSelect2Value(`id_comodatoitens_set-${index}-produto`, produtoText)
-    ) {
-      toast.error(
-        `Produto "${produtoText}" não encontrado para o item ${index + 1}.`
-      );
+    if (!setSelect2Value(`id_comodatoitens_set-${index}-produto`, produtoText)) {
+      toast.error(`Produto "${produtoText}" não encontrado para o item ${index + 1}.`);
       ok = false;
     }
-    const qtd = doc.getElementById(
-      `id_comodatoitens_set-${index}-quantidade`
-    ) as HTMLInputElement;
+    const qtd = doc.getElementById(`id_comodatoitens_set-${index}-quantidade`) as HTMLInputElement;
     if (qtd) {
       qtd.value = "1";
       qtd.dispatchEvent(new Event("input", { bubbles: true }));
@@ -331,10 +251,7 @@ export const fillComodatoForm = (
     fillItem(0, "NOKIA IMP");
   } else if (selectedOption === "fiberhome_roteador") {
     fillItem(0, "ONU FIBERHOME");
-  } else if (
-    selectedOption === "fiberhome_tplink" ||
-    selectedOption === "fiberhome_huawei"
-  ) {
+  } else if (selectedOption === "fiberhome_tplink" || selectedOption === "fiberhome_huawei") {
     fillItem(0, "ONU FIBERHOME");
 
     let attempts = 0;
@@ -342,9 +259,7 @@ export const fillComodatoForm = (
 
     const tryClickAddRow = () => {
       const currentDoc = getDocument();
-      const addRowBtn = currentDoc.querySelector(
-        ".add-row a"
-      ) as HTMLAnchorElement;
+      const addRowBtn = currentDoc.querySelector(".add-row a") as HTMLAnchorElement;
 
       if (addRowBtn) {
         addRowBtn.click();
@@ -354,32 +269,21 @@ export const fillComodatoForm = (
 
         const tryFillSecondRow = () => {
           const checkDoc = getDocument();
-          const secondRowSelect = checkDoc.getElementById(
-            "id_comodatoitens_set-1-produto"
-          );
+          const secondRowSelect = checkDoc.getElementById("id_comodatoitens_set-1-produto");
 
           if (secondRowSelect) {
-            const produtoSecundario =
-              selectedOption === "fiberhome_tplink"
-                ? "ROTEADOR PREMIUM TP-LINK"
-                : "ROTEADOR HUAWEI WIFI WS7001";
+            const produtoSecundario = selectedOption === "fiberhome_tplink" ? "ROTEADOR PREMIUM TP-LINK" : "ROTEADOR HUAWEI WIFI WS7001";
 
             fillItem(1, produtoSecundario);
             finalizeComodatoForm(collectedData, uiSettings, hasErrors);
           } else {
             rowAttempts++;
             if (rowAttempts < maxRowAttempts) {
-              console.log(
-                `[Comodato] Segunda linha não encontrada no DOM. Tentativa ${rowAttempts}/${maxRowAttempts}. Retentando em 200ms...`
-              );
+              console.log(`[Comodato] Segunda linha não encontrada no DOM. Tentativa ${rowAttempts}/${maxRowAttempts}. Retentando em 200ms...`);
               setTimeout(tryFillSecondRow, 200);
             } else {
-              console.error(
-                "[Comodato] Timeout aguardando segunda linha de produto ser criada."
-              );
-              toast.error(
-                "Não foi possível preencher o segundo produto (Timeout)."
-              );
+              console.error("[Comodato] Timeout aguardando segunda linha de produto ser criada.");
+              toast.error("Não foi possível preencher o segundo produto (Timeout).");
               finalizeComodatoForm(collectedData, uiSettings, true);
             }
           }
@@ -389,14 +293,10 @@ export const fillComodatoForm = (
       } else {
         attempts++;
         if (attempts < maxAttempts) {
-          console.log(
-            `[Comodato] Botão "Adicionar outro(a) Produto" não encontrado. Tentativa ${attempts}/${maxAttempts}. Retentando em 200ms...`
-          );
+          console.log(`[Comodato] Botão "Adicionar outro(a) Produto" não encontrado. Tentativa ${attempts}/${maxAttempts}. Retentando em 200ms...`);
           setTimeout(tryClickAddRow, 200);
         } else {
-          console.error(
-            '[Comodato] Botão "Adicionar outro(a) Produto" não encontrado após retentativas.'
-          );
+          console.error('[Comodato] Botão "Adicionar outro(a) Produto" não encontrado após retentativas.');
           toast.error('Botão "Adicionar outro(a) Produto" não encontrado.');
           finalizeComodatoForm(collectedData, uiSettings, true);
         }

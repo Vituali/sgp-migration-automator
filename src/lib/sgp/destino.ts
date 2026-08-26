@@ -25,10 +25,7 @@ export async function autoSelectUnauthOnu(data: MigrationData) {
   console.log("[SGP] Chamando autoSelectUnauthOnu...");
   const select = $<HTMLSelectElement>(SELECTORS.destino.oltSelect);
   if (!select) {
-    console.error(
-      "[SGP] Seletor de OLT não encontrado:",
-      SELECTORS.destino.oltSelect
-    );
+    console.error("[SGP] Seletor de OLT não encontrado:", SELECTORS.destino.oltSelect);
     toast.error("Seletor de OLT não encontrado.");
     return false;
   }
@@ -48,14 +45,10 @@ export async function autoSelectUnauthOnu(data: MigrationData) {
   }
 
   const options = Array.from(select.options);
-  const option = options.find((opt) =>
-    (opt.text || "").toUpperCase().includes(normalizedOlt)
-  );
+  const option = options.find((opt) => (opt.text || "").toUpperCase().includes(normalizedOlt));
 
   if (option) {
-    console.log(
-      `[SGP] Selecionando OLT: ${option.text} (Valor: ${option.value})`
-    );
+    console.log(`[SGP] Selecionando OLT: ${option.text} (Valor: ${option.value})`);
     if (select.value !== option.value) {
       select.value = option.value;
       select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -64,9 +57,7 @@ export async function autoSelectUnauthOnu(data: MigrationData) {
     }
     return true;
   } else {
-    console.warn(
-      `[SGP] OLT "${normalizedOlt}" não encontrada nas ${options.length} opções do select.`
-    );
+    console.warn(`[SGP] OLT "${normalizedOlt}" não encontrada nas ${options.length} opções do select.`);
     toast.error(`OLT "${data.oltNome}" não encontrada na lista.`);
     return false;
   }
@@ -83,31 +74,17 @@ export async function searchAndClickOnu(serial: string) {
     const table = document.querySelector(SELECTORS.destino.unauthTable);
     if (!table) return null;
     const links = $$<HTMLAnchorElement>('a[href*="/auth/onu/"]', table);
-    return links.find(
-      (a) =>
-        (a.innerText || "")
-          .toUpperCase()
-          .includes((serial || "").toUpperCase()) ||
-        (a.closest("tr")?.innerText || "")
-          .toUpperCase()
-          .includes((serial || "").toUpperCase())
-    );
+    return links.find((a) => (a.innerText || "").toUpperCase().includes((serial || "").toUpperCase()) || (a.closest("tr")?.innerText || "").toUpperCase().includes((serial || "").toUpperCase()));
   };
 
   let target = findOnu();
 
   if (!target) {
-    console.log(
-      "[SGP] ONU não encontrada de imediato. Tentando atualizar a lista..."
-    );
+    console.log("[SGP] ONU não encontrada de imediato. Tentando atualizar a lista...");
     const refreshBtn = $(SELECTORS.destino.btnRefreshUnauth);
     if (refreshBtn) {
       console.log("[SGP] Botão Atualizar encontrado. Clicando...");
-      await clickOrSimulate(
-        refreshBtn,
-        "Atualizar Lista ONU",
-        SELECTORS.destino.btnRefreshUnauth
-      );
+      await clickOrSimulate(refreshBtn, "Atualizar Lista ONU", SELECTORS.destino.btnRefreshUnauth);
       await waitAjax(5000);
       await new Promise((r) => setTimeout(r, 1500));
       target = findOnu();
@@ -122,12 +99,7 @@ export async function searchAndClickOnu(serial: string) {
       if (target) break;
 
       const refreshBtn = $(SELECTORS.destino.btnRefreshUnauth);
-      if (refreshBtn)
-        await clickOrSimulate(
-          refreshBtn,
-          "Atualizar Lista ONU (Retry)",
-          SELECTORS.destino.btnRefreshUnauth
-        );
+      if (refreshBtn) await clickOrSimulate(refreshBtn, "Atualizar Lista ONU (Retry)", SELECTORS.destino.btnRefreshUnauth);
     }
   }
 
@@ -146,9 +118,7 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
   if (getFlag("sgpAuthFilling")) return;
   setFlag("sgpAuthFilling", true);
 
-  console.log(
-    "[SGP] Iniciando preenchimento do formulário de provisionamento..."
-  );
+  console.log("[SGP] Iniciando preenchimento do formulário de provisionamento...");
 
   return new Promise<void>((resolve) => {
     const executeFill = async () => {
@@ -168,25 +138,17 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
         console.log("[SGP] Selecionando template por ID:", templateId);
         select2SetValue(SELECTORS.destinoAuth.template, templateId);
       } else if (data.templateNome) {
-        console.log(
-          "[SGP] Tentando selecionar template por nome:",
-          data.templateNome
-        );
+        console.log("[SGP] Tentando selecionar template por nome:", data.templateNome);
         select2SetByText(SELECTORS.destinoAuth.template, data.templateNome);
       }
 
       await new Promise((r) => setTimeout(r, 600));
-      const isFiberhome =
-        serial.startsWith("FHTT") || serial.startsWith("NBEL");
+      const isFiberhome = serial.startsWith("FHTT") || serial.startsWith("NBEL");
       const targetMode = isFiberhome ? "1" : "2";
-      console.log(
-        `[SGP] Definindo Modo de Acesso como ${isFiberhome ? "Bridge (1)" : "Router/PPPoE (2)"}`
-      );
+      console.log(`[SGP] Definindo Modo de Acesso como ${isFiberhome ? "Bridge (1)" : "Router/PPPoE (2)"}`);
       select2SetValue(SELECTORS.destinoAuth.mode, targetMode);
 
-      const autocomplete = $<HTMLInputElement>(
-        SELECTORS.destinoAuth.serviceAutocomplete
-      );
+      const autocomplete = $<HTMLInputElement>(SELECTORS.destinoAuth.serviceAutocomplete);
       const hidden = $<HTMLInputElement>(SELECTORS.destinoAuth.serviceHidden);
 
       if (autocomplete && data.loginOriginal) {
@@ -197,12 +159,7 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
           for (const name of events) {
             autocomplete.dispatchEvent(new Event(name, { bubbles: true }));
           }
-          const item = await waitForText(
-            ".ui-menu-item",
-            data.loginOriginal || "",
-            4000,
-            true
-          );
+          const item = await waitForText(".ui-menu-item", data.loginOriginal || "", 4000, true);
           if (item) {
             const clickTarget = item.querySelector("a, div") || item;
             (clickTarget as HTMLElement).click();
@@ -227,18 +184,9 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
       for (const [selector, value] of Object.entries(fieldsMap)) {
         const el = $<HTMLInputElement | HTMLSelectElement>(selector);
         if (el && value) {
-          const finalValue =
-            el instanceof HTMLInputElement &&
-            el.type === "number" &&
-            (value.toLowerCase() === "auto" || Number.isNaN(Number(value)))
-              ? "0"
-              : value;
+          const finalValue = el instanceof HTMLInputElement && el.type === "number" && (value.toLowerCase() === "auto" || Number.isNaN(Number(value))) ? "0" : value;
 
-          if (
-            selector.includes("channel") ||
-            el instanceof HTMLSelectElement ||
-            selector === SELECTORS.destinoAuth.ip
-          ) {
+          if (selector.includes("channel") || el instanceof HTMLSelectElement || selector === SELECTORS.destinoAuth.ip) {
             window.dispatchEvent(
               new CustomEvent("SGP_SELECT2_SET_VALUE", {
                 detail: {
@@ -256,17 +204,12 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
         }
       }
 
-      const delay =
-        serial.startsWith("FHTT") || serial.startsWith("NBEL") ? 2500 : 2500;
-      console.log(
-        `[SGP] Aguardando ${delay}ms para estabilizar antes de cadastrar...`
-      );
+      const delay = serial.startsWith("FHTT") || serial.startsWith("NBEL") ? 2500 : 2500;
+      console.log(`[SGP] Aguardando ${delay}ms para estabilizar antes de cadastrar...`);
 
       await new Promise((r) => setTimeout(r, delay));
 
-      const errorMsg = document.querySelector(
-        ".alert-error, .alert-danger, .errorlist"
-      )?.textContent;
+      const errorMsg = document.querySelector(".alert-error, .alert-danger, .errorlist")?.textContent;
       if (errorMsg) {
         console.error("[SGP] Erro detectado no formulário:", errorMsg);
         setFlag("sgpAuthFilling", false);
@@ -282,15 +225,9 @@ export async function fillAuthOnu(data: MigrationData, autoSubmit = true) {
 
         if (autoSubmit) {
           console.log("[SGP] Tentando Cadastrar/Salvar...");
-          await clickOrSimulate(
-            btn,
-            "Provisionar ONU",
-            SELECTORS.destinoAuth.btnCadastrar
-          );
+          await clickOrSimulate(btn, "Provisionar ONU", SELECTORS.destinoAuth.btnCadastrar);
         } else {
-          console.log(
-            "[SGP] Modo manual: Formulário preenchido, aguardando clique do usuário."
-          );
+          console.log("[SGP] Modo manual: Formulário preenchido, aguardando clique do usuário.");
         }
       }
       setFlag("sgpAuthFilling", false);
@@ -310,10 +247,7 @@ export async function activateClient(autoSubmit = true) {
 
   if (document.querySelector(SELECTORS.destinoActivate.status)) {
     select2SetByText(SELECTORS.destinoActivate.status, "ATIVO");
-    setTimeout(
-      () => select2SetValue(SELECTORS.destinoActivate.status, "1"),
-      50
-    );
+    setTimeout(() => select2SetValue(SELECTORS.destinoActivate.status, "1"), 50);
   }
 
   const noteEl = $<HTMLTextAreaElement>(SELECTORS.destinoActivate.note);
@@ -328,15 +262,9 @@ export async function activateClient(autoSubmit = true) {
   if (btn) {
     if (autoSubmit) {
       console.log("[SGP] Salvando ativação...");
-      await clickOrSimulate(
-        btn,
-        "Salvar Ativação",
-        SELECTORS.destinoActivate.btnSave
-      );
+      await clickOrSimulate(btn, "Salvar Ativação", SELECTORS.destinoActivate.btnSave);
     } else {
-      console.log(
-        "[SGP] Modo manual: Formulário de ativação preenchido, aguardando clique do usuário."
-      );
+      console.log("[SGP] Modo manual: Formulário de ativação preenchido, aguardando clique do usuário.");
     }
   } else {
     console.warn("[SGP] Botão de salvar não encontrado!");

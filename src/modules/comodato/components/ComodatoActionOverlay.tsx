@@ -8,12 +8,7 @@ interface ComodatoActionOverlayProps {
   onSave: () => void;
 }
 
-export const ComodatoActionOverlay: React.FC<ComodatoActionOverlayProps> = ({
-  screen,
-  selectedLabel,
-  onFill,
-  onSave,
-}) => {
+export const ComodatoActionOverlay: React.FC<ComodatoActionOverlayProps> = ({ screen, selectedLabel, onFill, onSave }) => {
   if (screen !== "comodato_add") return null;
 
   return (
@@ -25,16 +20,10 @@ export const ComodatoActionOverlay: React.FC<ComodatoActionOverlayProps> = ({
         Preencher formulário para <b>{selectedLabel}</b>
       </p>
       <div className="sgp-flex-row-gap-8">
-        <button
-          className="sgp-btn sgp-btn-success sgp-comodato-btn-full"
-          onClick={onFill}
-        >
+        <button className="sgp-btn sgp-btn-success sgp-comodato-btn-full" onClick={onFill}>
           <Icon name="🚀" size={16} /> Preencher
         </button>
-        <button
-          className="sgp-btn sgp-btn-primary sgp-comodato-btn-full"
-          onClick={onSave}
-        >
+        <button className="sgp-btn sgp-btn-primary sgp-comodato-btn-full" onClick={onSave}>
           <Icon name="💾" size={16} /> Salvar
         </button>
       </div>

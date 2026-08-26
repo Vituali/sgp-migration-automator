@@ -224,12 +224,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.15) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0) 100%);
   animation: sgpShine 3s infinite linear;
 }
 
@@ -307,11 +302,7 @@
    ══════════════════════════════════════════ */
 
 .sgp-counter-card {
-  background: linear-gradient(
-    135deg,
-    var(--sgp-accent-soft) 0%,
-    rgba(16, 185, 129, 0.06) 100%
-  );
+  background: linear-gradient(135deg, var(--sgp-accent-soft) 0%, rgba(16, 185, 129, 0.06) 100%);
   border: 1px solid var(--sgp-border);
   padding: 16px;
   border-radius: var(--sgp-radius-md);
@@ -779,7 +770,7 @@
   box-sizing: border-box;
   padding: 8px 10px;
   font-size: 0.75rem;
-  background-color: rgba(0, 0, 0, 0.2);
+  background-color: #12161c;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 6px;
   color: #fff;
@@ -788,6 +779,12 @@
 
 .sgp-module-input:focus {
   border-color: var(--sgp-accent);
+}
+
+.sgp-module-input option {
+  background-color: #12161c;
+  color: #ffffff;
+  padding: 8px 10px;
 }
 
 .sgp-module-label {
@@ -806,6 +803,32 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.sgp-module-detected-badge {
+  font-size: 0.8rem;
+  color: var(--sgp-success);
+  font-weight: bold;
+}
+
+.sgp-module-detected-hint {
+  font-size: 0.6rem;
+  color: var(--sgp-accent);
+  opacity: 0.8;
+}
+
+.sgp-module-toggle-label {
+  font-size: 0.68rem;
+  color: #fff;
+  font-weight: bold;
+}
+
+.sgp-pulse-dot-success {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--sgp-success);
 }
 
 /* ══════════════════════════════════════════

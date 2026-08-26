@@ -7,14 +7,7 @@ const getDocument = (): Document => {
       const src = f.getAttribute("src") || "";
       const id = f.id || "";
       const name = f.name || "";
-      return (
-        src.startsWith("/") ||
-        src.includes(window.location.host) ||
-        id.includes("content") ||
-        name.includes("content") ||
-        id.includes("django") ||
-        name.includes("django")
-      );
+      return src.startsWith("/") || src.includes(window.location.host) || id.includes("content") || name.includes("content") || id.includes("django") || name.includes("django");
     } catch {
       return false;
     }
@@ -33,9 +26,7 @@ export const findInternetServiceId = (contractId: string): string => {
     const text = row.textContent || "";
     const hasContractId = new RegExp(`\\b${contractId}\\b`).test(text);
     if (hasContractId) {
-      const link = row.querySelector(
-        'a[href*="/admin/servicos/internet/"]'
-      ) as HTMLAnchorElement;
+      const link = row.querySelector('a[href*="/admin/servicos/internet/"]') as HTMLAnchorElement;
       if (link) {
         const match = link.href.match(/\/servicos\/internet\/(\d+)\//);
         if (match?.[1]) {
@@ -45,9 +36,7 @@ export const findInternetServiceId = (contractId: string): string => {
     }
   }
 
-  const allLinks = Array.from(
-    doc.querySelectorAll('a[href*="/admin/servicos/internet/"]')
-  ) as HTMLAnchorElement[];
+  const allLinks = Array.from(doc.querySelectorAll('a[href*="/admin/servicos/internet/"]')) as HTMLAnchorElement[];
   for (const link of allLinks) {
     const match = link.href.match(/\/servicos\/internet\/(\d+)\//);
     if (match?.[1]) {
@@ -64,16 +53,12 @@ export const setSelect2Service = (serviceName: string): boolean => {
   const doc = getDocument();
   const select = doc.getElementById("id_servicog-plano") as HTMLSelectElement;
   if (!select) {
-    console.warn(
-      "[Servicos] Select 'id_servicog-plano' não encontrado no DOM."
-    );
+    console.warn("[Servicos] Select 'id_servicog-plano' não encontrado no DOM.");
     return false;
   }
 
   const options = Array.from(select.options);
-  const targetOption = options.find((o) =>
-    o.text.toUpperCase().includes(serviceName.toUpperCase())
-  );
+  const targetOption = options.find((o) => o.text.toUpperCase().includes(serviceName.toUpperCase()));
 
   if (targetOption) {
     select.value = targetOption.value;
@@ -89,17 +74,13 @@ export const setSelect2Service = (serviceName: string): boolean => {
     return true;
   }
 
-  console.warn(
-    `[Servicos] Opção contendo "${serviceName}" não encontrada no select.`
-  );
+  console.warn(`[Servicos] Opção contendo "${serviceName}" não encontrada no select.`);
   return false;
 };
 
 export const submitServiceForm = (): boolean => {
   const doc = getDocument();
-  const btnSubmit = doc.querySelector(
-    'input[type="submit"].button.green, .submit-row input[type="submit"]'
-  ) as HTMLInputElement;
+  const btnSubmit = doc.querySelector('input[type="submit"].button.green, .submit-row input[type="submit"]') as HTMLInputElement;
   if (btnSubmit) {
     toast.info("Enviando formulário de cadastro...");
     btnSubmit.dispatchEvent(
@@ -120,11 +101,7 @@ export const findAllContractIds = (): string[] => {
   const doc = getDocument();
   const ids: string[] = [];
 
-  const cells = Array.from(
-    doc.querySelectorAll(
-      "table.tablelistclientecontratocentralacesso tbody tr td:first-child, table.tablelistclientecontratocentralacesso tbody tr td.sorting_1"
-    )
-  );
+  const cells = Array.from(doc.querySelectorAll("table.tablelistclientecontratocentralacesso tbody tr td:first-child, table.tablelistclientecontratocentralacesso tbody tr td.sorting_1"));
   cells.forEach((cell) => {
     const text = cell.textContent?.trim() || "";
     if (text && /^\d+$/.test(text)) {
@@ -136,9 +113,7 @@ export const findAllContractIds = (): string[] => {
     return Array.from(new Set(ids));
   }
 
-  const links = Array.from(
-    doc.querySelectorAll('a[href*="/contrato/"]')
-  ) as HTMLAnchorElement[];
+  const links = Array.from(doc.querySelectorAll('a[href*="/contrato/"]')) as HTMLAnchorElement[];
   links.forEach((link) => {
     const match = link.href.match(/\/contrato\/(\d+)\//);
     if (match?.[1]) {

@@ -17,12 +17,7 @@
  */
 
 import { memo, useCallback, useMemo } from "react";
-import {
-  ContractSearch,
-  DataPreview,
-  SharedQueuePanel,
-  StepList,
-} from "../../content/components";
+import { ContractSearch, DataPreview, SharedQueuePanel, StepList } from "../../content/components";
 import { ORIGEM } from "../../lib/constants";
 import type { SGPScreen } from "../../lib/detect";
 import { Icon } from "../../lib/Icon";
@@ -31,14 +26,7 @@ import { sgp } from "../../lib/sgp";
 import { type MigrationHistoryItem, storage } from "../../lib/storage";
 import { toast } from "../../lib/toast";
 import type { MigrationData, StepId } from "../../types/migration";
-import {
-  DestinoAuthCard,
-  DestinoServicoCards,
-  FinishSection,
-  MigrationHeader,
-  OrigemServicoCards,
-  StatusDebugPanel,
-} from "./components";
+import { DestinoAuthCard, DestinoServicoCards, FinishSection, MigrationHeader, OrigemServicoCards, StatusDebugPanel } from "./components";
 import { buildSteps, getCurrentStep, getModelFlags } from "./utils/stepConfig";
 
 interface MigrationModuleProps {
@@ -67,7 +55,6 @@ interface MigrationModuleProps {
   showDataPreview: boolean;
   isProcessing: boolean;
   isProcessingRef: React.MutableRefObject<boolean>;
-  hasSignal: boolean;
   isNavigatingToTl1: boolean;
   setIsNavigatingToTl1: (val: boolean) => void;
   refreshCountdown: number;
@@ -79,8 +66,6 @@ interface MigrationModuleProps {
   isStepsVisible: boolean;
   setIsStepsVisible: (val: boolean) => void;
   setShowQueueModal: (val: boolean) => void;
-  queueInput: string;
-  setQueueInput: (val: string) => void;
   skipResetOnu: boolean;
 
   // Handlers
@@ -96,11 +81,7 @@ interface MigrationModuleProps {
   handleGoToCancel: () => void;
   handleGoToChangeLogin: () => void;
   handleDeauth: () => void;
-  handleOpenDestinoSearch: (
-    keepParams?: boolean,
-    forceNewTab?: boolean,
-    customData?: MigrationData
-  ) => void;
+  handleOpenDestinoSearch: (keepParams?: boolean, forceNewTab?: boolean, customData?: MigrationData) => void;
   handleCancel: () => void;
   handleChangeLogin: () => void;
   handleSetFixedIp: () => void;
@@ -108,7 +89,6 @@ interface MigrationModuleProps {
   handleProvision: () => void;
   handleActivate: () => void;
   handleFinishAndReset: (closeTab?: boolean) => void;
-  handleFinishAndGoToComodato: () => void;
 }
 
 const INITIAL_DATA: MigrationData = {
@@ -204,28 +184,13 @@ export const MigrationModule = memo<MigrationModuleProps>(
     handleActivate,
     handleFinishAndReset,
   }) => {
-    const { isFHTT, isSensitiveModel } = useMemo(
-      () => getModelFlags(data.serial || ""),
-      [data.serial]
-    );
+    const { isFHTT, isSensitiveModel } = useMemo(() => getModelFlags(data.serial || ""), [data.serial]);
     const steps = useMemo(() => buildSteps(data), [data]);
-    const currentStep = useMemo(
-      () =>
-        getCurrentStep(
-          steps,
-          data.completedSteps || [],
-          screen as SGPScreen,
-          data
-        ),
-      [steps, data.completedSteps, screen, data]
-    );
+    const currentStep = useMemo(() => getCurrentStep(steps, data.completedSteps || [], screen as SGPScreen, data), [steps, data.completedSteps, screen, data]);
     const isDestino = useMemo(() => window.location.host.includes("53"), []);
     const tl1Done = (data.completedSteps || []).includes("tl1");
     const handlePlayQueueItem = useCallback(
       async (currentId: string) => {
-        // Desativa o modo automático para evitar loops de auto-skip e permitir inspeção manual
-        await storage.setUiSettings({ isFullyAutomatic: false });
-
         await setQueueIndexToContract(currentId);
 
         const backupKey = `sgp_migration_backup_${currentId}`;
@@ -234,13 +199,9 @@ export const MigrationModule = memo<MigrationModuleProps>(
 
         if (backupData?.loginOriginal) {
           await updateData(backupData);
-          toast.success(
-            `Progresso restaurado para o contrato ${currentId}! (Modo Auto Pausado)`
-          );
+          toast.success(`Progresso restaurado para o contrato ${currentId}!`);
 
-          const isOrigemDone =
-            backupData.status.startsWith("destino_") ||
-            (backupData.completedSteps || []).includes("deauth_onu" as StepId);
+          const isOrigemDone = backupData.status.startsWith("destino_") || (backupData.completedSteps || []).includes("deauth_onu" as StepId);
           if (isOrigemDone) {
             handleOpenDestinoSearch(true, false, backupData);
           } else {
@@ -248,9 +209,7 @@ export const MigrationModule = memo<MigrationModuleProps>(
           }
         } else {
           await updateData({ ...INITIAL_DATA, searchContractId: currentId });
-          toast.info(
-            `Iniciando busca do contrato ${currentId}... (Modo Auto Pausado)`
-          );
+          toast.info(`Iniciando busca do contrato ${currentId}...`);
           sgp.autoSearchContract(currentId);
         }
       },
@@ -275,13 +234,7 @@ export const MigrationModule = memo<MigrationModuleProps>(
             showWorkPace={showWorkPace}
           />
 
-          <StatusDebugPanel
-            isStatusVisible={isStatusVisible}
-            data={data}
-            screen={screen}
-            steps={steps}
-            currentStep={currentStep}
-          />
+          <StatusDebugPanel isStatusVisible={isStatusVisible} data={data} screen={screen} steps={steps} currentStep={currentStep} />
 
           {/* 
           🔒 SALVAGUARDA DE SEGURANÇA: HOST DE DESTINO
@@ -290,20 +243,14 @@ export const MigrationModule = memo<MigrationModuleProps>(
         */}
           {data.status === "idle" &&
             (isDestino ? (
-              <div
-                className="sgp-card sgp-card-waiting-start animate-fade"
-                style={{ borderColor: "var(--sgp-error)" }}
-              >
+              <div className="sgp-card sgp-card-waiting-start animate-fade" style={{ borderColor: "var(--sgp-error)" }}>
                 <div className="sgp-card-title sgp-card-waiting-title sgp-text-error">
                   <Icon name="⚠️" size={16} /> MÓDULO DE MIGRAÇÃO
                 </div>
                 <p className="sgp-card-waiting-desc sgp-mb-0">
                   Você está no servidor de destino <b>SGP .53</b>. <br />
                   <br />
-                  Para iniciar o fluxo de uma nova migração, por favor acesse o
-                  servidor de origem <b>SGP .35</b>, entre no{" "}
-                  <b>contrato de internet</b> do cliente e inicie a migração por
-                  lá.
+                  Para iniciar o fluxo de uma nova migração, por favor acesse o servidor de origem <b>SGP .35</b>, entre no <b>contrato de internet</b> do cliente e inicie a migração por lá.
                 </p>
               </div>
             ) : (
@@ -314,9 +261,7 @@ export const MigrationModule = memo<MigrationModuleProps>(
                       <Icon name="🛰️" size={16} /> AGUARDANDO INÍCIO
                     </div>
                     <p className="sgp-card-waiting-desc">
-                      Para começar, <b>pesquise o cliente</b> no SGP .35, entre
-                      no <b>contrato de internet</b> dele e clique no botão{" "}
-                      <b>Iniciar Migração</b> que aparecerá logo abaixo.
+                      Para começar, <b>pesquise o cliente</b> no SGP .35, entre no <b>contrato de internet</b> dele e clique no botão <b>Iniciar Migração</b> que aparecerá logo abaixo.
                     </p>
                   </>
                 ) : (
@@ -324,10 +269,7 @@ export const MigrationModule = memo<MigrationModuleProps>(
                     <span className="sgp-queue-mode-title">
                       <Icon name="🤖" size={16} /> MODO FILA EM LOTE ATIVO
                     </span>
-                    <span>
-                      Selecione um cliente na fila abaixo para iniciar. A busca
-                      rápida abaixo serve como fallback manual.
-                    </span>
+                    <span>Selecione um cliente na fila abaixo para iniciar. A busca rápida abaixo serve como fallback manual.</span>
                   </div>
                 )}
 
@@ -358,27 +300,21 @@ export const MigrationModule = memo<MigrationModuleProps>(
               <div className="sgp-card-title">MIGRANDO AGORA:</div>
               <div className="sgp-flex-col-gap-4">
                 <div className="sgp-flex-row-gap-8">
-                  <span className="sgp-active-login-val">
-                    {data.loginOriginal || "---"}
-                  </span>
+                  <span className="sgp-active-login-val">{data.loginOriginal || "---"}</span>
                 </div>
                 <div className="sgp-active-name-sub">
-                  <Icon name="👤" size={14} />{" "}
-                  {data.nomeCliente || "Cliente s/ nome"}
+                  <Icon name="👤" size={14} /> {data.nomeCliente || "Cliente s/ nome"}
                 </div>
               </div>
             </div>
           )}
 
           {/* Visualização Opcional: Ativada pelo toggle */}
-          {showDataPreview &&
-            data.status !== "idle" &&
-            !(screen === "origem_servico" && data.status === "collecting") &&
-            screen !== "destino_auth_onu" && (
-              <div className="animate-fade sgp-mb-16">
-                <DataPreview data={data} onUpdate={updateData} />
-              </div>
-            )}
+          {showDataPreview && data.status !== "idle" && !(screen === "origem_servico" && data.status === "collecting") && screen !== "destino_auth_onu" && (
+            <div className="animate-fade sgp-mb-16">
+              <DataPreview data={data} onUpdate={updateData} />
+            </div>
+          )}
 
           <div
             className="sgp-sidebar-section-header"
@@ -389,23 +325,10 @@ export const MigrationModule = memo<MigrationModuleProps>(
             }}
           >
             <span>ETAPAS DA MIGRAÇÃO</span>
-            <span>
-              {isStepsVisible ? (
-                <Icon name="▼" size={12} />
-              ) : (
-                <Icon name="▲" size={12} />
-              )}
-            </span>
+            <span>{isStepsVisible ? <Icon name="▼" size={12} /> : <Icon name="▲" size={12} />}</span>
           </div>
 
-          {isStepsVisible && (
-            <StepList
-              steps={steps}
-              completedSteps={data.completedSteps || []}
-              currentStepId={currentStep}
-              onToggleStep={handleToggleStep}
-            />
-          )}
+          {isStepsVisible && <StepList steps={steps} completedSteps={data.completedSteps || []} currentStepId={currentStep} onToggleStep={handleToggleStep} />}
         </div>
 
         <div className="animate-fade sgp-mt-24">
@@ -427,10 +350,7 @@ export const MigrationModule = memo<MigrationModuleProps>(
               <div className="sgp-card-title">
                 <Icon name="📌" size={16} /> CANCELAR CONTRATO
               </div>
-              <button
-                className="sgp-btn sgp-btn-primary"
-                onClick={handleCancel}
-              >
+              <button className="sgp-btn sgp-btn-primary" onClick={handleCancel}>
                 <Icon name="🚀" size={16} /> Executar Cancelamento (Automático)
               </button>
             </div>
@@ -491,12 +411,7 @@ export const MigrationModule = memo<MigrationModuleProps>(
                 )}
               </div>
 
-              <button
-                className="sgp-btn sgp-btn-secondary sgp-btn-cancel-return"
-                onClick={() =>
-                  (window.location.href = `${ORIGEM}/admin/servicos/internet/${data.servicoIdOrigem}/`)
-                }
-              >
+              <button className="sgp-btn sgp-btn-secondary sgp-btn-cancel-return" onClick={() => (window.location.href = `${ORIGEM}/admin/servicos/internet/${data.servicoIdOrigem}/`)}>
                 <Icon name="⬅" size={16} /> Cancelar e Voltar
               </button>
             </div>
@@ -507,219 +422,129 @@ export const MigrationModule = memo<MigrationModuleProps>(
               <div className="sgp-card-title">
                 <Icon name="📌" size={16} /> ALTERAR LOGIN
               </div>
-              <button
-                className="sgp-btn sgp-btn-primary"
-                onClick={handleChangeLogin}
-              >
-                <Icon name="🚀" size={16} /> Executar Troca de Login
-                (Automático)
+              <button className="sgp-btn sgp-btn-primary" onClick={handleChangeLogin}>
+                <Icon name="🚀" size={16} /> Executar Troca de Login (Automático)
               </button>
             </div>
           )}
 
-          {screen === "destino_auth_onu" && (
-            <DestinoAuthCard
-              data={data}
-              updateData={updateData}
-              provisionCountdown={provisionCountdown}
-              isFullyAutomatic={isFullyAutomatic}
-              isProcessingRef={isProcessingRef}
-              handleProvision={handleProvision}
-            />
-          )}
+          {screen === "destino_auth_onu" && <DestinoAuthCard data={data} updateData={updateData} provisionCountdown={provisionCountdown} isFullyAutomatic={isFullyAutomatic} isProcessingRef={isProcessingRef} handleProvision={handleProvision} />}
 
           {screen === "destino_status_add" && data.status !== "idle" && (
             <div className="sgp-card sgp-card-highlight animate-fade">
               <div className="sgp-card-title">
                 <Icon name="📌" size={16} /> ATIVAR NO .53
               </div>
-              <button
-                className="sgp-btn sgp-btn-primary"
-                onClick={handleActivate}
-              >
-                <Icon name="🚀" size={16} /> Executar Ativação no Destino
-                (Automático)
+              <button className="sgp-btn sgp-btn-primary" onClick={handleActivate}>
+                <Icon name="🚀" size={16} /> Executar Ativação no Destino (Automático)
               </button>
             </div>
           )}
 
-          {screen === "destino_ip_add" &&
-            data.ip &&
-            !(data.completedSteps || []).includes("set_fixed_ip") && (
-              <div className="sgp-card sgp-card-highlight animate-fade">
-                <div className="sgp-card-title">
-                  <Icon name="📌" size={16} /> IP FIXO
-                </div>
-                <button
-                  disabled={
-                    isProcessing ||
-                    undefined ||
-                    (data.completedSteps || []).includes("set_fixed_ip")
-                  }
-                  className="sgp-btn sgp-btn-primary"
-                  onClick={handleSetFixedIp}
-                >
-                  {(data.completedSteps || []).includes("set_fixed_ip") ? (
-                    <>
-                      <Icon name="✅" size={16} /> IP Fixo Salvo!
-                    </>
-                  ) : isProcessing ? (
-                    <>
-                      <Icon name="⏳" size={16} /> Salvando...
-                    </>
-                  ) : (
-                    <>
-                      <Icon name="🚀" size={16} /> Setar IP Fixo ({data.ip})
-                    </>
-                  )}
-                </button>
+          {screen === "destino_ip_add" && data.ip && !(data.completedSteps || []).includes("set_fixed_ip") && (
+            <div className="sgp-card sgp-card-highlight animate-fade">
+              <div className="sgp-card-title">
+                <Icon name="📌" size={16} /> IP FIXO
               </div>
-            )}
+              <button disabled={isProcessing || undefined || (data.completedSteps || []).includes("set_fixed_ip")} className="sgp-btn sgp-btn-primary" onClick={handleSetFixedIp}>
+                {(data.completedSteps || []).includes("set_fixed_ip") ? (
+                  <>
+                    <Icon name="✅" size={16} /> IP Fixo Salvo!
+                  </>
+                ) : isProcessing ? (
+                  <>
+                    <Icon name="⏳" size={16} /> Salvando...
+                  </>
+                ) : (
+                  <>
+                    <Icon name="🚀" size={16} /> Setar IP Fixo ({data.ip})
+                  </>
+                )}
+              </button>
+            </div>
+          )}
 
-          {(screen === "destino_servico" ||
-            screen === "destino_servico_info") &&
-            (data.completedSteps || []).includes("auth_onu") &&
-            !(data.completedSteps || []).includes("check_online") && (
-              <div className="sgp-card sgp-card-vigia animate-fade">
-                <div className="sgp-card-title">
-                  <Icon name="🔍" size={14} /> VIGIA ONLINE
-                </div>
-                <div className="sgp-vigia-text">
-                  <div className="sgp-vigia-status-row">
-                    <span className="sgp-spin">
-                      <Icon name="📡" size={14} />
-                    </span>{" "}
-                    <b>Monitorando conexão...</b>
-                  </div>
-                  <p className="sgp-vigia-paragraph">
-                    Aguardando o SGP detectar o cliente como{" "}
-                    <b className="sgp-success">ATIVO</b> ou{" "}
-                    <b className="sgp-success">EM USO</b> no destino.
-                  </p>
-                  <p className="sgp-vigia-hint">
-                    <Icon name="💡" size={14} /> O botão de <b>Finalizar</b>{" "}
-                    aparecerá automaticamente assim que o sinal for detectado.
-                  </p>
-                </div>
+          {(screen === "destino_servico" || screen === "destino_servico_info") && (data.completedSteps || []).includes("auth_onu") && !(data.completedSteps || []).includes("check_online") && (
+            <div className="sgp-card sgp-card-vigia animate-fade">
+              <div className="sgp-card-title">
+                <Icon name="🔍" size={14} /> VIGIA ONLINE
               </div>
-            )}
+              <div className="sgp-vigia-text">
+                <div className="sgp-vigia-status-row">
+                  <span className="sgp-spin">
+                    <Icon name="📡" size={14} />
+                  </span>{" "}
+                  <b>Monitorando conexão...</b>
+                </div>
+                <p className="sgp-vigia-paragraph">
+                  Aguardando o SGP detectar o cliente como <b className="sgp-success">ATIVO</b> ou <b className="sgp-success">EM USO</b> no destino.
+                </p>
+                <p className="sgp-vigia-hint">
+                  <Icon name="💡" size={14} /> O botão de <b>Finalizar</b> aparecerá automaticamente assim que o sinal for detectado.
+                </p>
+              </div>
+            </div>
+          )}
 
-          <FinishSection
-            data={data}
-            handleSetFixedIp={handleSetFixedIp}
-            handleFinishAndReset={handleFinishAndReset}
-          />
+          <FinishSection data={data} handleSetFixedIp={handleSetFixedIp} handleFinishAndReset={handleFinishAndReset} />
 
           {/* --- Card Ações no .35 --- */}
-          {(data.status === "confirming" ||
-            data.status === "origem_cancelando" ||
-            data.status === "origem_login" ||
-            data.status === "origem_editando_onu" ||
-            data.status === "origem_descadastrando" ||
-            data.status === "destino_ready") &&
-            screen === "origem_servico" && (
-              <div className="sgp-card sgp-action-card-origem animate-fade">
-                <div className="sgp-card-title sgp-section-header-origem">
-                  <Icon name="🛠️" size={16} /> AÇÕES NO .35
-                </div>
+          {(data.status === "confirming" || data.status === "origem_cancelando" || data.status === "origem_login" || data.status === "origem_editando_onu" || data.status === "origem_descadastrando" || data.status === "destino_ready") && screen === "origem_servico" && (
+            <div className="sgp-card sgp-action-card-origem animate-fade">
+              <div className="sgp-card-title sgp-section-header-origem">
+                <Icon name="🛠️" size={16} /> AÇÕES NO .35
+              </div>
 
-                <div className="sgp-flex-col-gap-8">
-                  {!(data.completedSteps || []).includes("cancel_contract") && (
-                    <button
-                      disabled={isProcessing || undefined}
-                      className="sgp-btn sgp-btn-secondary"
-                      onClick={handleGoToCancel}
-                    >
-                      <Icon name="🚀" size={16} /> 1. Ir para Cancelar (Auto)
+              <div className="sgp-flex-col-gap-8">
+                {!(data.completedSteps || []).includes("cancel_contract") && (
+                  <button disabled={isProcessing || undefined} className="sgp-btn sgp-btn-secondary" onClick={handleGoToCancel}>
+                    <Icon name="🚀" size={16} /> 1. Ir para Cancelar (Auto)
+                  </button>
+                )}
+
+                {(data.completedSteps || []).includes("cancel_contract") && !(data.completedSteps || []).includes("change_login") && (
+                  <button disabled={isProcessing || undefined} className="sgp-btn sgp-btn-secondary" onClick={handleGoToChangeLogin}>
+                    <Icon name="🚀" size={16} /> 2. Ir para Alterar Login (Auto)
+                  </button>
+                )}
+
+                {(data.completedSteps || []).includes("change_login") &&
+                  !(data.completedSteps || []).includes("edit_onu") &&
+                  screen === "origem_servico" &&
+                  !(data.serial && ((data.serial || "").trim().toUpperCase().startsWith("FHTT") || (data.serial || "").trim().toUpperCase().startsWith("NBEL"))) && (
+                    <button onClick={() => sgp.goToEditOnu()} className="sgp-btn sgp-btn-secondary">
+                      <Icon name="🛠️" size={16} /> 3. Ir para Editar ONU (Manual)
                     </button>
                   )}
 
-                  {(data.completedSteps || []).includes("cancel_contract") &&
-                    !(data.completedSteps || []).includes("change_login") && (
-                      <button
-                        disabled={isProcessing || undefined}
-                        className="sgp-btn sgp-btn-secondary"
-                        onClick={handleGoToChangeLogin}
-                      >
-                        <Icon name="🚀" size={16} /> 2. Ir para Alterar Login
-                        (Auto)
-                      </button>
-                    )}
-
-                  {(data.completedSteps || []).includes("change_login") &&
-                    !(data.completedSteps || []).includes("edit_onu") &&
-                    screen === "origem_servico" &&
-                    !(
-                      data.serial &&
-                      ((data.serial || "")
-                        .trim()
-                        .toUpperCase()
-                        .startsWith("FHTT") ||
-                        (data.serial || "")
-                          .trim()
-                          .toUpperCase()
-                          .startsWith("NBEL"))
-                    ) && (
-                      <button
-                        onClick={() => sgp.goToEditOnu()}
-                        className="sgp-btn sgp-btn-secondary"
-                      >
-                        <Icon name="🛠️" size={16} /> 3. Ir para Editar ONU
-                        (Manual)
-                      </button>
-                    )}
-
-                  {(data.completedSteps || []).includes("change_login") &&
-                    ((data.completedSteps || []).includes("edit_onu") ||
-                      (data.serial &&
-                        ((data.serial || "")
-                          .trim()
-                          .toUpperCase()
-                          .startsWith("FHTT") ||
-                          (data.serial || "")
-                            .trim()
-                            .toUpperCase()
-                            .startsWith("NBEL")))) &&
-                    !(data.completedSteps || []).includes("deauth_onu") && (
-                      <button
-                        className="sgp-btn sgp-btn-danger"
-                        onClick={handleDeauth}
-                      >
-                        <Icon name="💀" size={16} /> 4. Descadastrar ONU
-                        (Manual)
-                      </button>
-                    )}
-
-                  {(data.completedSteps || []).includes("deauth_onu") && (
-                    <div className="sgp-flex-col-gap-8">
-                      <button
-                        className="sgp-btn sgp-btn-success"
-                        onClick={() => handleOpenDestinoSearch(true, false)}
-                      >
-                        <Icon name="🚀" size={16} /> 2. Abrir Cadastro no .53
-                      </button>
-
-                      {queue && queueIndex < queue.length - 1 && (
-                        <button
-                          className="sgp-btn sgp-btn-primary"
-                          onClick={handleNextInQueue}
-                        >
-                          <Icon name="⏩" size={16} /> Ir para o Próximo (
-                          {queue[queueIndex + 1]})
-                        </button>
-                      )}
-
-                      <button
-                        className="sgp-btn sgp-btn-secondary sgp-btn-queue-reset"
-                        onClick={handleReset}
-                      >
-                        <Icon name="🧹" size={16} /> Nova Migração (Limpar Tudo)
-                      </button>
-                    </div>
+                {(data.completedSteps || []).includes("change_login") &&
+                  ((data.completedSteps || []).includes("edit_onu") || (data.serial && ((data.serial || "").trim().toUpperCase().startsWith("FHTT") || (data.serial || "").trim().toUpperCase().startsWith("NBEL")))) &&
+                  !(data.completedSteps || []).includes("deauth_onu") && (
+                    <button className="sgp-btn sgp-btn-danger" onClick={handleDeauth}>
+                      <Icon name="💀" size={16} /> 4. Descadastrar ONU (Manual)
+                    </button>
                   )}
-                </div>
+
+                {(data.completedSteps || []).includes("deauth_onu") && (
+                  <div className="sgp-flex-col-gap-8">
+                    <button className="sgp-btn sgp-btn-success" onClick={() => handleOpenDestinoSearch(true, false)}>
+                      <Icon name="🚀" size={16} /> 2. Abrir Cadastro no .53
+                    </button>
+
+                    {queue && queueIndex < queue.length - 1 && (
+                      <button className="sgp-btn sgp-btn-primary" onClick={handleNextInQueue}>
+                        <Icon name="⏩" size={16} /> Ir para o Próximo ({queue[queueIndex + 1]})
+                      </button>
+                    )}
+
+                    <button className="sgp-btn sgp-btn-secondary sgp-btn-queue-reset" onClick={handleReset}>
+                      <Icon name="🧹" size={16} /> Nova Migração (Limpar Tudo)
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
+          )}
 
           <DestinoServicoCards
             screen={screen}
@@ -741,24 +566,16 @@ export const MigrationModule = memo<MigrationModuleProps>(
             handleSearchOnu={handleSearchOnu}
           />
 
-          {!(data.completedSteps || []).includes("check_online") &&
-            data.status !== "idle" &&
-            !window.location.host.includes("53") && (
-              <button
-                className="sgp-btn sgp-btn-secondary sgp-btn-emergency-reset"
-                onClick={handleReset}
-              >
-                Reiniciar / Limpar tudo
-              </button>
-            )}
+          {!(data.completedSteps || []).includes("check_online") && data.status !== "idle" && !window.location.host.includes("53") && (
+            <button className="sgp-btn sgp-btn-secondary sgp-btn-emergency-reset" onClick={handleReset}>
+              Reiniciar / Limpar tudo
+            </button>
+          )}
         </div>
 
         {/* FILA DE MIGRAÇÃO EM LOTE (Exibida no rodapé caso estejamos migrando ativamente em fluxo de lote) */}
         {data.status !== "idle" && queue && queue.length > 0 && (
-          <div
-            className="sgp-mt-24 sgp-border-top"
-            style={{ paddingTop: "16px" }}
-          >
+          <div className="sgp-mt-24 sgp-border-top" style={{ paddingTop: "16px" }}>
             <SharedQueuePanel
               titleLabel="FILA DE MIGRAÇÃO EM LOTE"
               queue={queue}

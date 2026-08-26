@@ -5,15 +5,9 @@ import { select2SetByText } from "../../../lib/select2";
 import { getFlag, setFlag } from "../../../lib/sessionFlags";
 import { storage } from "../../../lib/storage";
 import { toast } from "../../../lib/toast";
-import type {
-  BackgroundRequest,
-  BackgroundResponse,
-} from "../../../types/messages";
+import type { BackgroundRequest, BackgroundResponse } from "../../../types/messages";
 import type { ServicosData } from "../../../types/servicos";
-import {
-  setSelect2Service,
-  submitServiceForm,
-} from "../utils/servicosDomHelpers";
+import { setSelect2Service, submitServiceForm } from "../utils/servicosDomHelpers";
 
 const INITIAL_SERVICOS_DATA: ServicosData = {
   contractId: "",
@@ -46,25 +40,15 @@ export const useServicos = () => {
 
     loadData();
 
-    const handleStorageChange = (
-      changes: { [key: string]: chrome.storage.StorageChange },
-      areaName: string
-    ) => {
+    const handleStorageChange = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
       if (areaName !== "local" || !isMounted) return;
 
-      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
-        { type: "GET_TAB_ID" },
-        (response) => {
-          const key = `sgp_servicos_${
-            response && "tabId" in response ? response.tabId : null
-          }`;
-          if (changes[key]) {
-            setData(
-              (changes[key].newValue as ServicosData) || INITIAL_SERVICOS_DATA
-            );
-          }
+      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({ type: "GET_TAB_ID" }, (response) => {
+        const key = `sgp_servicos_${response && "tabId" in response ? response.tabId : null}`;
+        if (changes[key]) {
+          setData((changes[key].newValue as ServicosData) || INITIAL_SERVICOS_DATA);
         }
-      );
+      });
     };
 
     chrome.storage.onChanged.addListener(handleStorageChange);
@@ -85,9 +69,7 @@ export const useServicos = () => {
 
         const currentActive = data.activeService;
         if (!currentActive) {
-          console.warn(
-            "[Servicos] Executando em loop mas nenhum serviço ativo definido."
-          );
+          console.warn("[Servicos] Executando em loop mas nenhum serviço ativo definido.");
           return;
         }
 
@@ -123,9 +105,7 @@ export const useServicos = () => {
           };
           await storage.setServicosData(nextData);
           setData(nextData);
-          toast.error(
-            `Falha ao selecionar o serviço "${currentActive}". Automação parada.`
-          );
+          toast.error(`Falha ao selecionar o serviço "${currentActive}". Automação parada.`);
         }
       }
 
@@ -136,9 +116,7 @@ export const useServicos = () => {
         setFlag("servicoProcessed", true);
 
         const completedService = data.activeService;
-        const remainingQueue = data.servicesQueue.filter(
-          (item) => item !== completedService
-        );
+        const remainingQueue = data.servicesQueue.filter((item) => item !== completedService);
         const logMsg = `✓ Sucesso: Serviço "${completedService}" cadastrado com sucesso!`;
         const nextActive = remainingQueue.length > 0 ? remainingQueue[0] : null;
 
@@ -150,18 +128,13 @@ export const useServicos = () => {
             servicesQueue: remainingQueue,
             activeService: nextActive,
             isServiceFormSubmitted: false,
-            logs: [
-              ...updatedLogs,
-              `Preparando para lançar próximo serviço: ${nextActive}...`,
-            ],
+            logs: [...updatedLogs, `Preparando para lançar próximo serviço: ${nextActive}...`],
             timestamp: Date.now(),
           };
 
           await storage.setServicosData(nextData);
           setData(nextData);
-          toast.success(
-            `Serviço ${completedService} lançado! Redirecionando para lançar o próximo...`
-          );
+          toast.success(`Serviço ${completedService} lançado! Redirecionando para lançar o próximo...`);
 
           // Redireciona de volta para a tela de cadastro do próximo serviço
           setTimeout(() => {
@@ -175,30 +148,20 @@ export const useServicos = () => {
               servicesQueue: [],
               activeService: null,
               isServiceFormSubmitted: false,
-              logs: [
-                ...updatedLogs,
-                "✓ Todos os SVAs cadastrados com sucesso!",
-                "Redirecionando para alteração de plano no contrato...",
-              ],
+              logs: [...updatedLogs, "✓ Todos os SVAs cadastrados com sucesso!", "Redirecionando para alteração de plano no contrato..."],
               timestamp: Date.now(),
             };
 
             await storage.setServicosData(nextData);
             setData(nextData);
-            toast.success(
-              "SVAs lançados! Redirecionando para alterar o plano...",
-              4000
-            );
+            toast.success("SVAs lançados! Redirecionando para alterar o plano...", 4000);
 
             setTimeout(() => {
               const targetId = data.internetServiceId || data.contractId;
               window.location.href = `${DESTINO}/admin/servicos/internet/${targetId}/`;
             }, 1000);
           } else {
-            toast.success(
-              "🎉 Todos os serviços digitais foram lançados com sucesso!",
-              8000
-            );
+            toast.success("🎉 Todos os serviços digitais foram lançados com sucesso!", 8000);
             await storage.clearServicosData();
             setData(INITIAL_SERVICOS_DATA);
           }
@@ -206,12 +169,7 @@ export const useServicos = () => {
       }
 
       // Caso 3: Estamos na tela do contrato de internet (destino_servico) e precisamos alterar o plano
-      else if (
-        screen === "destino_servico" &&
-        data.changePlan &&
-        !data.planChanged &&
-        data.servicesQueue.length === 0
-      ) {
+      else if (screen === "destino_servico" && data.changePlan && !data.planChanged && data.servicesQueue.length === 0) {
         if (getFlag("planoProcessed")) return;
         setFlag("planoProcessed", true);
 
@@ -230,36 +188,24 @@ export const useServicos = () => {
         let hasError = false;
 
         if (data.contractTemplate) {
-          const templateSelect = document.getElementById(
-            "id_servicoi-contrato"
-          );
+          const templateSelect = document.getElementById("id_servicoi-contrato");
           if (templateSelect) {
             select2SetByText("#id_servicoi-contrato", data.contractTemplate);
-            updatedLogs.push(
-              `✓ Preenchido Modelo do Contrato: "${data.contractTemplate}"`
-            );
+            updatedLogs.push(`✓ Preenchido Modelo do Contrato: "${data.contractTemplate}"`);
           } else {
             hasError = true;
-            updatedLogs.push(
-              "❌ Erro: Seletor de Modelo de Contrato não encontrado."
-            );
+            updatedLogs.push("❌ Erro: Seletor de Modelo de Contrato não encontrado.");
           }
         }
 
         if (data.internetPlan) {
-          const planSelect = document.getElementById(
-            "id_servicoi-planointernet"
-          );
+          const planSelect = document.getElementById("id_servicoi-planointernet");
           if (planSelect) {
             select2SetByText("#id_servicoi-planointernet", data.internetPlan);
-            updatedLogs.push(
-              `✓ Preenchido Plano de Internet: "${data.internetPlan}"`
-            );
+            updatedLogs.push(`✓ Preenchido Plano de Internet: "${data.internetPlan}"`);
           } else {
             hasError = true;
-            updatedLogs.push(
-              "❌ Erro: Seletor de Plano de Internet não encontrado."
-            );
+            updatedLogs.push("❌ Erro: Seletor de Plano de Internet não encontrado.");
           }
         }
 
@@ -285,9 +231,7 @@ export const useServicos = () => {
           toast.info("Dados do plano preenchidos. Salvando...", 2000);
 
           setTimeout(() => {
-            const submitBtn = document.querySelector(
-              '.add_content_buttons input[type="submit"], input[type="submit"].button.green, .submit-row input[type="submit"]'
-            ) as HTMLInputElement;
+            const submitBtn = document.querySelector('.add_content_buttons input[type="submit"], input[type="submit"].button.green, .submit-row input[type="submit"]') as HTMLInputElement;
             if (submitBtn) {
               submitBtn.click();
             } else {
@@ -298,14 +242,8 @@ export const useServicos = () => {
       }
 
       // Caso de finalização após recarregar a página
-      else if (
-        data.servicesQueue.length === 0 &&
-        (!data.changePlan || data.planChanged)
-      ) {
-        toast.success(
-          "🎉 Todos os SVAs lançados e plano alterado com sucesso!",
-          8000
-        );
+      else if (data.servicesQueue.length === 0 && (!data.changePlan || data.planChanged)) {
+        toast.success("🎉 Todos os SVAs lançados e plano alterado com sucesso!", 8000);
         await storage.clearServicosData();
         setData(INITIAL_SERVICOS_DATA);
       }
@@ -315,29 +253,18 @@ export const useServicos = () => {
   }, [screen, data]);
 
   // Função para iniciar o lote de automação
-  const startAutomation = async (
-    contractId: string,
-    services: string[],
-    changePlan = false,
-    contractTemplate = "",
-    internetPlan = "",
-    internetServiceId = ""
-  ) => {
+  const startAutomation = async (contractId: string, services: string[], changePlan = false, contractTemplate = "", internetPlan = "", internetServiceId = "") => {
     if (!contractId || Number.isNaN(Number(contractId))) {
       toast.error("Por favor, insira um ID de contrato válido.");
       return;
     }
     if (services.length === 0 && !changePlan) {
-      toast.error(
-        "Selecione pelo menos um serviço digital ou ative a alteração de plano."
-      );
+      toast.error("Selecione pelo menos um serviço digital ou ative a alteração de plano.");
       return;
     }
 
     const firstService = services.length > 0 ? services[0] : null;
-    const initialLogs = [
-      `Iniciando lote de serviços para o Contrato: ${contractId}`,
-    ];
+    const initialLogs = [`Iniciando lote de serviços para o Contrato: ${contractId}`];
     if (services.length > 0) {
       initialLogs.push(`Fila de serviços definida: ${services.join(", ")}`);
     }
@@ -348,13 +275,9 @@ export const useServicos = () => {
     }
 
     if (firstService) {
-      initialLogs.push(
-        `Iniciando cadastro do primeiro serviço: ${firstService}...`
-      );
+      initialLogs.push(`Iniciando cadastro do primeiro serviço: ${firstService}...`);
     } else if (changePlan) {
-      initialLogs.push(
-        `Nenhum SVA selecionado. Redirecionando direto para alteração de plano...`
-      );
+      initialLogs.push(`Nenhum SVA selecionado. Redirecionando direto para alteração de plano...`);
     }
 
     const servData: ServicosData = {

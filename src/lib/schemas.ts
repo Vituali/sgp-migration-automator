@@ -3,39 +3,9 @@ import { z } from "zod";
 // =========================================================================
 // 📦 MigrationData
 // =========================================================================
-const migrationStatus = z
-  .enum([
-    "idle",
-    "collecting",
-    "confirming",
-    "origem_cancelando",
-    "origem_login",
-    "origem_editando_onu",
-    "origem_descadastrando",
-    "destino_ready",
-    "destino_ativando",
-    "destino_provisionando",
-    "done",
-    "error",
-  ])
-  .catch("idle");
+const migrationStatus = z.enum(["idle", "collecting", "confirming", "origem_cancelando", "origem_login", "origem_editando_onu", "origem_descadastrando", "destino_ready", "destino_ativando", "destino_provisionando", "done", "error"]).catch("idle");
 
-const stepId = z.enum([
-  "collect",
-  "cancel_contract",
-  "change_login",
-  "edit_onu",
-  "deauth_onu",
-  "find_client_destino",
-  "launch_svas",
-  "change_plan_destino",
-  "activate_client",
-  "auth_onu",
-  "tl1",
-  "check_signal",
-  "check_online",
-  "set_fixed_ip",
-]);
+const stepId = z.enum(["collect", "cancel_contract", "change_login", "edit_onu", "deauth_onu", "find_client_destino", "launch_svas", "change_plan_destino", "activate_client", "auth_onu", "tl1", "check_signal", "check_online", "set_fixed_ip"]);
 
 export const MigrationDataSchema = z
   .object({
@@ -124,12 +94,27 @@ export const ServicosDataSchema = z
   })
   .passthrough();
 
+export const ServicosSavedConfigSchema = z
+  .object({
+    selectedPresetId: z.string().catch(""),
+    selectedServices: z.array(z.string()).catch([]),
+    changePlan: z.boolean().catch(false),
+    contractTemplate: z.string().catch(""),
+    internetPlan: z.string().catch(""),
+  })
+  .passthrough()
+  .catch({
+    selectedPresetId: "",
+    selectedServices: [],
+    changePlan: false,
+    contractTemplate: "",
+    internetPlan: "",
+  });
+
 // =========================================================================
 // 📦 UiSettings
 // =========================================================================
-const workModeEnum = z
-  .enum(["migration", "comodato", "servicos", "menu"])
-  .catch("menu");
+const workModeEnum = z.enum(["migration", "comodato", "servicos", "menu"]).catch("menu");
 
 export const UiSettingsSchema = z
   .object({
@@ -154,10 +139,7 @@ export const UiSettingsSchema = z
     autoSkipIfComodatoLaunched: z.boolean().optional().catch(true),
     skipResetOnu: z.boolean().optional().catch(true),
     showHistory: z.boolean().optional().catch(false),
-    sidebarWidth: z
-      .enum(["compact", "default", "expanded"])
-      .optional()
-      .catch("default"),
+    sidebarWidth: z.enum(["compact", "default", "expanded"]).optional().catch("default"),
   })
   .passthrough()
   .catch({
@@ -232,10 +214,7 @@ export const GlobalQueueSchema = z
     queue: z.array(z.string()).catch([]),
     index: z.number().catch(0),
     statuses: z.record(z.string(), z.string()).optional().catch({}),
-    tabAssignments: z
-      .record(z.string(), z.number().transform(String))
-      .optional()
-      .catch({}),
+    tabAssignments: z.record(z.string(), z.number().transform(String)).optional().catch({}),
     contractToTaskMap: z.record(z.string(), z.string()).optional().catch({}),
   })
   .passthrough();

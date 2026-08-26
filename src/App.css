@@ -8,11 +8,7 @@ body {
   padding: 0;
   width: var(--sgp-popup-width);
   background-color: #080a0e;
-  background-image: radial-gradient(
-    circle at 50% 0%,
-    var(--sgp-glow-soft) 0%,
-    transparent 85%
-  );
+  background-image: radial-gradient(circle at 50% 0%, var(--sgp-glow-soft) 0%, transparent 85%);
   color: var(--sgp-text);
   font-family: var(--sgp-font);
   overflow-x: hidden;

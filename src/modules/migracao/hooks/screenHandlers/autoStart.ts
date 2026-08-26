@@ -1,8 +1,4 @@
-import {
-  $,
-  getServiceIssue,
-  skipServiceContract,
-} from "../../../../lib/domHelpers";
+import { $, getServiceIssue, skipServiceContract } from "../../../../lib/domHelpers";
 import { SELECTORS } from "../../../../lib/selectors";
 import { getFlag, setFlag } from "../../../../lib/sessionFlags";
 import { storage } from "../../../../lib/storage";
@@ -10,30 +6,9 @@ import { toast } from "../../../../lib/toast";
 import type { ScreenHandler } from "./types";
 
 export const handleAutoStart: ScreenHandler = async (ctx) => {
-  const {
-    data,
-    setIsOffline,
-    setIsMigrated,
-    setStartMigrationCountdown,
-    isProcessing,
-    autoSkipOfflineAndMigrated,
-    isFullyAutomatic,
-    disableAutoStartTimer,
-    queue,
-    queueIndex,
-    handleNextInQueue,
-    automation,
-    getMyQueueId,
-    updateQueueStatus,
-    lastFinishedUrl,
-  } = ctx;
+  const { data, setIsOffline, setIsMigrated, setStartMigrationCountdown, isProcessing, autoSkipOfflineAndMigrated, isFullyAutomatic, disableAutoStartTimer, queue, queueIndex, handleNextInQueue, automation, getMyQueueId, updateQueueStatus, lastFinishedUrl } = ctx;
 
-  if (
-    ctx.screen !== "origem_servico" ||
-    data.status !== "idle" ||
-    isProcessing.current ||
-    lastFinishedUrl.current === window.location.href
-  ) {
+  if (ctx.screen !== "origem_servico" || data.status !== "idle" || isProcessing.current || lastFinishedUrl.current === window.location.href) {
     return;
   }
 
@@ -41,9 +16,7 @@ export const handleAutoStart: ScreenHandler = async (ctx) => {
 
   if (currentLogin.endsWith("1")) {
     if (!getFlag("loginWarned1")) {
-      console.log(
-        "[Sidebar] Login já termina com '1'. Ignorando automação total para segurança."
-      );
+      console.log("[Sidebar] Login já termina com '1'. Ignorando automação total para segurança.");
       setFlag("loginWarned1", true);
       toast.warning("Automação pausada: Login já termina com '1'.", 5000);
     }
@@ -54,18 +27,10 @@ export const handleAutoStart: ScreenHandler = async (ctx) => {
   if (checkResult.migrated) {
     if (!getFlag("duplicateMigratedWarned")) {
       setFlag("duplicateMigratedWarned", true);
-      toast.warning(
-        `Cliente "${currentLogin}" já consta como MIGRADO no histórico.`,
-        8000
-      );
+      toast.warning(`Cliente "${currentLogin}" já consta como MIGRADO no histórico.`, 8000);
 
       const searchId = await getMyQueueId();
-      if (
-        queue &&
-        queue.length > 0 &&
-        queueIndex < queue.length - 1 &&
-        autoSkipOfflineAndMigrated
-      ) {
+      if (queue && queue.length > 0 && queueIndex < queue.length - 1 && autoSkipOfflineAndMigrated) {
         if (searchId) updateQueueStatus(searchId, "já migrado (pulo auto)");
         toast.info("Pulando para o próximo da fila...");
         setTimeout(() => handleNextInQueue(), 2000);
@@ -78,10 +43,7 @@ export const handleAutoStart: ScreenHandler = async (ctx) => {
   if (checkResult.active) {
     if (!getFlag("duplicateActiveWarned")) {
       setFlag("duplicateActiveWarned", true);
-      toast.warning(
-        `Cliente "${currentLogin}" já está sendo migrado em OUTRA ABA (Tab: ${checkResult.otherTabId}).`,
-        8000
-      );
+      toast.warning(`Cliente "${currentLogin}" já está sendo migrado em OUTRA ABA (Tab: ${checkResult.otherTabId}).`, 8000);
     }
     return;
   }
@@ -91,19 +53,12 @@ export const handleAutoStart: ScreenHandler = async (ctx) => {
   setIsOffline(serviceIssue === "offline");
   setIsMigrated(serviceIssue === "migrated");
 
-  if (
-    serviceIssue &&
-    data.status === "idle" &&
-    (data.completedSteps || []).length === 0
-  ) {
+  if (serviceIssue && data.status === "idle" && (data.completedSteps || []).length === 0) {
     if (!getFlag("serviceIssueWarned")) {
       setFlag("serviceIssueWarned", true);
       const isMigrated = serviceIssue === "migrated";
       console.log(`[Sidebar] ${isMigrated ? "Migrado" : "Offline"} detectado.`);
-      toast.error(
-        isMigrated ? "Cliente JÁ MIGRADO!" : "Cliente OFFLINE!",
-        10000
-      );
+      toast.error(isMigrated ? "Cliente JÁ MIGRADO!" : "Cliente OFFLINE!", 10000);
       const searchId = await getMyQueueId();
       await skipServiceContract(serviceIssue, {
         searchId,
@@ -118,9 +73,7 @@ export const handleAutoStart: ScreenHandler = async (ctx) => {
   }
 
   if (disableAutoStartTimer) {
-    console.log(
-      "[Sidebar] Automação TOTAL: Timer desativado. Iniciando migração imediatamente..."
-    );
+    console.log("[Sidebar] Automação TOTAL: Timer desativado. Iniciando migração imediatamente...");
     automation.handleStartMigration(false);
     return;
   }
@@ -138,9 +91,7 @@ export const handleAutoStart: ScreenHandler = async (ctx) => {
 
     if (remaining === 0 && !isProcessing.current) {
       setFlag("startMigrationTimerStarted", null);
-      console.log(
-        "[Sidebar] Automação TOTAL: Temporizador esgotado. Iniciando migração..."
-      );
+      console.log("[Sidebar] Automação TOTAL: Temporizador esgotado. Iniciando migração...");
       automation.handleStartMigration(false);
     }
   }

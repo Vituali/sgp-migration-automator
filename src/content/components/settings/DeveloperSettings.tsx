@@ -7,24 +7,16 @@ interface DeveloperSettingsProps {
   setShowHistory: (v: boolean) => void;
 }
 
-export const DeveloperSettings: React.FC<DeveloperSettingsProps> = ({
-  showHistory,
-  setShowHistory,
-}) => {
+export const DeveloperSettings: React.FC<DeveloperSettingsProps> = ({ showHistory, setShowHistory }) => {
   const [expanded, setExpanded] = useState(false);
 
   return (
     <div className="setting-group sgp-mb-8">
-      <div
-        onClick={() => setExpanded((p) => !p)}
-        className="sgp-settings-collapsible-header"
-      >
+      <div onClick={() => setExpanded((p) => !p)} className="sgp-settings-collapsible-header">
         <span className="sgp-settings-label-accent">
           <Icon name="🛠️" size={14} /> Desenvolvedor
         </span>
-        <span
-          className={`sgp-settings-collapsible-arrow${expanded ? " expanded" : ""}`}
-        >
+        <span className={`sgp-settings-collapsible-arrow${expanded ? " expanded" : ""}`}>
           <Icon name="▼" size={10} />
         </span>
       </div>
@@ -32,12 +24,8 @@ export const DeveloperSettings: React.FC<DeveloperSettingsProps> = ({
         <div className="setting-control popup-settings-list animate-fade sgp-settings-content">
           <div className="popup-settings-row">
             <div className="popup-settings-info-col">
-              <span className="popup-title-text sgp-settings-title-sm">
-                Mostrar Histórico
-              </span>
-              <span className="popup-desc-text sgp-settings-desc-sm">
-                Exibe o histórico de migrações concluídas
-              </span>
+              <span className="popup-title-text sgp-settings-title-sm">Mostrar Histórico</span>
+              <span className="popup-desc-text sgp-settings-desc-sm">Exibe o histórico de migrações concluídas</span>
             </div>
             <label className="switch">
               <input

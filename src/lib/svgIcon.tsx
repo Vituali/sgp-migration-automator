@@ -1041,26 +1041,11 @@ interface SvgIconProps {
   className?: string;
 }
 
-export const SvgIcon: React.FC<SvgIconProps> = ({
-  name,
-  size = 16,
-  className,
-}) => {
+export const SvgIcon: React.FC<SvgIconProps> = ({ name, size = 16, className }) => {
   const nodes = iconNodes[name];
   if (!nodes) return null;
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
       {nodes.map(([tag, attrs], i) => createElement(tag, { ...attrs, key: i }))}
     </svg>
   );

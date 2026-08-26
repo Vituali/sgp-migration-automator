@@ -37,8 +37,7 @@ async function init() {
       const origLog = console.log.bind(console);
       const origWarn = console.warn.bind(console);
       const origError = console.error.bind(console);
-      const looksLikeIso = (s: unknown) =>
-        typeof s === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s);
+      const looksLikeIso = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s);
       console.log = (...args: unknown[]) => {
         if (args.length > 0 && looksLikeIso(args[0])) return origLog(...args);
         return origLog(new Date().toISOString(), ...args);

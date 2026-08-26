@@ -6,16 +6,8 @@ interface CollectedClientCardProps {
   collectedData: MigrationData | null;
 }
 
-export const CollectedClientCard: React.FC<CollectedClientCardProps> = ({
-  collectedData,
-}) => {
-  if (
-    !collectedData ||
-    (!collectedData.nomeCliente &&
-      !collectedData.searchContractId &&
-      !collectedData.contratoIdOrigem &&
-      !collectedData.contratoInfoOrigem?.id)
-  ) {
+export const CollectedClientCard: React.FC<CollectedClientCardProps> = ({ collectedData }) => {
+  if (!collectedData || (!collectedData.nomeCliente && !collectedData.searchContractId && !collectedData.contratoIdOrigem && !collectedData.contratoInfoOrigem?.id)) {
     return null;
   }
 
@@ -26,17 +18,10 @@ export const CollectedClientCard: React.FC<CollectedClientCardProps> = ({
       </h4>
       <div className="sgp-collected-client-body">
         <div className="sgp-mb-4">
-          <b style={{ color: "#fff" }}>Nome:</b>{" "}
-          {collectedData.nomeCliente || "---"}
+          <b style={{ color: "#fff" }}>Nome:</b> {collectedData.nomeCliente || "---"}
         </div>
         <div>
-          <b style={{ color: "#fff" }}>Contrato Origem:</b>{" "}
-          <span className="sgp-text-success">
-            {collectedData.searchContractId ||
-              collectedData.contratoIdOrigem ||
-              collectedData.contratoInfoOrigem?.id ||
-              "---"}
-          </span>
+          <b style={{ color: "#fff" }}>Contrato Origem:</b> <span className="sgp-text-success">{collectedData.searchContractId || collectedData.contratoIdOrigem || collectedData.contratoInfoOrigem?.id || "---"}</span>
         </div>
       </div>
     </div>

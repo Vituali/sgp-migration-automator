@@ -1,6 +1,5 @@
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useMigrationAutomation } from "../../../content/hooks/useMigrationAutomation";
 import { DESTINO } from "../../../lib/constants";
 import { detectScreen } from "../../../lib/detect";
 import { $, isCorrectTab } from "../../../lib/domHelpers";
@@ -11,6 +10,7 @@ import { storage, type WorkMode } from "../../../lib/storage";
 import { toast } from "../../../lib/toast";
 import type { MigrationData, StepId } from "../../../types/migration";
 import { dispatchScreenHandlers } from "./screenHandlers";
+import { useMigrationAutomation } from "./useMigrationAutomation";
 
 interface UseMigrationProps {
   data: MigrationData;
@@ -64,8 +64,6 @@ export const useMigration = ({
   initialData,
 }: UseMigrationProps) => {
   const [provisionCountdown, setProvisionCountdown] = useState(0);
-  const [hasSignal] = useState(false);
-  const [isSgpLoadingPower] = useState(false);
   const [refreshCountdown, setRefreshCountdown] = useState(0);
   const [startMigrationCountdown, setStartMigrationCountdown] = useState(0);
   const [isNavigatingToTl1, setIsNavigatingToTl1] = useState(false);
@@ -73,8 +71,7 @@ export const useMigration = ({
   const [hasOpticsData, setHasOpticsData] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [isMigrated, setIsMigrated] = useState(false);
-  const [isLinkedContractDetected, setIsLinkedContractDetected] =
-    useState(false);
+  const [isLinkedContractDetected, setIsLinkedContractDetected] = useState(false);
   const [currentServiceStatus, setCurrentServiceStatus] = useState("");
 
   const lastHref = useRef(window.location.href);
@@ -117,9 +114,7 @@ export const useMigration = ({
       }
     }
 
-    const newSteps = Array.from(
-      new Set([...data.completedSteps, "collect"])
-    ) as StepId[];
+    const newSteps = Array.from(new Set([...data.completedSteps, "collect"])) as StepId[];
 
     await updateData({
       status: "confirming",
@@ -132,9 +127,7 @@ export const useMigration = ({
     const handleSessionDisconnected = (e: Event) => {
       const token = (e as CustomEvent).detail?.sgpToken;
       if (token && token !== getSessionToken()) {
-        console.warn(
-          "[Sidebar] SGP_SESSION_DISCONNECTED_CONFIRMED rejeitado: token invalido"
-        );
+        console.warn("[Sidebar] SGP_SESSION_DISCONNECTED_CONFIRMED rejeitado: token invalido");
         return;
       }
       console.log("[Sidebar] SGP_SESSION_DISCONNECTED_CONFIRMED recebido!");
@@ -142,56 +135,28 @@ export const useMigration = ({
       updateData({ session_disconnected: true });
     };
 
-    window.addEventListener(
-      "SGP_SESSION_DISCONNECTED_CONFIRMED",
-      handleSessionDisconnected
-    );
+    window.addEventListener("SGP_SESSION_DISCONNECTED_CONFIRMED", handleSessionDisconnected);
     return () => {
-      window.removeEventListener(
-        "SGP_SESSION_DISCONNECTED_CONFIRMED",
-        handleSessionDisconnected
-      );
+      window.removeEventListener("SGP_SESSION_DISCONNECTED_CONFIRMED", handleSessionDisconnected);
     };
   }, [updateData]);
 
   // Monitor especial de OLT NOKIA ALTO
   useEffect(() => {
-    if (
-      !disableOltAltoAlert &&
-      data.oltNome === "OLT NOKIA ALTO - 192.168.140.10" &&
-      data.serial?.startsWith("ALCL")
-    ) {
+    if (!disableOltAltoAlert && data.oltNome === "OLT NOKIA ALTO - 192.168.140.10" && data.serial?.startsWith("ALCL")) {
       toast.warning("Atenção: OLT NOKIA ALTO Detectada!", 10000);
     }
   }, [data.oltNome, data.serial, disableOltAltoAlert]);
 
-  const runAutoConfirmRef = useRef<
-    (currentData: MigrationData, currentScreen: string) => Promise<void>
-  >(async () => {});
+  const runAutoConfirmRef = useRef<(currentData: MigrationData, currentScreen: string) => Promise<void>>(async () => {});
 
-  runAutoConfirmRef.current = async (
-    currentData: MigrationData,
-    currentScreen: string
-  ) => {
-    if (
-      !autoConfirm ||
-      isProcessing.current ||
-      autoConfirmRunningRef.current ||
-      currentData.status === "idle"
-    )
-      return;
+  runAutoConfirmRef.current = async (currentData: MigrationData, currentScreen: string) => {
+    if (!autoConfirm || isProcessing.current || autoConfirmRunningRef.current || currentData.status === "idle") return;
 
     autoConfirmRunningRef.current = true;
     try {
-      if (
-        currentScreen === "origem_servico" &&
-        currentData.status === "collecting"
-      ) {
-        const hasRequiredData =
-          currentData.loginOriginal &&
-          currentData.serial &&
-          currentData.oltNome &&
-          currentData.templateNome;
+      if (currentScreen === "origem_servico" && currentData.status === "collecting") {
+        const hasRequiredData = currentData.loginOriginal && currentData.serial && currentData.oltNome && currentData.templateNome;
         if (!hasRequiredData) {
           if (getFlag("autoConfirmTimer")) {
             setFlag("autoConfirmTimer", false);
@@ -206,56 +171,32 @@ export const useMigration = ({
             handleConfirmGathered();
           }, 3000);
         }
-      } else if (
-        (currentScreen === "destino_ip_add" ||
-          currentScreen === "destino_servico" ||
-          currentScreen === "destino_servico_info") &&
-        currentData.ip &&
-        (currentData.completedSteps || []).includes("activate_client") &&
-        !(currentData.completedSteps || []).includes("set_fixed_ip")
-      ) {
+      } else if ((currentScreen === "destino_ip_add" || currentScreen === "destino_servico" || currentScreen === "destino_servico_info") && currentData.ip && (currentData.completedSteps || []).includes("activate_client") && !(currentData.completedSteps || []).includes("set_fixed_ip")) {
         const hasField = $(SELECTORS.destinoIp.ip);
         if (hasField) {
           console.log("[AutoConfirm] Preenchendo IP Fixo...");
           automation.handleSetFixedIp();
         } else {
-          console.log(
-            "[AutoConfirm] Redirecionando para aba 0 para setar IP Fixo..."
-          );
+          console.log("[AutoConfirm] Redirecionando para aba 0 para setar IP Fixo...");
           autoConfirmRunningRef.current = false;
           window.location.href = `${DESTINO}/admin/servicos/internet/${currentData.servicoIdDestino}/?tab=0`;
           return;
         }
       } else if (
-        (currentScreen === "destino_servico" ||
-          currentScreen === "destino_ip_add" ||
-          currentScreen === "destino_servico_info") &&
+        (currentScreen === "destino_servico" || currentScreen === "destino_ip_add" || currentScreen === "destino_servico_info") &&
         (currentData.completedSteps || []).includes("activate_client") &&
-        (!currentData.ip ||
-          (currentData.completedSteps || []).includes("set_fixed_ip")) &&
+        (!currentData.ip || (currentData.completedSteps || []).includes("set_fixed_ip")) &&
         !(currentData.completedSteps || []).includes("auth_onu")
       ) {
         console.log("[AutoConfirm] Iniciando busca OLT/Serial...");
         automation.handleSearchOnu();
-      } else if (
-        (currentScreen === "destino_servico" ||
-          currentScreen === "destino_ip_add" ||
-          currentScreen === "destino_servico_info") &&
-        !(currentData.completedSteps || []).includes("activate_client")
-      ) {
+      } else if ((currentScreen === "destino_servico" || currentScreen === "destino_ip_add" || currentScreen === "destino_servico_info") && !(currentData.completedSteps || []).includes("activate_client")) {
         const btn = $('a[href*="/status/add/"]');
         if (btn) {
           isProcessing.current = true;
-          await clickOrSimulate(
-            btn,
-            "Navegar para Ativação",
-            'a[href*="/status/add/"]'
-          );
+          await clickOrSimulate(btn, "Navegar para Ativação", 'a[href*="/status/add/"]');
         }
-      } else if (
-        currentScreen === "destino_status_add" &&
-        !(currentData.completedSteps || []).includes("activate_client")
-      ) {
+      } else if (currentScreen === "destino_status_add" && !(currentData.completedSteps || []).includes("activate_client")) {
         console.log("[AutoConfirm] Executando Ativação automática...");
         automation.handleActivate();
       }
@@ -324,9 +265,7 @@ export const useMigration = ({
       }
 
       if (!contextValid) {
-        console.warn(
-          "[Sidebar] Contexto da extensão invalidado (atualizada/recarregada). Parando automação."
-        );
+        console.warn("[Sidebar] Contexto da extensão invalidado (atualizada/recarregada). Parando automação.");
         cleanup();
         return;
       }
@@ -336,12 +275,7 @@ export const useMigration = ({
       const c = ctxRef.current;
       const activeScreen = detectScreen();
 
-      if (
-        c.data.status === "idle" &&
-        activeScreen !== "origem_servico" &&
-        activeScreen !== "origem_servico_list" &&
-        activeScreen !== "origem_cliente"
-      ) {
+      if (c.data.status === "idle" && activeScreen !== "origem_servico" && activeScreen !== "origem_servico_list" && activeScreen !== "origem_cliente") {
         return;
       }
 
@@ -370,50 +304,23 @@ export const useMigration = ({
         return;
       }
 
-      const screenLabel = activeScreen
-        .replace(/_/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase());
-      const statusPrefix =
-        c.data.status === "collecting"
-          ? "📋"
-          : c.data.status === "confirming"
-            ? "✅"
-            : c.data.status?.startsWith("origem_")
-              ? "✂️"
-              : c.data.status?.startsWith("destino_")
-                ? "🚀"
-                : "";
-      const title =
-        clientName === "..."
-          ? `SGP — ${screenLabel}`
-          : `${clientName} ${statusPrefix} ${screenLabel}`.trim();
+      const screenLabel = activeScreen.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      const statusPrefix = c.data.status === "collecting" ? "📋" : c.data.status === "confirming" ? "✅" : c.data.status?.startsWith("origem_") ? "✂️" : c.data.status?.startsWith("destino_") ? "🚀" : "";
+      const title = clientName === "..." ? `SGP — ${screenLabel}` : `${clientName} ${statusPrefix} ${screenLabel}`.trim();
       if (document.title !== title) document.title = title;
 
       const isOrigem = !window.location.host.includes("53");
-      const isOriginDone =
-        c.data.status.startsWith("destino_") ||
-        (c.data.completedSteps || []).includes("deauth_onu" as StepId);
-      if (
-        isOrigem &&
-        isOriginDone &&
-        c.autoNextInQueue &&
-        c.queue &&
-        c.queue.length > 0
-      ) {
+      const isOriginDone = c.data.status.startsWith("destino_") || (c.data.completedSteps || []).includes("deauth_onu" as StepId);
+      if (isOrigem && isOriginDone && c.autoNextInQueue && c.queue && c.queue.length > 0) {
         if (!isProcessing.current) {
           isProcessing.current = true;
           const oldSearchId = c.data.searchContractId;
-          console.log(
-            "[Sidebar] Trabalho da origem concluído. Avançando a fila..."
-          );
+          console.log("[Sidebar] Trabalho da origem concluído. Avançando a fila...");
           if (oldSearchId) {
             await c.updateQueueStatus(oldSearchId, "concluido .35");
           }
           if (c.queueIndex < c.queue.length - 1) {
-            toast.success(
-              "Origem concluída! Carregando próximo cliente da fila...",
-              3000
-            );
+            toast.success("Origem concluída! Carregando próximo cliente da fila...", 3000);
             if (oldSearchId) {
               await storage.removeBackup(oldSearchId);
             }
@@ -422,10 +329,7 @@ export const useMigration = ({
             isProcessing.current = false;
             await c.handleNextInQueue();
           } else {
-            toast.success(
-              "Pronto! Fila de origem totalmente processada.",
-              3000
-            );
+            toast.success("Pronto! Fila de origem totalmente processada.", 3000);
             if (oldSearchId) {
               await storage.removeBackup(oldSearchId);
             }
@@ -437,47 +341,25 @@ export const useMigration = ({
         return;
       }
 
-      if (
-        c.data.status !== "idle" &&
-        c.data.status !== "collecting" &&
-        !isCorrectTab(c.data)
-      ) {
+      if (c.data.status !== "idle" && c.data.status !== "collecting" && !isCorrectTab(c.data)) {
         return;
       }
 
-      if (
-        c.data.status?.startsWith("destino_") &&
-        (activeScreen === "destino_servico" ||
-          activeScreen === "destino_servico_info" ||
-          activeScreen === "destino_cliente" ||
-          activeScreen === "destino_cliente_list") &&
-        !(c.data.completedSteps || []).includes("find_client_destino")
-      ) {
-        console.log(
-          "[Sidebar] Cliente encontrado no destino. Marcando etapa como concluída."
-        );
+      if (c.data.status?.startsWith("destino_") && (activeScreen === "destino_servico" || activeScreen === "destino_servico_info" || activeScreen === "destino_cliente" || activeScreen === "destino_cliente_list") && !(c.data.completedSteps || []).includes("find_client_destino")) {
+        console.log("[Sidebar] Cliente encontrado no destino. Marcando etapa como concluída.");
         c.updateData({
-          completedSteps: Array.from(
-            new Set([...(c.data.completedSteps || []), "find_client_destino"])
-          ) as StepId[],
+          completedSteps: Array.from(new Set([...(c.data.completedSteps || []), "find_client_destino"])) as StepId[],
         });
       }
 
-      if (
-        c.data.status?.startsWith("destino_") &&
-        !(c.data.completedSteps || []).includes("tl1")
-      ) {
+      if (c.data.status?.startsWith("destino_") && !(c.data.completedSteps || []).includes("tl1")) {
         const serialUpper = (c.data.serial || "").toUpperCase();
         const isFHTT = serialUpper.startsWith("FHTT");
         const isNBEL = serialUpper.startsWith("NBEL");
         if (isNBEL || (isFHTT && c.skipResetOnu)) {
-          console.log(
-            "[Sidebar] Modelo com desativação de TL1 detectado. Autocompletando etapa TL1."
-          );
+          console.log("[Sidebar] Modelo com desativação de TL1 detectado. Autocompletando etapa TL1.");
           c.updateData({
-            completedSteps: Array.from(
-              new Set([...(c.data.completedSteps || []), "tl1" as StepId])
-            ),
+            completedSteps: Array.from(new Set([...(c.data.completedSteps || []), "tl1" as StepId])),
           });
         }
       }
@@ -567,23 +449,15 @@ export const useMigration = ({
           console.log("[Shortcut] Confirmando dados da coleta (Alt+Enter)...");
           handleConfirmGathered();
         } else if (screen === "destino_auth_onu" && provisionCountdown === 0) {
-          console.log(
-            "[Shortcut] Confirmando cadastro no destino (Alt+Enter)..."
-          );
+          console.log("[Shortcut] Confirmando cadastro no destino (Alt+Enter)...");
           const btn = $(SELECTORS.destinoAuth.btnCadastrar);
           if (btn) {
-            const completed = Array.from(
-              new Set([...(data.completedSteps || []), "auth_onu"])
-            ) as StepId[];
+            const completed = Array.from(new Set([...(data.completedSteps || []), "auth_onu"])) as StepId[];
             updateData({
               completedSteps: completed,
               status: "destino_provisionando",
             });
-            await clickOrSimulate(
-              btn,
-              "Salvar Edição ONU",
-              "input[type='submit']"
-            );
+            await clickOrSimulate(btn, "Salvar Edição ONU", "input[type='submit']");
           }
         }
       }
@@ -591,14 +465,7 @@ export const useMigration = ({
 
     window.addEventListener("keydown", handleKeydown);
     return () => window.removeEventListener("keydown", handleKeydown);
-  }, [
-    screen,
-    data.status,
-    data.completedSteps,
-    provisionCountdown,
-    handleConfirmGathered,
-    updateData,
-  ]);
+  }, [screen, data.status, data.completedSteps, provisionCountdown, handleConfirmGathered, updateData]);
 
   const handleToggleStep = useCallback(
     async (id: StepId) => {
@@ -627,8 +494,6 @@ export const useMigration = ({
 
   return {
     provisionCountdown,
-    hasSignal,
-    isSgpLoadingPower,
     refreshCountdown,
     startMigrationCountdown,
     isNavigatingToTl1,

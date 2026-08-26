@@ -145,49 +145,25 @@ function App() {
         <span className="setting-label">
           <Icon name="⚙️" size={14} /> Geral
         </span>
-        <div
-          className={`setting-control master-control ${!settings.isMasterEnabled ? "disabled" : ""} popup-settings-list`}
-        >
+        <div className={`setting-control master-control ${!settings.isMasterEnabled ? "disabled" : ""} popup-settings-list`}>
           <div className="popup-settings-row">
             <div className="popup-settings-info-col">
-              <span
-                className={`popup-title-text ${settings.isMasterEnabled ? "active" : "inactive"}`}
-              >
-                {settings.isMasterEnabled
-                  ? "Extensão Ativa"
-                  : "Extensão Desativada"}
-              </span>
-              <span className="popup-subtitle-text">
-                {settings.isMasterEnabled
-                  ? "Sidebar e Automação disponíveis"
-                  : "100% oculto"}
-              </span>
+              <span className={`popup-title-text ${settings.isMasterEnabled ? "active" : "inactive"}`}>{settings.isMasterEnabled ? "Extensão Ativa" : "Extensão Desativada"}</span>
+              <span className="popup-subtitle-text">{settings.isMasterEnabled ? "Sidebar e Automação disponíveis" : "100% oculto"}</span>
             </div>
             <label className="switch">
-              <input
-                type="checkbox"
-                checked={settings.isMasterEnabled}
-                onChange={toggleMasterEnabled}
-              />
+              <input type="checkbox" checked={settings.isMasterEnabled} onChange={toggleMasterEnabled} />
               <span className="slider"></span>
             </label>
           </div>
 
           <div className="popup-settings-row-divider">
             <div className="popup-settings-info-col">
-              <span
-                className={`popup-status-text ${settings.isEnabled ? "enabled" : "disabled"}`}
-              >
-                {settings.isEnabled ? "Automação Rodando" : "Automação Parada"}
-              </span>
+              <span className={`popup-status-text ${settings.isEnabled ? "enabled" : "disabled"}`}>{settings.isEnabled ? "Automação Rodando" : "Automação Parada"}</span>
               <span className="popup-desc-text">Cliques e preenchimento</span>
             </div>
             <label className="switch">
-              <input
-                type="checkbox"
-                checked={settings.isEnabled}
-                onChange={toggleEnabled}
-              />
+              <input type="checkbox" checked={settings.isEnabled} onChange={toggleEnabled} />
               <span className="slider"></span>
             </label>
           </div>
@@ -195,23 +171,11 @@ function App() {
           {isDeveloperMode && (
             <div className="popup-settings-row-divider">
               <div className="popup-settings-info-col">
-                <span
-                  className={`popup-status-text ${settings.isFullyAutomatic ? "enabled" : "disabled"}`}
-                >
-                  {settings.isFullyAutomatic
-                    ? "Automação Total"
-                    : "Automação Manual"}
-                </span>
-                <span className="popup-desc-text">
-                  Mãos Livres (100% Automático)
-                </span>
+                <span className={`popup-status-text ${settings.isFullyAutomatic ? "enabled" : "disabled"}`}>{settings.isFullyAutomatic ? "Automação Total" : "Automação Manual"}</span>
+                <span className="popup-desc-text">Mãos Livres (100% Automático)</span>
               </div>
               <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={settings.isFullyAutomatic}
-                  onChange={toggleFullyAutomatic}
-                />
+                <input type="checkbox" checked={settings.isFullyAutomatic} onChange={toggleFullyAutomatic} />
                 <span className="slider"></span>
               </label>
             </div>
@@ -220,9 +184,7 @@ function App() {
       </div>
 
       {/* CATEGORIA: MIGRAÇÃO */}
-      <div
-        className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
-      >
+      <div className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}>
         <span className="setting-label">
           <Icon name="🚀" size={14} /> Migração
         </span>
@@ -230,58 +192,29 @@ function App() {
           {/* Opções de Visibilidade de Migração */}
           <div className="popup-settings-row">
             <span className="popup-item-label">Mostrar Etapas</span>
-            <input
-              type="checkbox"
-              checked={settings.isStepsVisible}
-              onChange={toggleSteps}
-              className="popup-checkbox"
-            />
+            <input type="checkbox" checked={settings.isStepsVisible} onChange={toggleSteps} className="popup-checkbox" />
           </div>
           <div className="popup-settings-row-divider">
             <span className="popup-item-label">Mostrar Status/Tela</span>
-            <input
-              type="checkbox"
-              checked={settings.isStatusVisible}
-              onChange={toggleStatus}
-              className="popup-checkbox"
-            />
+            <input type="checkbox" checked={settings.isStatusVisible} onChange={toggleStatus} className="popup-checkbox" />
           </div>
           <div className="popup-settings-row-divider">
             <span className="popup-item-label">Mostrar Dados Coletados</span>
-            <input
-              type="checkbox"
-              checked={settings.showDataPreview}
-              onChange={toggleDataPreview}
-              className="popup-checkbox"
-            />
+            <input type="checkbox" checked={settings.showDataPreview} onChange={toggleDataPreview} className="popup-checkbox" />
           </div>
           <div className="popup-settings-row-divider">
             <span className="popup-item-label">Desativar Alerta OLT Alto</span>
-            <input
-              type="checkbox"
-              checked={settings.disableOltAltoAlert}
-              onChange={toggleOltAltoAlert}
-              className="popup-checkbox"
-            />
+            <input type="checkbox" checked={settings.disableOltAltoAlert} onChange={toggleOltAltoAlert} className="popup-checkbox" />
           </div>
           <div className="popup-settings-row-divider">
-            <span className="popup-item-label">
-              Pular Reset ONU (Fiberhome)
-            </span>
-            <input
-              type="checkbox"
-              checked={settings.skipResetOnu !== false}
-              onChange={toggleSkipResetOnu}
-              className="popup-checkbox"
-            />
+            <span className="popup-item-label">Pular Reset ONU (Fiberhome)</span>
+            <input type="checkbox" checked={settings.skipResetOnu !== false} onChange={toggleSkipResetOnu} className="popup-checkbox" />
           </div>
 
           {isDeveloperMode && (
             <>
               <div className="popup-settings-row-divider">
-                <span className="popup-item-label-advanced">
-                  Mostrar Meta Diária
-                </span>
+                <span className="popup-item-label-advanced">Mostrar Meta Diária</span>
                 <input
                   type="checkbox"
                   checked={settings.showWorkPace}
@@ -296,48 +229,20 @@ function App() {
 
               {/* Opções Avançadas de Automação */}
               <div className="popup-settings-row-divider">
-                <span className="popup-item-label-advanced">
-                  Desativar Timer 2s (Auto)
-                </span>
-                <input
-                  type="checkbox"
-                  checked={settings.disableAutoStartTimer}
-                  onChange={toggleAutoTimer}
-                  className="popup-checkbox"
-                />
+                <span className="popup-item-label-advanced">Desativar Timer 2s (Auto)</span>
+                <input type="checkbox" checked={settings.disableAutoStartTimer} onChange={toggleAutoTimer} className="popup-checkbox" />
               </div>
               <div className="popup-settings-row-divider">
-                <span className="popup-item-label-advanced">
-                  Próximo da Fila Auto
-                </span>
-                <input
-                  type="checkbox"
-                  checked={settings.autoNextInQueue}
-                  onChange={toggleAutoNext}
-                  className="popup-checkbox"
-                />
+                <span className="popup-item-label-advanced">Próximo da Fila Auto</span>
+                <input type="checkbox" checked={settings.autoNextInQueue} onChange={toggleAutoNext} className="popup-checkbox" />
               </div>
               <div className="popup-settings-row-divider">
-                <span className="popup-item-label-advanced">
-                  Pular Offline/Migrado Auto
-                </span>
-                <input
-                  type="checkbox"
-                  checked={settings.autoSkipOfflineAndMigrated}
-                  onChange={toggleAutoSkip}
-                  className="popup-checkbox"
-                />
+                <span className="popup-item-label-advanced">Pular Offline/Migrado Auto</span>
+                <input type="checkbox" checked={settings.autoSkipOfflineAndMigrated} onChange={toggleAutoSkip} className="popup-checkbox" />
               </div>
               <div className="popup-settings-row-divider">
-                <span className="popup-item-label-advanced">
-                  Confirmação Automática
-                </span>
-                <input
-                  type="checkbox"
-                  checked={settings.autoConfirm}
-                  onChange={toggleAutoConfirm}
-                  className="popup-checkbox"
-                />
+                <span className="popup-item-label-advanced">Confirmação Automática</span>
+                <input type="checkbox" checked={settings.autoConfirm} onChange={toggleAutoConfirm} className="popup-checkbox" />
               </div>
             </>
           )}
@@ -345,56 +250,34 @@ function App() {
       </div>
 
       {/* CATEGORIA: COMODATO */}
-      <div
-        className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
-      >
+      <div className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}>
         <span className="setting-label">
           <Icon name="📦" size={14} /> Comodato
         </span>
         <div className="setting-control popup-settings-list">
           <div className="popup-settings-row">
-            <span className="popup-item-label">
-              Pular Comodato Concluído Auto
-            </span>
-            <input
-              type="checkbox"
-              checked={settings.autoSkipCompletedComodato}
-              onChange={toggleAutoSkipCompletedComodato}
-              className="popup-checkbox"
-            />
+            <span className="popup-item-label">Pular Comodato Concluído Auto</span>
+            <input type="checkbox" checked={settings.autoSkipCompletedComodato} onChange={toggleAutoSkipCompletedComodato} className="popup-checkbox" />
           </div>
           <div className="popup-settings-row popup-settings-row-divider">
-            <span className="popup-item-label">
-              Pular se já Lançado ao Entrar
-            </span>
-            <input
-              type="checkbox"
-              checked={settings.autoSkipIfComodatoLaunched}
-              onChange={toggleAutoSkipIfComodatoLaunched}
-              className="popup-checkbox"
-            />
+            <span className="popup-item-label">Pular se já Lançado ao Entrar</span>
+            <input type="checkbox" checked={settings.autoSkipIfComodatoLaunched} onChange={toggleAutoSkipIfComodatoLaunched} className="popup-checkbox" />
           </div>
         </div>
       </div>
 
       {/* CATEGORIA: SERVIÇOS */}
-      <div
-        className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
-      >
+      <div className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}>
         <span className="setting-label">
           <Icon name="🛠️" size={14} /> Serviços
         </span>
         <div className="setting-control popup-settings-list">
-          <div className="popup-empty-placeholder">
-            Sem opções disponíveis no momento.
-          </div>
+          <div className="popup-empty-placeholder">Sem opções disponíveis no momento.</div>
         </div>
       </div>
 
       {/* CATEGORIA: INTERFACE */}
-      <div
-        className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}
-      >
+      <div className={`setting-group ${!settings.isMasterEnabled ? "disabled-context" : ""}`}>
         <span className="setting-label">
           <Icon name="🎨" size={14} /> Interface
         </span>
@@ -402,36 +285,18 @@ function App() {
           {/* Largura da Sidebar */}
           <div className="popup-settings-col">
             <div className="sgp-flex-row sgp-flex-justify-between sgp-flex-align-center">
-              <span className="popup-item-label sgp-text-bold">
-                Largura da Sidebar
-              </span>
-              <span className="popup-value-accent">
-                {settings.sidebarWidth === "compact"
-                  ? "300px"
-                  : settings.sidebarWidth === "expanded"
-                    ? "400px"
-                    : "350px"}
-              </span>
+              <span className="popup-item-label sgp-text-bold">Largura da Sidebar</span>
+              <span className="popup-value-accent">{settings.sidebarWidth === "compact" ? "300px" : settings.sidebarWidth === "expanded" ? "400px" : "350px"}</span>
             </div>
             <input
               type="range"
               min="0"
               max="2"
               step="1"
-              value={
-                settings.sidebarWidth === "compact"
-                  ? 0
-                  : settings.sidebarWidth === "expanded"
-                    ? 2
-                    : 1
-              }
+              value={settings.sidebarWidth === "compact" ? 0 : settings.sidebarWidth === "expanded" ? 2 : 1}
               onChange={async (e) => {
                 const idx = parseInt(e.target.value, 10);
-                const map: Array<"compact" | "default" | "expanded"> = [
-                  "compact",
-                  "default",
-                  "expanded",
-                ];
+                const map: Array<"compact" | "default" | "expanded"> = ["compact", "default", "expanded"];
                 const val = map[idx];
                 setSettings((prev) => ({ ...prev, sidebarWidth: val }));
                 await storage.setUiSettings({ sidebarWidth: val });
@@ -447,35 +312,18 @@ function App() {
 
           <div className="popup-settings-col-divider">
             <span className="popup-label-bold">Opacidade da Sidebar</span>
-            <input
-              type="range"
-              min="0.3"
-              max="1"
-              step="0.05"
-              value={settings.opacity}
-              onChange={(e) => updateOpacity(parseFloat(e.target.value))}
-              className="popup-range-slider"
-            />
+            <input type="range" min="0.3" max="1" step="0.05" value={settings.opacity} onChange={(e) => updateOpacity(parseFloat(e.target.value))} className="popup-range-slider" />
             <div className="popup-range-labels">
               <span>Transparente</span>
-              <span className="popup-value-accent">
-                {Math.round(settings.opacity * 100)}%
-              </span>
+              <span className="popup-value-accent">{Math.round(settings.opacity * 100)}%</span>
               <span>Sólido</span>
             </div>
           </div>
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={handleVersionClick}
-        className="version-footer popup-reset-btn"
-      >
-        Nexus SGP v1.0.0{" "}
-        {isDeveloperMode && (
-          <Icon name="🛠️" size={14} className="sgp-icon-inline" />
-        )}
+      <button type="button" onClick={handleVersionClick} className="version-footer popup-reset-btn">
+        Nexus SGP v1.0.0 {isDeveloperMode && <Icon name="🛠️" size={14} className="sgp-icon-inline" />}
       </button>
     </div>
   );

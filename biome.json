@@ -2,19 +2,14 @@
   "$schema": "https://biomejs.dev/schemas/2.5.1/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": [
-      "**",
-      "!!**/dist",
-      "!!public/inject.js",
-      "!!public/gemini-svg.svg"
-    ]
+    "includes": ["**", "!!**/dist", "!!public/inject.js", "!!public/gemini-svg.svg"]
   },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
     "indentWidth": 2,
     "lineEnding": "lf",
-    "lineWidth": 80,
+    "lineWidth": 300,
     "attributePosition": "auto"
   },
   "javascript": {

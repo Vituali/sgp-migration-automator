@@ -1,5 +1,4 @@
-const LOOSE_DOC =
-  /(\d{2}[./\s-]?\d{3}[./\s-]?\d{3}[./\s-]?\d{4}[./\s-]?\d{2})|(\d{3}[./\s-]?\d{3}[./\s-]?\d{3}[./\s-]?\d{2})/;
+const LOOSE_DOC = /(\d{2}[./\s-]?\d{3}[./\s-]?\d{3}[./\s-]?\d{4}[./\s-]?\d{2})|(\d{3}[./\s-]?\d{3}[./\s-]?\d{3}[./\s-]?\d{2})/;
 
 export function extractDocument(text: string): string | null {
   const match = text.match(LOOSE_DOC);

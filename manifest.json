@@ -4,10 +4,7 @@
   "version": "1.0.0",
   "description": "Automates migration between SGP systems",
   "permissions": ["storage", "activeTab", "tabs"],
-  "host_permissions": [
-    "http://201.158.20.35:8000/*",
-    "http://201.158.20.53:8000/*"
-  ],
+  "host_permissions": ["http://201.158.20.35:8000/*", "http://201.158.20.53:8000/*"],
   "icons": {
     "16": "icon-16.png",
     "32": "icon-32.png",

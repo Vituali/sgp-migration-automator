@@ -36,9 +36,7 @@ const styles = `
 
 class ToastManager {
   private initContainer() {
-    let container = document.getElementById(
-      "sgp-toast-container"
-    ) as HTMLDivElement;
+    let container = document.getElementById("sgp-toast-container") as HTMLDivElement;
     if (!container || !document.body.contains(container)) {
       this.injectStyles();
       container = document.createElement("div");

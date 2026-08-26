@@ -1,19 +1,12 @@
 import type { BackgroundRequest, BackgroundResponse } from "../types/messages";
 import type { MigrationData } from "../types/migration";
-import type { ServicosData } from "../types/servicos";
-import {
-  GlobalQueueSchema,
-  MigrationDataSchema,
-  MigrationHistoryItemSchema,
-  MigrationStatsSchema,
-  ServicosDataSchema,
-  UiSettingsSchema,
-  WorkSettingsSchema,
-} from "./schemas";
+import type { ServicosData, ServicosSavedConfig } from "../types/servicos";
+import { GlobalQueueSchema, MigrationDataSchema, MigrationHistoryItemSchema, MigrationStatsSchema, ServicosDataSchema, ServicosSavedConfigSchema, UiSettingsSchema, WorkSettingsSchema } from "./schemas";
 
 const getTabKey = (tabId: number) => `sgp_migration_${tabId}`;
 const MIGRATION_COUNT = "sgp_migration_count";
 const UI_SETTINGS = "sgp_ui_settings";
+const SERVICOS_SAVED_CONFIG = "sgp_servicos_saved_config";
 
 export type WorkMode = "migration" | "comodato" | "servicos" | "menu";
 
@@ -77,10 +70,7 @@ export const storage = {
     if (!raw) return null;
     const parsed = MigrationDataSchema.safeParse(raw);
     if (!parsed.success) {
-      console.error(
-        "[Storage] MigrationData corrompido, limpando:",
-        parsed.error
-      );
+      console.error("[Storage] MigrationData corrompido, limpando:", parsed.error);
       await storage.clearMigrationData();
       return null;
     }
@@ -108,10 +98,7 @@ export const storage = {
     if (!raw) return null;
     const parsed = ServicosDataSchema.safeParse(raw);
     if (!parsed.success) {
-      console.error(
-        "[Storage] ServicosData corrompido, limpando:",
-        parsed.error
-      );
+      console.error("[Storage] ServicosData corrompido, limpando:", parsed.error);
       await storage.clearServicosData();
       return null;
     }
@@ -130,6 +117,28 @@ export const storage = {
     if (!tabId) return;
     const key = `sgp_servicos_${tabId}`;
     await chrome.storage.local.remove(key);
+  },
+
+  getServicosSavedConfig: async (): Promise<ServicosSavedConfig> => {
+    const result = await chrome.storage.local.get(SERVICOS_SAVED_CONFIG);
+    const parsed = ServicosSavedConfigSchema.safeParse(result[SERVICOS_SAVED_CONFIG]);
+    if (!parsed.success) {
+      return {
+        selectedPresetId: "",
+        selectedServices: [],
+        changePlan: false,
+        contractTemplate: "",
+        internetPlan: "",
+      };
+    }
+    return parsed.data as ServicosSavedConfig;
+  },
+
+  setServicosSavedConfig: async (config: Partial<ServicosSavedConfig>): Promise<void> => {
+    const current = await storage.getServicosSavedConfig();
+    await chrome.storage.local.set({
+      [SERVICOS_SAVED_CONFIG]: { ...current, ...config },
+    });
   },
 
   getMigrationCount: async (): Promise<number> => {
@@ -171,10 +180,7 @@ export const storage = {
       .map((item: unknown) => {
         const parsed = MigrationHistoryItemSchema.safeParse(item);
         if (!parsed.success) {
-          console.warn(
-            "[Storage] MigrationHistoryItem inválido:",
-            parsed.error
-          );
+          console.warn("[Storage] MigrationHistoryItem inválido:", parsed.error);
           return null;
         }
         return parsed.data as MigrationHistoryItem;
@@ -182,9 +188,7 @@ export const storage = {
       .filter(Boolean) as MigrationHistoryItem[];
   },
 
-  addMigrationHistoryItem: async (
-    item: MigrationHistoryItem
-  ): Promise<void> => {
+  addMigrationHistoryItem: async (item: MigrationHistoryItem): Promise<void> => {
     const history = await storage.getMigrationHistory();
     if (history.some((h) => h.login === item.login)) return;
 
@@ -196,20 +200,13 @@ export const storage = {
     await chrome.storage.local.remove("sgp_migration_history");
   },
 
-  isAlreadyMigratedOrActive: async (
-    login: string,
-    currentTabId?: number | null
-  ): Promise<{ migrated: boolean; active: boolean; otherTabId?: number }> => {
+  isAlreadyMigratedOrActive: async (login: string, currentTabId?: number | null): Promise<{ migrated: boolean; active: boolean; otherTabId?: number }> => {
     if (!login) return { migrated: false, active: false };
 
     const normLogin = login.trim().toLowerCase();
 
     const now = Date.now();
-    if (
-      checkCache &&
-      checkCache.login === normLogin &&
-      now - checkCache.time < 3000
-    ) {
+    if (checkCache && checkCache.login === normLogin && now - checkCache.time < 3000) {
       return checkCache.result;
     }
 
@@ -217,11 +214,7 @@ export const storage = {
     const history = await storage.getMigrationHistory();
     const isMigrated = history.some((item) => {
       const hLogin = (item.login || "").trim().toLowerCase();
-      return (
-        hLogin === normLogin ||
-        hLogin === `${normLogin}1` ||
-        (normLogin.endsWith("1") && hLogin === normLogin.slice(0, -1))
-      );
+      return hLogin === normLogin || hLogin === `${normLogin}1` || (normLogin.endsWith("1") && hLogin === normLogin.slice(0, -1));
     });
 
     if (isMigrated) {
@@ -266,10 +259,7 @@ export const storage = {
     const result = await chrome.storage.local.get(UI_SETTINGS);
     const parsed = UiSettingsSchema.safeParse(result[UI_SETTINGS]);
     if (!parsed.success) {
-      console.warn(
-        "[Storage] UiSettings corrompido, usando defaults:",
-        parsed.error
-      );
+      console.warn("[Storage] UiSettings corrompido, usando defaults:", parsed.error);
     }
     return parsed.data as UiSettings;
   },
@@ -325,13 +315,7 @@ export const storage = {
     };
   },
 
-  setGlobalQueue: async (
-    queue: string[],
-    index: number,
-    statuses?: Record<string, string>,
-    tabAssignments?: Record<number, string>,
-    contractToTaskMap?: Record<string, string>
-  ): Promise<void> => {
+  setGlobalQueue: async (queue: string[], index: number, statuses?: Record<string, string>, tabAssignments?: Record<number, string>, contractToTaskMap?: Record<string, string>): Promise<void> => {
     await chrome.storage.local.set({
       sgp_migration_queue: {
         queue,
@@ -349,14 +333,10 @@ export const storage = {
 
   clearAllBackups: async (): Promise<void> => {
     const all = await chrome.storage.local.get(null);
-    const backupKeys = Object.keys(all).filter((k) =>
-      k.startsWith("sgp_migration_backup_")
-    );
+    const backupKeys = Object.keys(all).filter((k) => k.startsWith("sgp_migration_backup_"));
     if (backupKeys.length > 0) {
       await chrome.storage.local.remove(backupKeys);
-      console.log(
-        `[Storage] Limpos ${backupKeys.length} backups antigos (${backupKeys.join(", ")})`
-      );
+      console.log(`[Storage] Limpos ${backupKeys.length} backups antigos (${backupKeys.join(", ")})`);
     }
   },
 
@@ -373,20 +353,17 @@ async function getCurrentTabId(): Promise<number | null> {
 
   return new Promise((resolve) => {
     try {
-      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>(
-        { type: "GET_TAB_ID" },
-        (response) => {
-          if (chrome.runtime.lastError) {
-            resolve(null);
-            return;
-          }
-          const tabId = response && "tabId" in response ? response.tabId : null;
-          if (tabId !== null) {
-            cachedTabId = tabId;
-          }
-          resolve(tabId);
+      chrome.runtime.sendMessage<BackgroundRequest, BackgroundResponse>({ type: "GET_TAB_ID" }, (response) => {
+        if (chrome.runtime.lastError) {
+          resolve(null);
+          return;
         }
-      );
+        const tabId = response && "tabId" in response ? response.tabId : null;
+        if (tabId !== null) {
+          cachedTabId = tabId;
+        }
+        resolve(tabId);
+      });
     } catch {
       resolve(null);
     }

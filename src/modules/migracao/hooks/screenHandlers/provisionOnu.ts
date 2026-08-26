@@ -3,17 +3,7 @@ import { sgp } from "../../../../lib/sgp";
 import type { ScreenHandler } from "./types";
 
 export const handleProvisionOnu: ScreenHandler = async (ctx) => {
-  const {
-    data,
-    isProcessing,
-    isFullyAutomatic,
-    automation,
-    screen: activeScreen,
-    setProvisionCountdown,
-    provisionCountdown,
-    isEnabled,
-    isMasterEnabled,
-  } = ctx;
+  const { data, isProcessing, isFullyAutomatic, automation, screen: activeScreen, setProvisionCountdown, provisionCountdown, isEnabled, isMasterEnabled } = ctx;
 
   if (activeScreen === "destino_auth_onu") {
     if (!getFlag("provisionTimerStarted")) {
@@ -27,18 +17,10 @@ export const handleProvisionOnu: ScreenHandler = async (ctx) => {
       if (remaining !== provisionCountdown) setProvisionCountdown(remaining);
     }
 
-    if (
-      isEnabled &&
-      isMasterEnabled &&
-      !isProcessing.current &&
-      !(data.completedSteps || []).includes("auth_onu") &&
-      !getFlag("authFillTriggered")
-    ) {
+    if (isEnabled && isMasterEnabled && !isProcessing.current && !(data.completedSteps || []).includes("auth_onu") && !getFlag("authFillTriggered")) {
       setFlag("authFillTriggered", true);
       if (isFullyAutomatic) {
-        console.log(
-          "[Sidebar] Automação (Full): Iniciando provisionamento completo..."
-        );
+        console.log("[Sidebar] Automação (Full): Iniciando provisionamento completo...");
         automation.handleProvision();
       } else {
         console.log("[Sidebar] Automação (Manual): Preenchendo formulário...");

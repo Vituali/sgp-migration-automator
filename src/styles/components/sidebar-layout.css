@@ -50,16 +50,7 @@
 
 /* ── Auto Mode RGB ── */
 .sgp-sidebar-header h1.sgp-sidebar-title-auto {
-  background-image: linear-gradient(
-    to right,
-    #ff3366,
-    #ff6633,
-    #ffcc33,
-    #33ff66,
-    #33ccff,
-    #9933ff,
-    #ff3366
-  );
+  background-image: linear-gradient(to right, #ff3366, #ff6633, #ffcc33, #33ff66, #33ccff, #9933ff, #ff3366);
   background-size: 800px auto;
   background-clip: text;
   -webkit-background-clip: text;

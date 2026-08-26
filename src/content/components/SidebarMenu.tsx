@@ -43,8 +43,7 @@ export const SidebarMenu = memo<SidebarMenuProps>(({ setWorkMode }) => (
         type="button"
         className="sgp-btn sgp-menu-btn-large tertiary sgp-mt-8"
         style={{
-          background:
-            "linear-gradient(135deg, rgba(8,145,178,0.15) 0%, rgba(6,182,212,0.15) 100%)",
+          background: "linear-gradient(135deg, rgba(8,145,178,0.15) 0%, rgba(6,182,212,0.15) 100%)",
           border: "1px solid rgba(8,145,178,0.3)",
           color: "#fff",
         }}
@@ -60,8 +59,7 @@ export const SidebarMenu = memo<SidebarMenuProps>(({ setWorkMode }) => (
       </button>
     </div>
     <div className="sgp-menu-hint-box">
-      <Icon name="💡" /> Você pode alternar entre os módulos a qualquer momento
-      através do menu.
+      <Icon name="💡" /> Você pode alternar entre os módulos a qualquer momento através do menu.
     </div>
   </div>
 ));

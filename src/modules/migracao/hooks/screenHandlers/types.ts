@@ -12,11 +12,7 @@ interface AutomationApi {
   handleChangeLogin: () => Promise<void>;
   handleActivate: () => Promise<void>;
   handleStartMigration: (force?: boolean) => Promise<void>;
-  handleOpenDestinoSearch: (
-    isDone: boolean,
-    autoOpen: boolean,
-    backupData: MigrationData
-  ) => Promise<void>;
+  handleOpenDestinoSearch: (isDone: boolean, autoOpen: boolean, backupData: MigrationData) => Promise<void>;
   handleDeauth: () => Promise<void>;
   handleProvision: () => Promise<void>;
   handleSetFixedIp: () => Promise<void>;

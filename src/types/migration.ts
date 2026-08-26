@@ -107,32 +107,6 @@ export const INITIAL_MIGRATION_DATA: MigrationData = {
   svaPlanChanged: false,
 };
 
-type MigrationStatus =
-  | "idle"
-  | "collecting"
-  | "confirming"
-  | "origem_cancelando"
-  | "origem_login"
-  | "origem_editando_onu"
-  | "origem_descadastrando"
-  | "destino_ready"
-  | "destino_ativando"
-  | "destino_provisionando"
-  | "done"
-  | "error";
+type MigrationStatus = "idle" | "collecting" | "confirming" | "origem_cancelando" | "origem_login" | "origem_editando_onu" | "origem_descadastrando" | "destino_ready" | "destino_ativando" | "destino_provisionando" | "done" | "error";
 
-export type StepId =
-  | "collect"
-  | "cancel_contract"
-  | "change_login"
-  | "edit_onu"
-  | "deauth_onu"
-  | "find_client_destino"
-  | "launch_svas"
-  | "change_plan_destino"
-  | "activate_client"
-  | "auth_onu"
-  | "tl1"
-  | "check_signal"
-  | "check_online"
-  | "set_fixed_ip";
+export type StepId = "collect" | "cancel_contract" | "change_login" | "edit_onu" | "deauth_onu" | "find_client_destino" | "launch_svas" | "change_plan_destino" | "activate_client" | "auth_onu" | "tl1" | "check_signal" | "check_online" | "set_fixed_ip";

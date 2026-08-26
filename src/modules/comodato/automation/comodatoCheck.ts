@@ -47,11 +47,7 @@ function statusPriority(status: string): number {
  * e um "Aberto" para o mesmo contrato), retorna o de maior prioridade:
  * ATIVO > FINALIZADO > ABERTO > CADASTRADO > outros
  */
-export function findComodatoByContractOffset(
-  comodatos: ComodatoRaw[],
-  origContractId: number,
-  clientName?: string
-): ComodatoRaw | null {
+export function findComodatoByContractOffset(comodatos: ComodatoRaw[], origContractId: number, clientName?: string): ComodatoRaw | null {
   const matched: ComodatoRaw[] = [];
 
   for (const comodato of comodatos) {
@@ -72,17 +68,13 @@ export function findComodatoByContractOffset(
   }
 
   if (matched.length === 0) {
-    console.log(
-      `[Comodato Check] Nenhum match para contrato ${origContractId}${clientName ? ` (${clientName})` : ""} entre ${comodatos.length} comodato(s).`
-    );
+    console.log(`[Comodato Check] Nenhum match para contrato ${origContractId}${clientName ? ` (${clientName})` : ""} entre ${comodatos.length} comodato(s).`);
     return null;
   }
 
   matched.sort((a, b) => statusPriority(a.status) - statusPriority(b.status));
 
-  console.log(
-    `[Comodato Check] ${matched.length} match(es) para contrato ${origContractId}. Retornando (status: ${matched[0].status}): comodato ${matched[0].id}, itens: ${matched[0].itens}`
-  );
+  console.log(`[Comodato Check] ${matched.length} match(es) para contrato ${origContractId}. Retornando (status: ${matched[0].status}): comodato ${matched[0].id}, itens: ${matched[0].itens}`);
   if (matched.length > 1) {
     console.log(
       `[Comodato Check] Demais matches:`,
@@ -100,10 +92,7 @@ export function findComodatoByContractOffset(
  * Compara os itens do comodato existente com o equipamento sugerido
  * para verificar se há correspondência.
  */
-export function doesComodatoMatchSuggestion(
-  comodato: ComodatoRaw,
-  suggestedEquipment: MigrationData["suggestedEquipment"]
-): { matches: boolean; details: string } {
+export function doesComodatoMatchSuggestion(comodato: ComodatoRaw, suggestedEquipment: MigrationData["suggestedEquipment"]): { matches: boolean; details: string } {
   const itens = (comodato.itens || "").toUpperCase();
   if (!suggestedEquipment) {
     return { matches: false, details: "Sem palpite para comparar" };
@@ -113,15 +102,8 @@ export function doesComodatoMatchSuggestion(
   const serial = extractSerialFromItens(comodato.itens);
   const suggestionSerial = (suggestedEquipment.serial || "").toUpperCase();
 
-  const matchesItem =
-    itens.includes("ALUG") ||
-    itens.includes("COMODATO") ||
-    itens.includes(label.slice(0, 8));
-  const matchesSerial = !!(
-    suggestionSerial &&
-    serial &&
-    serial === suggestionSerial
-  );
+  const matchesItem = itens.includes("ALUG") || itens.includes("COMODATO") || itens.includes(label.slice(0, 8));
+  const matchesSerial = !!(suggestionSerial && serial && serial === suggestionSerial);
 
   return {
     matches: matchesItem || matchesSerial,

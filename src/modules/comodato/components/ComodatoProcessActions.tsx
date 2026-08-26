@@ -15,14 +15,7 @@ interface ComodatoProcessActionsProps {
   isAlreadyConcluido?: boolean;
 }
 
-export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
-  selectedOption,
-  onStartComodato,
-  onLancamentoSaida,
-  onFinishComodato,
-  collectedData,
-  isAlreadyConcluido = false,
-}) => {
+export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({ selectedOption, onStartComodato, onLancamentoSaida, onFinishComodato, collectedData, isAlreadyConcluido = false }) => {
   const isOrigem = window.location.host.includes("35");
   const isDestino = window.location.host.includes("53");
   const pathname = window.location.pathname;
@@ -34,18 +27,12 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
           <span className="sgp-success-banner-title">
             <Icon name="✅" size={16} /> COMODATO JÁ CONCLUÍDO
           </span>
-          <span className="sgp-success-banner-subtitle">
-            Este cliente já foi concluído nesta rodada. Evite lançar duas vezes!
-          </span>
+          <span className="sgp-success-banner-subtitle">Este cliente já foi concluído nesta rodada. Evite lançar duas vezes!</span>
         </div>
       )}
 
       <div className="sgp-mt-24">
-        <h4 className="sgp-module-section-title">
-          {isDestino
-            ? "2. Ações de Cadastro (Manual / Fallback)"
-            : "2. Processo de Cadastro"}
-        </h4>
+        <h4 className="sgp-module-section-title">{isDestino ? "2. Ações de Cadastro (Manual / Fallback)" : "2. Processo de Cadastro"}</h4>
 
         {/* Botão para QUEM ESTÁ NO .35 (Origem) */}
         {isOrigem && (
@@ -81,9 +68,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
                 className="sgp-btn sgp-btn-success sgp-comodato-btn-outlined"
                 disabled={isAlreadyConcluido}
                 onClick={() => {
-                  const firstClient = document.querySelector(
-                    'a[href*="/contratos/"]'
-                  ) as HTMLAnchorElement;
+                  const firstClient = document.querySelector('a[href*="/contratos/"]') as HTMLAnchorElement;
                   if (firstClient) firstClient.click();
                   else toast.error("Nenhum cliente encontrado na lista.");
                 }}
@@ -104,32 +89,30 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
             )}
 
             {/* Caso 2: Está na tela do cliente (/edit/ ou /contratos/) mas não na aba de vendas */}
-            {(pathname.includes("/edit/") ||
-              pathname.includes("/contratos/")) &&
-              !pathname.includes("/vendas/") && (
-                <button
-                  className="sgp-btn sgp-btn-success sgp-comodato-btn-outlined"
-                  disabled={isAlreadyConcluido}
-                  onClick={async () => {
-                    const btnVendas = document.getElementById("vendasdo");
-                    if (btnVendas) btnVendas.click();
-                    else toast.error("Aba Comodato/Venda não encontrada.");
-                  }}
-                  style={{
-                    opacity: isAlreadyConcluido ? 0.5 : 1,
-                  }}
-                >
-                  {isAlreadyConcluido ? (
-                    <>
-                      <Icon name="✓" size={14} /> Aba Bloqueada (Já Concluído)
-                    </>
-                  ) : (
-                    <>
-                      <Icon name="🚀" size={16} /> 2. Abrir Aba Comodato/Venda
-                    </>
-                  )}
-                </button>
-              )}
+            {(pathname.includes("/edit/") || pathname.includes("/contratos/")) && !pathname.includes("/vendas/") && (
+              <button
+                className="sgp-btn sgp-btn-success sgp-comodato-btn-outlined"
+                disabled={isAlreadyConcluido}
+                onClick={async () => {
+                  const btnVendas = document.getElementById("vendasdo");
+                  if (btnVendas) btnVendas.click();
+                  else toast.error("Aba Comodato/Venda não encontrada.");
+                }}
+                style={{
+                  opacity: isAlreadyConcluido ? 0.5 : 1,
+                }}
+              >
+                {isAlreadyConcluido ? (
+                  <>
+                    <Icon name="✓" size={14} /> Aba Bloqueada (Já Concluído)
+                  </>
+                ) : (
+                  <>
+                    <Icon name="🚀" size={16} /> 2. Abrir Aba Comodato/Venda
+                  </>
+                )}
+              </button>
+            )}
 
             {/* Caso 3: Já está na aba de vendas (/vendas/) e precisa abrir o cadastro novo */}
             {pathname.includes("/vendas/") && (
@@ -138,10 +121,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
                 disabled={isAlreadyConcluido}
                 onClick={async () => {
                   try {
-                    const btnCadastrar = await waitForElement(
-                      "a.button.green.kitinstalacao_choice",
-                      3000
-                    );
+                    const btnCadastrar = await waitForElement("a.button.green.kitinstalacao_choice", 3000);
                     if (btnCadastrar) {
                       const onclickAttr = btnCadastrar.getAttribute("onclick");
                       const match = onclickAttr?.match(/cliente_id=(\d+)/);
@@ -154,9 +134,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
                       toast.error("Botão de Novo Cadastro não encontrado.");
                     }
                   } catch {
-                    toast.error(
-                      "Botão de Novo Cadastro não encontrado (timeout)."
-                    );
+                    toast.error("Botão de Novo Cadastro não encontrado (timeout).");
                   }
                 }}
                 style={{
@@ -165,8 +143,7 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
               >
                 {isAlreadyConcluido ? (
                   <>
-                    <Icon name="✓" size={14} /> Cadastro Bloqueado (Já
-                    Concluído)
+                    <Icon name="✓" size={14} /> Cadastro Bloqueado (Já Concluído)
                   </>
                 ) : (
                   <>
@@ -179,43 +156,35 @@ export const ComodatoProcessActions: React.FC<ComodatoProcessActionsProps> = ({
         )}
       </div>
 
-      {!isOrigem &&
-        (pathname.includes("/contratos/") || pathname.includes("/vendas/")) && (
-          <div className="sgp-mt-24">
-            <h4 className="sgp-module-section-title">
-              3. Finalizar (Após Salvar)
-            </h4>
-            <button
-              className="sgp-btn sgp-btn-primary sgp-comodato-btn-outlined"
-              disabled={isAlreadyConcluido}
-              onClick={onLancamentoSaida}
-              style={{
-                fontSize: "0.95rem",
-                opacity: isAlreadyConcluido ? 0.5 : 1,
-              }}
-            >
-              {isAlreadyConcluido ? (
-                <>
-                  <Icon name="✓" size={14} /> Lançamento Bloqueado (Já
-                  Concluído)
-                </>
-              ) : (
-                <>
-                  <Icon name="📤" size={16} /> 3. Ir para Lançar Saída
-                </>
-              )}
-            </button>
-          </div>
-        )}
+      {!isOrigem && (pathname.includes("/contratos/") || pathname.includes("/vendas/")) && (
+        <div className="sgp-mt-24">
+          <h4 className="sgp-module-section-title">3. Finalizar (Após Salvar)</h4>
+          <button
+            className="sgp-btn sgp-btn-primary sgp-comodato-btn-outlined"
+            disabled={isAlreadyConcluido}
+            onClick={onLancamentoSaida}
+            style={{
+              fontSize: "0.95rem",
+              opacity: isAlreadyConcluido ? 0.5 : 1,
+            }}
+          >
+            {isAlreadyConcluido ? (
+              <>
+                <Icon name="✓" size={14} /> Lançamento Bloqueado (Já Concluído)
+              </>
+            ) : (
+              <>
+                <Icon name="📤" size={16} /> 3. Ir para Lançar Saída
+              </>
+            )}
+          </button>
+        </div>
+      )}
 
       {isDestino && collectedData?.isSaidaClicked && (
         <div className="sgp-mt-24">
           <h4 className="sgp-module-section-title">4. Concluir Fila</h4>
-          <button
-            className="sgp-btn sgp-btn-success sgp-comodato-btn-outlined animate-fade"
-            onClick={onFinishComodato}
-            style={{ fontSize: "0.95rem" }}
-          >
+          <button className="sgp-btn sgp-btn-success sgp-comodato-btn-outlined animate-fade" onClick={onFinishComodato} style={{ fontSize: "0.95rem" }}>
             <Icon name="✅" size={16} /> 4. Concluir e fechar página
           </button>
         </div>

@@ -16,14 +16,7 @@ interface EquipmentSelectorProps {
   isSearchingSuggestion?: boolean;
 }
 
-export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
-  options,
-  selectedOption,
-  onSelectOption,
-  suggestedEquipment,
-  onFindSuggestion,
-  isSearchingSuggestion = false,
-}) => {
+export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({ options, selectedOption, onSelectOption, suggestedEquipment, onFindSuggestion, isSearchingSuggestion = false }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
   const selectedOpt = options.find((opt) => opt.id === selectedOption);
@@ -85,14 +78,7 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
         <div className="sgp-equipment-title-area">
           <h4>1. Tipo de Equipamento</h4>
           {onFindSuggestion && window.location.host.includes("35") && (
-            <button
-              type="button"
-              onClick={onFindSuggestion}
-              disabled={isSearchingSuggestion}
-              className="sgp-equipment-suggestion-btn"
-              style={{ opacity: isSearchingSuggestion ? 0.6 : 1 }}
-              title="Vasculhar histórico e contratos em busca de palpite"
-            >
+            <button type="button" onClick={onFindSuggestion} disabled={isSearchingSuggestion} className="sgp-equipment-suggestion-btn" style={{ opacity: isSearchingSuggestion ? 0.6 : 1 }} title="Vasculhar histórico e contratos em busca de palpite">
               {isSearchingSuggestion ? (
                 <>
                   <Icon name="⏳" size={14} /> Analisando...
@@ -106,11 +92,7 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
           )}
         </div>
         {isExpanded && selectedOpt && (
-          <button
-            type="button"
-            onClick={() => setIsExpanded(false)}
-            className="sgp-equipment-collapse-btn"
-          >
+          <button type="button" onClick={() => setIsExpanded(false)} className="sgp-equipment-collapse-btn">
             Recolher <Icon name="✕" size={12} />
           </button>
         )}
@@ -123,16 +105,11 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
               <Icon name="💡" size={14} /> Palpite do Sistema
             </span>
             <span className="sgp-equipment-suggestion-desc">
-              ONU <b>{suggestedEquipment.serial}</b> desvinculada recentemente.
-              Sugerimos selecionar: <b>{suggestedEquipment.label}</b>.
+              ONU <b>{suggestedEquipment.serial}</b> desvinculada recentemente. Sugerimos selecionar: <b>{suggestedEquipment.label}</b>.
             </span>
           </div>
           {selectedOption !== suggestedEquipment.id && (
-            <button
-              type="button"
-              className="sgp-btn sgp-equipment-use-btn"
-              onClick={() => onSelectOption(suggestedEquipment.id)}
-            >
+            <button type="button" className="sgp-btn sgp-equipment-use-btn" onClick={() => onSelectOption(suggestedEquipment.id)}>
               <Icon name="🎯" size={14} /> 1. Usar Palpite
             </button>
           )}
@@ -158,11 +135,7 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
           </div>
 
           {/* Botão de Alteração */}
-          <button
-            type="button"
-            className="sgp-btn sgp-equipment-change-btn"
-            onClick={() => setIsExpanded(true)}
-          >
+          <button type="button" className="sgp-btn sgp-equipment-change-btn" onClick={() => setIsExpanded(true)}>
             <Icon name="✏️" size={14} /> Alterar
           </button>
         </div>
@@ -174,12 +147,7 @@ export const EquipmentSelector: React.FC<EquipmentSelectorProps> = ({
             const isSelected = selectedOption === opt.id;
 
             return (
-              <button
-                key={opt.id}
-                type="button"
-                className={`sgp-btn sgp-equipment-option ${isSelected ? "selected" : "unselected"}`}
-                onClick={() => handleSelect(opt.id)}
-              >
+              <button key={opt.id} type="button" className={`sgp-btn sgp-equipment-option ${isSelected ? "selected" : "unselected"}`} onClick={() => handleSelect(opt.id)}>
                 <span>{opt.label}</span>
                 <span
                   className="sgp-equipment-option-brand"

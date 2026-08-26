@@ -40,20 +40,9 @@ const DataPreview = memo<DataPreviewProps>(({ data, onUpdate }) => {
           <div key={idx} className="sgp-data-row">
             <div className="sgp-flex-1">
               <span className="sgp-data-label">{field.label}:</span>
-              <span
-                className={`sgp-data-value ${isMissing ? "sgp-text-error" : ""}`}
-              >
-                {field.value || "---------"}
-              </span>
+              <span className={`sgp-data-value ${isMissing ? "sgp-text-error" : ""}`}>{field.value || "---------"}</span>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                handleEdit(field.key, field.label, field.value || "")
-              }
-              className="sgp-border-none sgp-cursor-pointer sgp-text-sm sgp-opacity-60 sgp-p-2"
-              title="Editar"
-            >
+            <button type="button" onClick={() => handleEdit(field.key, field.label, field.value || "")} className="sgp-border-none sgp-cursor-pointer sgp-text-sm sgp-opacity-60 sgp-p-2" title="Editar">
               <Icon name="✏️" />
             </button>
           </div>

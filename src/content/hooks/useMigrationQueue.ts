@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  registerTabForQueueId,
-  updateQueueStatusOnly,
-} from "../../lib/queueUtils";
+import { registerTabForQueueId, updateQueueStatusOnly } from "../../lib/queueUtils";
 import { sgp } from "../../lib/sgp";
 import { storage } from "../../lib/storage";
 import { toast } from "../../lib/toast";
@@ -14,21 +11,13 @@ interface UseMigrationQueueProps {
   isProcessing: React.MutableRefObject<boolean>;
 }
 
-export function useMigrationQueue({
-  updateData,
-  initialData,
-  isProcessing,
-}: UseMigrationQueueProps) {
+export function useMigrationQueue({ updateData, initialData, isProcessing }: UseMigrationQueueProps) {
   const [queueInput, setQueueInput] = useState("");
   const [showQueueModal, setShowQueueModal] = useState(false);
   const [queue, setQueue] = useState<string[]>([]);
   const [queueIndex, setQueueIndex] = useState(0);
-  const [queueStatuses, setQueueStatuses] = useState<Record<string, string>>(
-    {}
-  );
-  const [queueTabAssignments, setQueueTabAssignments] = useState<
-    Record<number, string>
-  >({});
+  const [queueStatuses, setQueueStatuses] = useState<Record<string, string>>({});
+  const [queueTabAssignments, setQueueTabAssignments] = useState<Record<number, string>>({});
   const [showQueueStatus, setShowQueueStatus] = useState(false);
   const [queueLogins, setQueueLogins] = useState<Record<string, string>>({});
 
@@ -46,10 +35,7 @@ export function useMigrationQueue({
     }
     loadQueue();
 
-    const handleStorageChange = async (
-      changes: { [key: string]: chrome.storage.StorageChange },
-      areaName: string
-    ) => {
+    const handleStorageChange = async (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
       if (areaName !== "local") return;
       if (changes.sgp_migration_queue) {
         const nextQueue = changes.sgp_migration_queue.newValue as
@@ -111,9 +97,7 @@ export function useMigrationQueue({
       const result = await chrome.storage.local.get(keys);
       const logins: Record<string, string> = {};
       queue.forEach((id) => {
-        const backup = result[`sgp_migration_backup_${id}`] as
-          | MigrationData
-          | undefined;
+        const backup = result[`sgp_migration_backup_${id}`] as MigrationData | undefined;
         if (backup?.loginOriginal) {
           logins[id] = backup.loginOriginal;
         }
@@ -128,12 +112,9 @@ export function useMigrationQueue({
     };
   }, [queue]);
 
-  const updateQueueStatus = useCallback(
-    async (id: string, statusStr: string) => {
-      await updateQueueStatusOnly(id, statusStr, setQueueStatuses);
-    },
-    []
-  );
+  const updateQueueStatus = useCallback(async (id: string, statusStr: string) => {
+    await updateQueueStatusOnly(id, statusStr, setQueueStatuses);
+  }, []);
 
   const handleRegisterTab = useCallback(async (queueId: string) => {
     await registerTabForQueueId(queueId, "MigrationQueue");
@@ -179,7 +160,7 @@ export function useMigrationQueue({
   }, [queueInput, initialData, updateData, handleRegisterTab]);
 
   const handleNextInQueue = useCallback(async () => {
-    if (isProcessing.current) return;
+    isProcessing.current = false;
 
     if (queue && queueIndex + 1 < queue.length) {
       const nextIndex = queueIndex + 1;
@@ -187,13 +168,7 @@ export function useMigrationQueue({
       console.log("[Queue] Indo para o próximo contrato (Global):", nextId);
 
       const globalQ = await storage.getGlobalQueue();
-      await storage.setGlobalQueue(
-        queue,
-        nextIndex,
-        globalQ?.statuses || {},
-        globalQ?.tabAssignments || {},
-        globalQ?.contractToTaskMap || {}
-      );
+      await storage.setGlobalQueue(queue, nextIndex, globalQ?.statuses || {}, globalQ?.tabAssignments || {}, globalQ?.contractToTaskMap || {});
       setQueueIndex(nextIndex);
 
       await updateData({
@@ -208,14 +183,7 @@ export function useMigrationQueue({
     } else {
       toast.success("Fila finalizada! Parabéns pelo trabalho. 🚀");
     }
-  }, [
-    queue,
-    queueIndex,
-    initialData,
-    updateData,
-    handleRegisterTab,
-    isProcessing,
-  ]);
+  }, [queue, queueIndex, initialData, updateData, handleRegisterTab, isProcessing]);
 
   const handleClearQueue = useCallback(async () => {
     sessionStorage.clear();
