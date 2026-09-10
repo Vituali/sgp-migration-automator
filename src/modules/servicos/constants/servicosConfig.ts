@@ -6,6 +6,7 @@ import type { AvailableService, ServicePreset } from "../../../types/servicos";
 export const AVAILABLE_SERVICES: readonly AvailableService[] = [
   { id: "EBOOK_PREMIUM_ATI", label: "Ebook Premium", price: "R$ 24,90" },
   { id: "AUDIOBOOK_PREMIUM_ATI", label: "Audiobook Premium", price: "R$ 24,90" },
+  { id: "AUDIOBOOK_REGULAR_ATI", label: "Audiobook Regular", price: "R$ 19,90" },
   { id: "MINIBOOK_ATI", label: "Minibook", price: "R$ 12,90" },
   { id: "COMICBOOK_ATI", label: "Comicbook", price: "R$ 10,90" },
   { id: "NEWS_ATI", label: "News", price: "R$ 8,90" },
@@ -19,6 +20,15 @@ export const AVAILABLE_SERVICES: readonly AvailableService[] = [
  */
 export const SERVICE_PRESETS_MAP: Record<string, ServicePreset> = {
   // 🏠 RESIDENCIAL
+  combo_140: {
+    id: "combo_140",
+    label: "Combo 140",
+    icon: "🛐",
+    category: "residencial",
+    services: ["EBOOK_PREMIUM_ATI", "AUDIOBOOK_REGULAR_ATI", "NEWS_ATI"],
+    contractTemplate: "",
+    internetPlan: "COMBO RESIDENCIAL 140MEGA + LIVRARIA DIGITAL",
+  },
   combo_600: {
     id: "combo_600",
     label: "Combo 600",
@@ -64,7 +74,7 @@ export const SERVICE_PRESETS_MAP: Record<string, ServicePreset> = {
     category: "comercial",
     services: ["EBOOK_PREMIUM_ATI", "AUDIOBOOK_PREMIUM_ATI", "MINIBOOK_ATI", "COMICBOOK_ATI", "NEWS_ATI"],
     contractTemplate: "",
-    internetPlan: "Fibra - NOVO - COMERCIAL 300MEGA 12 MESES + LIVRARIA DIGITAL",
+    internetPlan: "NOVO - COMERCIAL 300MEGA 12 MESES + LIVRARIA DIGITAL",
   },
   comercial_300_24m: {
     id: "comercial_300_24m",
@@ -73,7 +83,7 @@ export const SERVICE_PRESETS_MAP: Record<string, ServicePreset> = {
     category: "comercial",
     services: ["EBOOK_PREMIUM_ATI", "AUDIOBOOK_PREMIUM_ATI", "MINIBOOK_ATI", "COMICBOOK_ATI", "NEWS_ATI"],
     contractTemplate: "",
-    internetPlan: "Fibra - NOVO - COMERCIAL 300MEGA 24 MESES + LIVRARIA DIGITAL",
+    internetPlan: "NOVO - COMERCIAL 300MEGA 24 MESES + LIVRARIA DIGITAL",
   },
   corporativo_400_ip_fixo: {
     id: "corporativo_400_ip_fixo",

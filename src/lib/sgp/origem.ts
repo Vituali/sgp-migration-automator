@@ -91,8 +91,13 @@ export async function collectServiceData(): Promise<Partial<MigrationData>> {
       if (!data.documentoCliente) {
         const docMatch = boxText.match(/CPF\/CNPJ\s*:\s*([^\n\r]+)/i);
         if (docMatch?.[1]) {
-          const cleaned = docMatch[1].trim();
-          if (cleaned.length > 5) data.documentoCliente = cleaned;
+          const doc = extractDocument(docMatch[1]);
+          if (doc) {
+            data.documentoCliente = doc;
+          } else {
+            const cleaned = docMatch[1].trim();
+            if (cleaned.length > 5) data.documentoCliente = cleaned;
+          }
         }
       }
     }

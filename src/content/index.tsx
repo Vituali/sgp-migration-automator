@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { ensureSessionToken } from "../lib/sessionFlags";
 import type { UiSettings } from "../lib/storage";
+import { initReportMultiSelect } from "./reportMultiSelect";
 import Sidebar from "./Sidebar";
 
 import sidebarCss from "./sidebar.css?inline";
@@ -82,6 +83,8 @@ async function init() {
       <Sidebar />
     </React.StrictMode>
   );
+
+  initReportMultiSelect();
 }
 
 if (document.readyState === "loading") {

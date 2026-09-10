@@ -1,17 +1,18 @@
+import { cleanDocument, extractDocument } from "../../../lib/cpfCnpj";
 import { sgp } from "../../../lib/sgp";
 
 export function extractSearchTerm(documentoCliente?: string, loginOriginal?: string): string {
   const rawDoc = (documentoCliente || "").trim();
   const rawLogin = (loginOriginal || "").trim();
 
-  const cpfMatch = rawDoc.match(/(\d{2}[.-\s]?\d{3}[.-\s]?\d{3}[.-\s]?\d{4}[.-\s]?\d{2})|(\d{3}[.-\s]?\d{3}[.-\s]?\d{3}[.-\s]?\d{2})/);
-
-  if (cpfMatch) {
-    return cpfMatch[0].replace(/\D/g, "");
+  const doc = extractDocument(rawDoc);
+  if (doc) {
+    return doc;
   }
 
-  if (rawDoc.length >= 11 && /^\d+$/.test(rawDoc)) {
-    return rawDoc;
+  const cleaned = cleanDocument(rawDoc);
+  if (cleaned.length >= 11 && /^\d+$/.test(cleaned)) {
+    return cleaned;
   }
 
   if (rawLogin) {
